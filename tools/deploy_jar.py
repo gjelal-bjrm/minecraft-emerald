@@ -19,6 +19,7 @@ rend mecanique : il refuse de toucher a une instance dont un java est en train
 de tourner, et il verifie le zip apres copie.
 
     python tools/deploy_jar.py            # les instances connues
+    python tools/deploy_jar.py "Mode Arcencium"     # celle-la seulement
     python tools/deploy_jar.py --force    # seulement si l'on SAIT que le jeu est ferme
 """
 
@@ -68,7 +69,8 @@ def main():
     print("jar : %s (%s)" % (os.path.basename(jar), digest))
 
     lines = running_java()
-    for name in DEFAULTS:
+    asked = [a for a in sys.argv[1:] if not a.startswith("--")]
+    for name in asked or DEFAULTS:
         instance = os.path.join(INSTANCES, name)
         mods = os.path.join(instance, "mods")
         if not os.path.isdir(mods):
