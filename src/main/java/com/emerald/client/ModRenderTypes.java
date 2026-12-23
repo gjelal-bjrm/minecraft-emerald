@@ -76,6 +76,44 @@ public final class ModRenderTypes extends RenderType {
         return BEAM;
     }
 
+    /**
+     * LE CIEL DES METEOS (cahier §115). Trois raisons de ne pas prendre les types du jeu :
+     *   - debugQuads passe par « gbuffers_basic » du pack, qui donne UNE couleur par triangle (flat) :
+     *     le bas fondu du voile y devenait un quadrille. Le programme des eclairs, lui, degrade ;
+     *   - le type des eclairs du jeu ECRIT la profondeur : chaque halo percait un trou rond dans ce
+     *     qui se dessinait apres lui ;
+     *   - « pres » : l'Obscurite de l'Eclipse noircit avec la distance. Son soleil se dessine donc a
+     *     quelques blocs, et sa profondeur est repoussee au loin : les arbres le cachent toujours.
+     */
+    private static RenderType sky(String name, boolean additive, boolean depth, boolean near) {
+        return create("emeraldweapons_sky_" + name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+                1536, false, false, CompositeState.builder()
+                        .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                        .setTransparencyState(additive ? LIGHTNING_TRANSPARENCY : TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setLayeringState(near ? FAR_LAYER : NO_LAYERING)
+                        .setWriteMaskState(depth ? COLOR_DEPTH_WRITE : COLOR_WRITE)
+                        .createCompositeState(false));
+    }
+
+    /** Dessine a six blocs, compare comme a cent cinquante. */
+    private static final RenderStateShard.LayeringStateShard FAR_LAYER = new RenderStateShard.LayeringStateShard(
+            "emeraldweapons_far", () -> {
+                com.mojang.blaze3d.systems.RenderSystem.polygonOffset(0.0F, 130000.0F);
+                com.mojang.blaze3d.systems.RenderSystem.enablePolygonOffset();
+            }, () -> {
+                com.mojang.blaze3d.systems.RenderSystem.polygonOffset(0.0F, 0.0F);
+                com.mojang.blaze3d.systems.RenderSystem.disablePolygonOffset();
+            });
+
+    /** La lumiere qui s'ajoute, le voile qui cache, l'ombre posee devant ; puis les deux du soleil noir. */
+    static final RenderType SKY_LIGHT = sky("light", true, false, false);
+    static final RenderType SKY_VEIL = sky("veil", false, true, false);
+    static final RenderType SKY_SHADE = sky("shade", false, false, false);
+    static final RenderType SUN_LIGHT = sky("sun_light", true, false, true);
+    static final RenderType SUN_SHADE = sky("sun_shade", false, false, true);
+
     /** Le meme tampon, les faces retournees : ce qui etait devant passe derriere. */
     public static VertexConsumer flipped(VertexConsumer inner) {
         return new Flipped(inner);

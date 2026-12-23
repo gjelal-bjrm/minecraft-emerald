@@ -82,6 +82,29 @@ public class ModParticles {
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> WIND_RAIN =
             PARTICLES.register("wind_rain", () -> new SimpleParticleType(true));
 
+    // Celles du 23 decembre (cahier §115) : client/DriftParticle les anime toutes.
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> FROST_GLINT =
+            PARTICLES.register("frost_glint", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GOLD_MOTE =
+            PARTICLES.register("gold_mote", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GOLD_LEAF =
+            PARTICLES.register("gold_leaf", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLACK_FEATHER =
+            PARTICLES.register("black_feather", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> HOOFPRINT =
+            PARTICLES.register("hoofprint", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CRATER_SMOKE =
+            PARTICLES.register("crater_smoke", () -> new SimpleParticleType(true));
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD_ASH =
+            PARTICLES.register("blood_ash", () -> new SimpleParticleType(true));
+
     // ------------------------------------------------- les particules du Morph Gun (Haven)
     //
     // Neuf types, un par usage, qu'aucun autre systeme n'emploie : ni le sceptre,

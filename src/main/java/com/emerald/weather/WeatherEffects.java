@@ -69,7 +69,7 @@ import java.util.UUID;
  * disparait simplement, comme un siege. Les regles transverses du cahier
  * passent par deux garde-fous partages :
  *
- *  - {@link #weatherHurt} : le Filtre de Brume immunise les joueurs aux degats
+ *  - {@link StormRules#hurt} : le Filtre de Brume immunise les joueurs aux degats
  *    de TOUTES les meteos agressives ;
  *  - {@link #fragile} : les meteores ne brisent jamais un bloc du mod -- c'est
  *    ce qui fait qu'un abri en materiaux d'Arcencium est toujours sur, sans
@@ -96,16 +96,11 @@ public final class WeatherEffects {
 
     private static final class Meteor {
         final BlockPos target;
-        /** L'oblique de la chute : un meteore tombe de biais, pas a la verticale. */
-        final double driftX;
-        final double driftZ;
         int ticks;
 
-        Meteor(BlockPos target, int ticks, double driftX, double driftZ) {
+        Meteor(BlockPos target, int ticks) {
             this.target = target;
             this.ticks = ticks;
-            this.driftX = driftX;
-            this.driftZ = driftZ;
         }
     }
 
@@ -289,6 +284,8 @@ public final class WeatherEffects {
         scars.clear();
         rifts.clear();
         shards.clear();
+        fissures.clear();
+        GravityShock.clear();
     }
 
     /** Vrai si une cicatrice d'eclair vert vient d'etre minee : elle paie alors. */
@@ -322,6 +319,7 @@ public final class WeatherEffects {
         }
         if (weather == Weather.DECHIRURE) {
             spawnShards(level);
+            GravityShock.begin(level);
         }
         if (weather == Weather.ECLIPSE) {
             Eclipse.begin(level);
@@ -330,6 +328,7 @@ public final class WeatherEffects {
             // jamais de secousse dans les dix premieres secondes
             nextQuake = level.getGameTime() + 200 + level.random.nextInt(300);
             quakeTicks = 0;
+            nextMeteor = level.getGameTime() + 80;
         }
     }
 
@@ -365,12 +364,21 @@ public final class WeatherEffects {
         stormPressure(level, weather);
         switch (weather) {
             case BATTUE -> tickBattue(level);
-            case AURORE -> tickAurore(level);
+            case AURORE -> {
+                WeatherManager.holdSky(level);
+                tickAurore(level);
+            }
             case HEURE_DOREE -> tickHeureDoree(level);
             case NUIT -> tickNuit(level);
             case METEORES -> tickMeteores(level);
-            case DECHIRURE -> tickDechirure(level);
-            case ORAGE -> tickOrage(level);
+            case DECHIRURE -> {
+                WeatherManager.holdSky(level);
+                tickDechirure(level);
+            }
+            case ORAGE -> {
+                WeatherManager.holdSky(level);
+                tickOrage(level);
+            }
             case ECLIPSE -> Eclipse.tick(level);
             default -> {
             }
@@ -446,13 +454,9 @@ public final class WeatherEffects {
     }
 
     private static void spawnStormMob(ServerLevel level, ServerPlayer player, int tier, Weather weather) {
-        double angle = level.random.nextDouble() * Math.PI * 2;
-        double dist = 22 + level.random.nextDouble() * 14;
-        int x = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-        int z = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
-        BlockPos spot = new BlockPos(x, WorldSetup.surfaceY(level, x, z), z);
-        if (!level.isLoaded(spot)) {
-            return;                            // jamais de generation forcee
+        BlockPos spot = StormRules.spot(level, player, 22.0, 14.0);
+        if (spot == null) {
+            return;                            // au village, ou hors des chunks charges
         }
         EntityType<?> type = pickStormType(level, tier, weather);
         if (type == null) {
@@ -492,39 +496,6 @@ public final class WeatherEffects {
     }
 
     // ------------------------------------------------------------ garde-fous
-
-    /**
-     * Les degats de meteo passent tous par ici : le Filtre de Brume immunise
-     * son porteur, et c'est ce qui rend cet artefact desirable.
-     */
-    private static void weatherHurt(ServerLevel level, LivingEntity entity,
-                                    DamageSource source, float amount) {
-        if (entity instanceof Player player && Artifacts.wearing(player, Artifact.FILTRE_DE_BRUME)) {
-            return;
-        }
-        entity.hurt(source, amount);
-    }
-
-    /**
-     * Un bloc que la meteo a le droit de briser : du VANILLA, et rien d'autre.
-     *
-     * La liste blanche vaut mieux que la liste noire ici. Exclure le seul
-     * espace de noms du mod laissait les meteores percer les constructions de
-     * tous les autres -- machines, coffres et reacteurs du modpack compris,
-     * dont on ne connait ni la valeur ni la fragilite. On ne casse donc que ce
-     * dont on repond : la pierre et la terre du jeu de base.
-     */
-    private static boolean fragile(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0F) {
-            return false;
-        }
-        if (state.getBlock().getExplosionResistance() > 12.0F) {
-            return false;
-        }
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
-                .equals(ResourceLocation.DEFAULT_NAMESPACE);
-    }
 
     private static void sweepModifier(ServerLevel level,
                                       net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
@@ -595,7 +566,7 @@ public final class WeatherEffects {
         // les six mille tiques, la lune reste basse et le jour ne se leve
         // jamais tout a fait. Le plafond protege les essais forces.
         long elapsed = Math.max(0L, level.getGameTime() - WeatherManager.startedAt());
-        level.setDayTime(Math.min(23800L, 23000L + elapsed / 8L));
+        level.setDayTime(Math.min(24000L, 23450L + elapsed / 10L));
         // l'ambiance -- corbeaux, cor, hurlements, tambour, blanc/rouge -- vit
         // dans BattueScene ; ici ne reste que ce qui touche au jeu
         // PLUS DE DETOURAGE GENERAL NI DE MONSTRES AVEUGLES (cahier §83) : « on voit tous
@@ -1188,49 +1159,20 @@ public final class WeatherEffects {
         level.setDayTime(Math.min(18800L, 18000L + night / 8L));
         tickWaves(level);
         tickScars(level);
-        distantFlash(level);
-        // un eclair toutes les six secondes se lisait comme un ciel calme : la
-        // Nuit doit gronder sans repit, c'est ce qui la distingue d'une nuit
-        if (level.getGameTime() % 10 != 0) {
+        // CENT ECLAIRS, PLUS TROIS CENTS (cahier §115). Un par seconde ne laissait plus rien a
+        // regarder : du bruit. Un toutes les trois secondes, et le ciel gronde quand meme -- les
+        // geants de l'horizon (client, SkyBolts) remplissent les silences sans blesser personne.
+        if (level.getGameTime() % 20 != 0) {
             return;
         }
         for (ServerPlayer player : level.players()) {
-            if (level.random.nextInt(2) != 0) {
+            if (level.random.nextInt(3) != 0) {
                 continue;
             }
-            double angle = level.random.nextDouble() * Math.PI * 2;
-            double dist = 8 + level.random.nextDouble() * 32;
-            int x = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-            int z = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
-            BlockPos pos = new BlockPos(x, WorldSetup.surfaceY(level, x, z), z);
-
-            ArcenciumBoltEntity.Variant variant = pickBoltVariant(level);
-            strikeBolt(level, pos, variant);
-        }
-    }
-
-    /**
-     * Les eclairs de l'horizon : de la lumiere, pas d'evenement.
-     *
-     * Une tempete n'est pas faite que de ce qui vous tombe dessus. Ces eclats
-     * lointains n'ont ni degats ni entite -- juste un ciel qui blanchit et un
-     * grondement, ce qui remplit les silences entre deux vraies frappes.
-     */
-    private static void distantFlash(ServerLevel level) {
-        if (level.getGameTime() % 35 != 0 || level.random.nextInt(3) != 0) {
-            return;
-        }
-        int color = switch (level.random.nextInt(4)) {
-            case 0 -> 0xFF8C6B;
-            case 1 -> 0x8CC4FF;
-            case 2 -> 0xFF9CE8;
-            default -> 0xC9A0FF;
-        };
-        for (ServerPlayer player : level.players()) {
-            PacketDistributor.sendToPlayer(player,
-                    new WeatherPulsePayload(color, 22 + level.random.nextInt(16), 0));
-            level.playSound(null, player.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
-                    SoundSource.WEATHER, 0.55F, 0.45F + level.random.nextFloat() * 0.2F);
+            BlockPos pos = StormRules.spot(level, player, 8.0, 32.0);
+            if (pos != null) {
+                strikeBolt(level, pos, pickBoltVariant(level));
+            }
         }
     }
 
@@ -1257,7 +1199,7 @@ public final class WeatherEffects {
         DamageSource source = level.damageSources().lightningBolt();
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(pos).inflate(2.0))) {
-            weatherHurt(level, entity, source, 5.0F);
+            StormRules.hurt(entity, source, StormRules.DIRECT, 5.0F);
         }
 
         switch (variant) {
@@ -1348,7 +1290,7 @@ public final class WeatherEffects {
                 if (Math.abs(dist - wave.radius) > 1.0 || !wave.hit.add(entity.getId())) {
                     continue;
                 }
-                weatherHurt(level, entity, source, 4.0F);
+                StormRules.hurt(entity, source, StormRules.WAVE, 4.0F);
                 entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
             }
         }
@@ -1390,137 +1332,113 @@ public final class WeatherEffects {
         long dusk = Math.max(0L, level.getGameTime() - WeatherManager.startedAt());
         level.setDayTime(Math.min(14200L, 13200L + dusk / 6L));
         tickQuakes(level);
-        if (level.getGameTime() % 20 == 0) {
+        // VINGT-CINQ, ET GROS (cahier §115). Quatre-vingt-dix petits crateres payaient trois cent
+        // soixante morceaux d'Arcencium brut, six fois les trois ancres reunies, et aucun ne
+        // comptait. Un toutes les douze secondes environ, qu'on voit venir de tres haut.
+        long now = level.getGameTime();
+        if (nextMeteor < 0) {
+            nextMeteor = now + 80;
+        }
+        if (now >= nextMeteor && WeatherManager.remainingTicks() > FALL_TICKS) {
+            nextMeteor = now + METEOR_GAP_MIN + level.random.nextInt(METEOR_GAP_SPAN);
             for (ServerPlayer player : level.players()) {
-                if (level.random.nextInt(10) >= 3) {
+                BlockPos target = StormRules.spot(level, player, 12.0, 34.0);
+                if (target == null) {
                     continue;
                 }
-                double angle = level.random.nextDouble() * Math.PI * 2;
-                double dist = 12 + level.random.nextDouble() * 36;
-                int x = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-                int z = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
                 double entry = level.random.nextDouble() * Math.PI * 2;
-                double reach = 28 + level.random.nextDouble() * 22;
-                meteors.add(new Meteor(
-                        new BlockPos(x, WorldSetup.surfaceY(level, x, z), z), 60,
-                        Math.cos(entry) * reach, Math.sin(entry) * reach));
+                double reach = 60 + level.random.nextDouble() * 50;
+                meteors.add(new Meteor(target, FALL_TICKS));
+                // la chute est dessinee par les clients : la roche, sa trainee, l'anneau au sol
+                com.emerald.network.WeatherFxPayload fall = new com.emerald.network.WeatherFxPayload(
+                        com.emerald.network.WeatherFxPayload.METEOR, target.getX() + 0.5, target.getY(),
+                        target.getZ() + 0.5, Math.cos(entry) * reach, Math.sin(entry) * reach, FALL_TICKS);
+                for (ServerPlayer watcher : level.players()) {
+                    PacketDistributor.sendToPlayer(watcher, fall);
+                }
+                level.playSound(null, target, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR,
+                        SoundSource.WEATHER, 4.0F, 0.5F);
             }
         }
         Iterator<Meteor> it = meteors.iterator();
         while (it.hasNext()) {
             Meteor meteor = it.next();
-            meteor.ticks--;
-            BlockPos t = meteor.target;
-            // le cercle d'avertissement : la meteo s'annonce, elle ne piege pas
-            if (meteor.ticks % 5 == 0) {
-                for (int i = 0; i < 10; i++) {
-                    double a = i / 10.0 * Math.PI * 2;
-                    level.sendParticles(ModParticles.METEOR_EMBER.get(),
-                            t.getX() + 0.5 + Math.cos(a) * 2.5, t.getY() + 0.2,
-                            t.getZ() + 0.5 + Math.sin(a) * 2.5, 1, 0.0, 0.04, 0.0, 1.0);
-                }
-            }
-            // le sifflement de l'approche : on leve les yeux avant de chercher
-            // ou se mettre, ce qui n'a de sens que si la chute se voit
-            if (meteor.ticks == FALL_TICKS) {
-                level.playSound(null, t, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR,
-                        SoundSource.WEATHER, 3.0F, 0.5F);
-            }
-            if (meteor.ticks <= FALL_TICKS) {
-                drawFall(level, meteor);
-            }
-            if (meteor.ticks <= 0) {
+            if (--meteor.ticks <= 0) {
                 it.remove();
-                meteorImpact(level, t);
+                meteorImpact(level, meteor.target);
             }
         }
     }
 
-    /** Duree de la chute visible, en ticks. Deux secondes et demie de ciel. */
-    private static final int FALL_TICKS = 50;
+    /** Duree de la chute, en tiques : quatre secondes et demie pour lever les yeux et s'ecarter. */
+    private static final int FALL_TICKS = 90;
+    private static final int METEOR_GAP_MIN = 200;
+    private static final int METEOR_GAP_SPAN = 80;
+    private static long nextMeteor = -1;
+    /** Le cratere : rayon au sol, et profondeur. */
+    private static final double CRATER_RADIUS = 4.3;
+    private static final double CRATER_DEPTH = 3.2;
+    /** Le souffle : un coup direct jusqu'a la moitie de ce rayon, puis il s'affaiblit. */
+    private static final double BLAST = 7.0;
 
-    /** Hauteur d'entree : assez haut pour barrer le ciel, assez bas pour rester charge. */
-    private static final double FALL_HEIGHT = 90.0;
-
-    /**
-     * Le meteore lui-meme, dans sa descente.
-     *
-     * Une simple traine de deux particules ne se voyait pas : on decouvrait le
-     * cratere sans avoir rien vu tomber. On dessine donc une tete brillante et
-     * une queue derriere elle, le long d'une oblique qui vise le point marque
-     * au sol -- le cercle d'avertissement dit OU, la chute dit QUAND.
-     */
-    private static void drawFall(ServerLevel level, Meteor meteor) {
-        BlockPos t = meteor.target;
-        // 1 au depart, 0 a l'impact : la position se lit directement dessus
-        double k = meteor.ticks / (double) FALL_TICKS;
-        double hx = t.getX() + 0.5 + meteor.driftX * k;
-        double hy = t.getY() + FALL_HEIGHT * k;
-        double hz = t.getZ() + 0.5 + meteor.driftZ * k;
-
-        // LA TETE : un coeur blanc-jaune, gros et bref -- c'est lui qu'on voit
-        // de loin. Deux par tick, pour qu'il n'y ait jamais de trou.
-        level.sendParticles(ModParticles.METEOR_HEAD.get(), hx, hy, hz, 2, 0.15, 0.15, 0.15, 0.0);
-
-        // LA TRAINEE : des braises lachees derriere la tete, avec une vitesse
-        // qui pointe VERS L'ARRIERE de la chute. Elles refroidissent d'elles-
-        // memes, de l'orange au gris (voir MeteorEmber) : la trainee n'est pas
-        // un trait mais du feu qui s'eloigne et s'eteint.
-        double bx = meteor.driftX / FALL_TICKS;
-        double by = FALL_HEIGHT / FALL_TICKS;
-        double bz = meteor.driftZ / FALL_TICKS;
-        for (int i = 0; i < 6; i++) {
-            double back = i * 0.35;
-            level.sendParticles(ModParticles.METEOR_EMBER.get(),
-                    hx + bx * back, hy + by * back, hz + bz * back,
-                    0, bx * 0.15, by * 0.15, bz * 0.15, 1.0);
-        }
-        // et de la cendre, plus rare, qui se detache et tombe
-        if (meteor.ticks % 3 == 0) {
-            level.sendParticles(ModParticles.ASH_FLAKE.get(), hx, hy, hz, 2, 0.6, 0.6, 0.6, 0.0);
+    /** Pour l'essai et les photos : un meteore vise ce point, et tombe tout de suite. */
+    public static void debugMeteor(ServerLevel level, BlockPos target, double driftX, double driftZ) {
+        meteors.add(new Meteor(target, FALL_TICKS));
+        for (ServerPlayer watcher : level.players()) {
+            PacketDistributor.sendToPlayer(watcher, new com.emerald.network.WeatherFxPayload(
+                    com.emerald.network.WeatherFxPayload.METEOR, target.getX() + 0.5, target.getY(),
+                    target.getZ() + 0.5, driftX, driftZ, FALL_TICKS));
         }
     }
 
-    private static void meteorImpact(ServerLevel level, BlockPos target) {
+    /** Public pour le banc d'essai. */
+    public static void meteorImpact(ServerLevel level, BlockPos target) {
         level.playSound(null, target, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.WEATHER,
-                1.4F, 0.8F);
+                4.0F, 0.55F);
+        level.playSound(null, target, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.WEATHER, 3.0F, 0.5F);
         // le grondement long qui suit : c'est lui qui donne l'echelle
-        level.playSound(null, target, SoundEvents.WITHER_SPAWN, SoundSource.WEATHER, 0.6F, 0.4F);
-        pulse(level, target, 0xFF7A2E, 0.85F, 1.6F, 60.0);
+        level.playSound(null, target, SoundEvents.WITHER_SPAWN, SoundSource.WEATHER, 0.8F, 0.4F);
+        pulse(level, target, 0xFF7A2E, 0.75F, 2.2F, 80.0);
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
-                target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, 1, 0, 0, 0, 0);
-        // L'ONDE DE CHOC : un anneau a plat qui s'ecarte du cratere en une
-        // demi-seconde. L'explosion se voit, l'onde se RESSENT -- c'est elle
-        // qui donne son poids au meteore.
-        level.sendParticles(ModParticles.GROUND_SHOCK.get(),
-                target.getX() + 0.5, target.getY() + 0.15, target.getZ() + 0.5, 1, 0, 0, 0, 0);
-        // les braises projetees en gerbe, et la cendre qui retombe longtemps apres
-        for (int i = 0; i < 28; i++) {
-            double a = level.random.nextDouble() * Math.PI * 2;
-            double sp = 0.15 + level.random.nextDouble() * 0.35;
-            level.sendParticles(ModParticles.METEOR_EMBER.get(),
-                    target.getX() + 0.5, target.getY() + 0.8, target.getZ() + 0.5,
-                    0, Math.cos(a) * sp, 0.25 + level.random.nextDouble() * 0.3, Math.sin(a) * sp, 1.0);
-        }
-        level.sendParticles(ModParticles.ASH_FLAKE.get(),
-                target.getX() + 0.5, target.getY() + 3.0, target.getZ() + 0.5,
-                40, 3.0, 2.0, 3.0, 0.0);
+                target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, 2, 1.2, 0.3, 1.2, 0);
 
-        for (BlockPos pos : BlockPos.betweenClosed(target.offset(-2, -2, -2),
-                target.offset(2, 1, 2))) {
-            if (pos.distSqr(target) <= 6.5 && fragile(level, pos)) {
-                level.destroyBlock(pos, false);
+        // LE CRATERE : une cuvette, dont la paroi garde la brulure -- magma, roche noire, basalte
+        int reach = (int) Math.ceil(CRATER_RADIUS * 1.35);
+        List<BlockPos> rim = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(target.offset(-reach, -5, -reach), target.offset(reach, 5, reach))) {
+            double dx = pos.getX() - target.getX();
+            double dy = pos.getY() - target.getY();
+            double dz = pos.getZ() - target.getZ();
+            double k = (dx * dx + dz * dz) / (CRATER_RADIUS * CRATER_RADIUS) + dy * dy / (CRATER_DEPTH * CRATER_DEPTH)
+                    + (Math.floorMod(pos.asLong() * 31L, 7) - 3) * 0.04;
+            if (k <= 1.0) {
+                if (StormRules.natural(level, pos) && !StormRules.sheltered(level, pos.getX(), pos.getZ())) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                }
+            } else if (k <= 1.75 && dy <= 0) {
+                rim.add(pos.immutable());
+            }
+        }
+        for (BlockPos pos : rim) {
+            if (level.getBlockState(pos.above()).isAir() && StormRules.natural(level, pos)
+                    && !StormRules.sheltered(level, pos.getX(), pos.getZ())
+                    && level.getBlockState(pos).isCollisionShapeFullBlock(level, pos)) {
+                int roll = level.random.nextInt(10);
+                if (roll < 7) {
+                    level.setBlock(pos, (roll < 2 ? Blocks.MAGMA_BLOCK : roll < 5 ? Blocks.BLACKSTONE
+                            : Blocks.SMOOTH_BASALT).defaultBlockState(), 3);
+                }
             }
         }
         // parfois, le cratere perce jusqu'aux grottes : un raccourci vers le minage
         if (level.random.nextInt(10) < 3) {
             int air = 0;
-            for (int depth = 1; depth <= 12 && air < 2; depth++) {
+            for (int depth = 3; depth <= 14 && air < 2; depth++) {
                 BlockPos below = target.below(depth);
                 if (level.getBlockState(below).isAir()) {
                     air++;
-                } else if (fragile(level, below)) {
-                    level.destroyBlock(below, false);
+                } else if (StormRules.natural(level, below)) {
+                    level.setBlock(below, Blocks.AIR.defaultBlockState(), 3);
                 } else {
                     break;
                 }
@@ -1528,17 +1446,23 @@ public final class WeatherEffects {
         }
         Vec3 center = Vec3.atCenterOf(target);
         ItemEntity drop = new ItemEntity(level, center.x, center.y + 0.5, center.z,
-                new ItemStack(ModItems.RAW_ARCENCIUM.get(), 3 + level.random.nextInt(3)));
+                new ItemStack(ModItems.RAW_ARCENCIUM.get(), 4 + level.random.nextInt(3)));
+        drop.setInvulnerable(true);
         level.addFreshEntity(drop);
 
         DamageSource source = level.damageSources().explosion(null, null);
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(target).inflate(4.5))) {
+                new AABB(target).inflate(BLAST))) {
             double dist = Math.sqrt(entity.distanceToSqr(center));
-            float damage = (float) Math.max(3.0, 8.0 - dist * 1.2);
-            weatherHurt(level, entity, source, damage);
+            if (dist > BLAST) {
+                continue;
+            }
+            double near = Math.min(1.0, 2.0 * (1.0 - dist / BLAST));       // plein jusqu'a mi-rayon
+            float share = (float) (StormRules.EDGE + (StormRules.DIRECT - StormRules.EDGE) * near);
+            StormRules.hurt(entity, source, share, (float) Math.max(3.0, 8.0 - dist));
             Vec3 away = entity.position().subtract(center).normalize();
-            entity.push(away.x * 0.6, 0.3, away.z * 0.6);
+            entity.push(away.x * 0.9, 0.45, away.z * 0.9);
+            entity.hurtMarked = true;
         }
     }
 
@@ -1782,7 +1706,7 @@ public final class WeatherEffects {
                     int top = WorldSetup.surfaceY(level, cx, cz) - 1;
                     BlockPos tp = new BlockPos(cx, top, cz);
                     LOGGER.info("Fissure : colonne centrale {} -> sommet {} ({}), fragile={}, rayon {}, profondeur {}",
-                            tp, top, level.getBlockState(tp).getBlock(), fragile(level, tp),
+                            tp, top, level.getBlockState(tp).getBlock(), StormRules.natural(level, tp),
                             String.format("%.2f", radius), depth);
                 }
                 // la poussiere qui monte du trou, et l'eboulis qu'on entend
@@ -1840,7 +1764,7 @@ public final class WeatherEffects {
                     for (int y = top + 1; y <= top + 2; y++) {
                         BlockPos over = new BlockPos(bx, y, bz);
                         BlockState cover = level.getBlockState(over);
-                        if (cover.isAir() || !fragile(level, over)) {
+                        if (cover.isAir() || !StormRules.natural(level, over)) {
                             break;
                         }
                         if (cover.canBeReplaced() || !cover.isCollisionShapeFullBlock(level, over)) {
@@ -1864,7 +1788,7 @@ public final class WeatherEffects {
                 int removed = 0;
                 for (int y = origTop - col[1]; y > origTop - wanted; y--) {
                     BlockPos pos = new BlockPos(bx, y, bz);
-                    if (!fragile(level, pos)) {
+                    if (!StormRules.natural(level, pos)) {
                         break;                 // on s'arrete sur ce qu'on ne casse pas
                     }
                     BlockState state = level.getBlockState(pos);
@@ -1904,7 +1828,7 @@ public final class WeatherEffects {
     private static void rimStone(ServerLevel level, int bx, int bz) {
         BlockPos pos = new BlockPos(bx, WorldSetup.surfaceY(level, bx, bz), bz);
         BlockPos below = pos.below();
-        if (!level.getBlockState(pos).isAir() || !fragile(level, below)
+        if (!level.getBlockState(pos).isAir() || !StormRules.natural(level, below)
                 || !level.getBlockState(below).isCollisionShapeFullBlock(level, below)) {
             return;
         }
@@ -1943,7 +1867,8 @@ public final class WeatherEffects {
      */
     private static void tickDechirure(ServerLevel level) {
         // la gravite allegee, joueurs et monstres proches
-        if (level.getGameTime() % 20 == 0) {
+        GravityShock.tick(level, WeatherManager.remainingTicks());
+        if (level.getGameTime() % 10 == 0 && !GravityShock.heavy(level)) {
             for (ServerPlayer player : level.players()) {
                 ensureModifier(player, Attributes.GRAVITY, GRAVITY_ID, -0.78);
                 for (Mob mob : level.getEntitiesOfClass(Mob.class,
@@ -2025,10 +1950,8 @@ public final class WeatherEffects {
             for (int i = 0; i < 3; i++) {
                 level.sendParticles(ModParticles.FLOAT_DEBRIS.get(),
                         entity.getX(), ground + 0.2 + level.random.nextDouble() * 0.5, entity.getZ(),
-                        1, 0.6, 0.0, 0.6, 0.0);
+                        1, 0.35, 0.0, 0.35, 0.0);
             }
-            level.sendParticles(ModParticles.FLOAT_BLADE.get(),
-                    entity.getX(), ground + 0.3, entity.getZ(), 2, 0.8, 0.0, 0.8, 0.0);
         }
     }
 
@@ -2177,7 +2100,13 @@ public final class WeatherEffects {
                 dest.getX() + 0.5, dest.getY() + 0.2, dest.getZ() + 0.5, 24, 0.9, 0.2, 0.9, 0.0);
     }
 
+    /** Le choc de gravite : chacun retrouve son poids (GravityShock), le temps du choc. */
+    static void releaseGravity(ServerLevel level) {
+        sweepModifier(level, Attributes.GRAVITY, GRAVITY_ID);
+    }
+
     private static void endDechirure(ServerLevel level) {
+        GravityShock.clear();
         sweepModifier(level, Attributes.GRAVITY, GRAVITY_ID);
         // les eclats non cueillis retombent : la tempete reprend ce qu'elle
         // avait suspendu, y compris ses cadeaux
@@ -2191,6 +2120,7 @@ public final class WeatherEffects {
         }
         shards.clear();
         rifts.clear();
+        syncRifts(level);                     // les clients effacent les failles tout de suite
     }
 
     // --------------------------------------------------- l'Orage Prismatique
@@ -2217,12 +2147,8 @@ public final class WeatherEffects {
                 if (level.random.nextInt(10) >= 4) {
                     continue;
                 }
-                double angle = level.random.nextDouble() * Math.PI * 2;
-                double dist = 6 + level.random.nextDouble() * 18;
-                int x = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-                int z = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
-                BlockPos pos = new BlockPos(x, WorldSetup.surfaceY(level, x, z), z);
-                if (level.canSeeSky(pos)) {
+                BlockPos pos = StormRules.spot(level, player, 6.0, 18.0);
+                if (pos != null && level.canSeeSky(pos)) {
                     strikes.add(new Strike(pos, 50));
                     // l'annonce : l'air aspire, et les arcs convergent
                     level.playSound(null, pos, SoundEvents.BREEZE_CHARGE, SoundSource.WEATHER,
@@ -2296,7 +2222,7 @@ public final class WeatherEffects {
         DamageSource source = level.damageSources().lightningBolt();
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(pos).inflate(3.5))) {
-            weatherHurt(level, entity, source, 10.0F);
+            StormRules.hurt(entity, source, StormRules.DIRECT, 10.0F);
             if (entity instanceof ServerPlayer player) {
                 player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600, 1));
                 player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600, 1));

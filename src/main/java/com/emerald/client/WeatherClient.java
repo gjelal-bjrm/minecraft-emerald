@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import com.emerald.weather.ClientWeatherHolder;
 import com.emerald.weather.Weather;
 import net.minecraft.client.Minecraft;
@@ -85,7 +84,7 @@ public final class WeatherClient {
         WeatherAtmosphere.setRumble(switch (w) {
             case ORAGE -> 0.055F * intensity;
             case METEORES -> 0.035F * intensity;
-            case DECHIRURE -> 0.025F * intensity;
+            case DECHIRURE -> 0.025F * intensity + 0.30F * WeatherFxClient.strain();
             default -> 0.0F;
         });
         ambience(w);
@@ -109,15 +108,18 @@ public final class WeatherClient {
      */
     public static float[] veilFor(Weather w, double time) {
         return switch (w) {
-            case AURORE -> new float[]{0.07F, 0.10F, 0.20F, 0.45F, 0.90F, 210.0F};
-            case NUIT -> new float[]{0.03F, 0.02F, 0.08F, 0.55F, 1.0F, 96.0F};
-            case METEORES -> new float[]{0.30F, 0.13F, 0.07F, 0.88F, 1.0F, 150.0F};
-            case DECHIRURE -> new float[]{0.30F, 0.18F, 0.38F, 0.72F, 0.90F, 140.0F};
+            // l'Aurore n'a plus de voile : elle a la nuit (WeatherManager.clockFor), et ses etoiles
+            case NUIT -> {
+                float k = WeatherAtmosphere.flash() * 0.5F;
+                yield new float[]{0.04F + 0.22F * k, 0.02F + 0.16F * k, 0.10F + 0.34F * k, 0.62F, 1.0F, 150.0F};
+            }
+            case METEORES -> new float[]{0.30F, 0.10F, 0.05F, 0.88F, 1.0F, 150.0F};
+            case DECHIRURE -> new float[]{0.16F, 0.05F, 0.25F, 0.88F, 1.0F, 150.0F};
             case ORAGE -> {
                 // les eclairs de chaleur allument le voile lui-meme
                 float k = WeatherAtmosphere.flash() * 0.8F;
-                yield new float[]{0.16F + 0.39F * k, 0.10F + 0.30F * k, 0.24F + 0.51F * k,
-                        0.85F, 1.0F, 84.0F};
+                yield new float[]{0.10F + 0.34F * k, 0.05F + 0.24F * k, 0.19F + 0.48F * k,
+                        0.86F, 1.0F, 150.0F};
             }
             default -> null;
         };
@@ -151,9 +153,9 @@ public final class WeatherClient {
             case ORAGE -> {
                 // les eclairs de chaleur allument l'horizon : la brume s'eclaircit avec l'eclat
                 float k = WeatherAtmosphere.flash() * 0.8F;
-                yield new float[]{0.20F + 0.35F * k, 0.10F + 0.30F * k, 0.30F + 0.45F * k};
+                yield new float[]{0.10F + 0.34F * k, 0.05F + 0.24F * k, 0.18F + 0.45F * k};
             }
-            case DECHIRURE -> new float[]{0.30F, 0.18F, 0.38F};
+            case DECHIRURE -> new float[]{0.18F, 0.08F, 0.28F};
             case METEORES -> new float[]{0.32F, 0.16F, 0.10F};
             default -> null;
         };
@@ -211,16 +213,16 @@ public final class WeatherClient {
      */
     private static void prismaticRain(ClientLevel level, LocalPlayer player,
                                       RandomSource random) {
-        // Trente gouttes par tick, chacune d'une des cinq couleurs d'eclair.
+        // Trente-quatre gouttes par tick, dans quarante blocs, et AUCUNE A MOINS DE QUATRE DU REGARD :
+        // collees a l'oeil, elles devenaient des batons de neon. Plus fines et plus rapides aussi.
         // La goutte se brise en eclats au sol d'elle-meme (voir PrismDrop).
-        // Douze ne suffisaient pas sous un pack de shaders, qui rend sa propre
-        // pluie grise par-dessus et noyait les notres ; vu en capture, vingt-
-        // deux restaient clairsemees.
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 34; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double dist = 4.0 + 17.0 * Math.sqrt(random.nextDouble());
             level.addParticle(ModParticles.PRISM_DROP.get(),
-                    player.getX() + (random.nextDouble() - 0.5) * 26,
-                    player.getY() + 4 + random.nextDouble() * 12,
-                    player.getZ() + (random.nextDouble() - 0.5) * 26,
+                    player.getX() + Math.cos(angle) * dist,
+                    player.getY() + 5 + random.nextDouble() * 13,
+                    player.getZ() + Math.sin(angle) * dist,
                     random.nextInt(5), 0.0, 0.0);
         }
     }
@@ -233,15 +235,8 @@ public final class WeatherClient {
     private static double gust;
     private static double gustTarget = 0.3;
     private static int gustTimer;
-    /** Les eclairs de chaleur : le prochain, et le tonnerre qui le suit de loin. */
-    private static int heatTimer = 80;
-    private static int rumbleIn;
-    private static double rumbleX;
-    private static double rumbleZ;
-
     private static double ground(ClientLevel level, double x, double z) {
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING,
-                (int) Math.floor(x), (int) Math.floor(z));
+        return WeatherFxClient.ground(level, x, z);      // le sol, pas la cime des arbres
     }
 
     /**
@@ -261,18 +256,134 @@ public final class WeatherClient {
         }
         RandomSource random = level.random;
         long time = level.getGameTime();
+        SkyScenes.tick(level, player, w);
         switch (w) {
+            case BATTUE -> battue(level, player, random, time);
+            case HEURE_DOREE -> heureDoree(level, player, random, time);
+            case EMBELLIE -> embellie(level, player, random, time);
             case AURORE -> aurore(level, player, random, time);
-            case NUIT -> prismaticRain(level, player, random);
+            case NUIT -> nuit(level, player, random, time);
             case METEORES -> meteores(level, player, random, time);
             case DECHIRURE -> dechirure(level, player, random, time);
             case ORAGE -> orage(level, player, random, time);
-            case ECLIPSE -> EclipseClient.tick(level, player, random, time);
+            case ECLIPSE -> {
+                EclipseClient.tick(level, player, random, time);
+                eclipse(level, player, random);
+            }
             default -> {
             }
         }
     }
 
+
+    /** Une gamme qui ne peut pas sonner faux : cinq notes. */
+    private static final float[] PENTATONIC = {0.5F, 0.561F, 0.667F, 0.749F, 0.891F, 1.0F, 1.122F, 1.335F};
+    private static int melody;
+
+    /** Une note douce, quelque part autour du joueur. */
+    private static void note(ClientLevel level, LocalPlayer player, RandomSource random,
+                             net.minecraft.sounds.SoundEvent sound, float volume, float octave) {
+        // la melodie marche : la note suivante est voisine de la derniere
+        melody = Math.floorMod(melody + random.nextInt(5) - 2, PENTATONIC.length);
+        double a = random.nextDouble() * Math.PI * 2;
+        level.playLocalSound(player.getX() + Math.cos(a) * 6, player.getY() + 3, player.getZ() + Math.sin(a) * 6,
+                sound, net.minecraft.sounds.SoundSource.AMBIENT, volume, PENTATONIC[melody] * octave, false);
+    }
+
+    /** Un point du sol autour du joueur, dans un anneau. */
+    private static double[] around(LocalPlayer player, RandomSource random, double min, double max) {
+        double a = random.nextDouble() * Math.PI * 2;
+        double d = min + (max - min) * Math.sqrt(random.nextDouble());
+        return new double[]{player.getX() + Math.cos(a) * d, player.getZ() + Math.sin(a) * d};
+    }
+
+    /**
+     * L'Heure Doree : l'air devient visible. Des grains de lumiere flottent dans le soleil rasant, des
+     * feuilles dorees tombent, et quelques notes de harpe passent. Le soleil, lui, fait le reste.
+     */
+    private static void heureDoree(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
+        for (int i = 0; i < 3; i++) {
+            double[] p = around(player, random, 2.0, 22.0);
+            level.addParticle(ModParticles.GOLD_MOTE.get(), p[0], ground(level, p[0], p[1]) + 0.3 + random.nextDouble() * 6,
+                    p[1], (random.nextDouble() - 0.5) * 0.02, 0, (random.nextDouble() - 0.5) * 0.02);
+        }
+        if (time % 4 == 0) {
+            double[] p = around(player, random, 3.0, 24.0);
+            level.addParticle(ModParticles.GOLD_LEAF.get(), p[0], ground(level, p[0], p[1]) + 7 + random.nextDouble() * 8,
+                    p[1], 0.03, 0, 0.015);
+        }
+        if (time % 34 == 0 && random.nextInt(3) != 0) {
+            note(level, player, random, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HARP.value(), 0.16F, 1.0F);
+        }
+    }
+
+    /**
+     * L'Embellie : le matin d'apres. L'arc-en-ciel est dans SkyScenes ; ici, la lumiere qui flotte, les
+     * dernieres gouttes qui brillent, et des notes claires.
+     */
+    private static void embellie(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
+        if (time % 2 == 0) {
+            double[] p = around(player, random, 2.0, 22.0);
+            level.addParticle(ModParticles.GOLD_MOTE.get(), p[0], ground(level, p[0], p[1]) + 0.3 + random.nextDouble() * 5,
+                    p[1], 0, 0, 0);
+        }
+        if (time % 3 == 0) {
+            double[] p = around(player, random, 2.0, 18.0);
+            level.addParticle(ModParticles.FROST_GLINT.get(), p[0], ground(level, p[0], p[1]) + 0.1 + random.nextDouble() * 0.5,
+                    p[1], 0, 0.012, 0);
+        }
+        if (time % 26 == 0 && random.nextInt(4) != 0) {
+            note(level, player, random, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.12F, 1.0F);
+        }
+        if (time % 90 == 0) {
+            double[] p = around(player, random, 8.0, 18.0);
+            level.playLocalSound(p[0], player.getY() + 6, p[1], net.minecraft.sounds.SoundEvents.PARROT_AMBIENT,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 1.5F + random.nextFloat() * 0.4F, false);
+        }
+    }
+
+    /**
+     * La Battue : l'aube d'une chasse. Des nappes de brume, basses et espacees -- dans les creux, jamais
+     * devant les yeux --, et des plumes noires qui tombent du vol de corbeaux.
+     */
+    private static void battue(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
+        if (time % 3 == 0) {
+            double[] p = around(player, random, 9.0, 34.0);
+            level.addParticle(ModParticles.MIST_SHEET.get(), p[0], ground(level, p[0], p[1]) + 0.5, p[1],
+                    0.008, 0, 0.004);
+        }
+        if (time % 9 == 0) {
+            double[] p = around(player, random, 2.0, 16.0);
+            level.addParticle(ModParticles.BLACK_FEATHER.get(), p[0], player.getY() + 9 + random.nextDouble() * 5, p[1],
+                    0, 0, 0);
+        }
+    }
+
+    /**
+     * La Nuit d'Arcencium : la pluie de cristal, les geants de l'horizon (SkyScenes), et sous le tonnerre
+     * une note de metal, tres grave, qui revient sans regularite.
+     */
+    private static void nuit(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
+        prismaticRain(level, player, random);
+        if (time % 150 == 0) {
+            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_AMBIENT,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.5F, false);
+        }
+        if (time % 60 == 0 && random.nextInt(3) == 0) {
+            double[] p = around(player, random, 10.0, 24.0);
+            level.playLocalSound(p[0], player.getY() + 8, p[1], net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 1.6F, 0.5F, false);
+        }
+    }
+
+    /** L'Eclipse : une cendre rouge sombre qui REMONTE vers le soleil noir. */
+    private static void eclipse(ClientLevel level, LocalPlayer player, RandomSource random) {
+        for (int i = 0; i < 2; i++) {
+            double[] p = around(player, random, 1.5, 16.0);
+            level.addParticle(ModParticles.BLOOD_ASH.get(), p[0], ground(level, p[0], p[1]) + 0.1, p[1], 0, 0, 0);
+        }
+    }
 
     /**
      * L'Aurore : les rideaux sont de la geometrie (AuroraRenderer). Au sol,
@@ -304,10 +415,17 @@ public final class WeatherClient {
             level.addParticle(ModParticles.CRYSTAL_FIREFLY.get(),
                     x, ground(level, x, z) + 0.5 + random.nextDouble() * 3.5, z, 0, 0, 0);
         }
-        if (time % 110 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
-                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.6F, false);
+        // LE GRAND FROID SE VOIT : du givre en suspension, qui etincelle sous les rideaux
+        for (int i = 0; i < 4; i++) {
+            double[] p = around(player, random, 1.5, 20.0);
+            double floor = ground(level, p[0], p[1]);
+            if (player.getY() > floor - 6) {
+                level.addParticle(ModParticles.FROST_GLINT.get(), p[0], floor + 0.4 + random.nextDouble() * 9, p[1],
+                        (random.nextDouble() - 0.5) * 0.01, 0, (random.nextDouble() - 0.5) * 0.01);
+            }
+        }
+        if (time % 38 == 0 && random.nextInt(3) != 0) {
+            note(level, player, random, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, 0.45F, 1.0F);
         }
     }
 
@@ -334,6 +452,11 @@ public final class WeatherClient {
                     net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
                     net.minecraft.sounds.SoundSource.WEATHER, 0.30F, 0.45F, false);
         }
+        if (time % 46 == 0) {                       // le ciel brule : on l'entend
+            level.playLocalSound(player.getX(), player.getY() + 10, player.getZ(),
+                    net.minecraft.sounds.SoundEvents.FIRE_AMBIENT,
+                    net.minecraft.sounds.SoundSource.WEATHER, 1.2F, 0.4F + random.nextFloat() * 0.15F, false);
+        }
     }
 
     /**
@@ -342,15 +465,19 @@ public final class WeatherClient {
      * qu'on ne saute pas ; on voit le sol partir.
      */
     private static void dechirure(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
-        for (int i = 0; i < 3; i++) {
-            double x = player.getX() + (random.nextDouble() - 0.5) * 18;
-            double z = player.getZ() + (random.nextDouble() - 0.5) * 18;
-            level.addParticle(ModParticles.FLOAT_DEBRIS.get(), x, ground(level, x, z) + 0.15, z, 0, 0, 0);
+        // de la poussiere de terre et quelques brins : les gros morceaux sont de vrais blocs (WeatherFxClient)
+        for (int i = 0; i < 4; i++) {
+            double[] p = around(player, random, 1.5, 18.0);
+            level.addParticle(ModParticles.FLOAT_DEBRIS.get(), p[0], ground(level, p[0], p[1]) + 0.15, p[1], 0, 0, 0);
         }
-        for (int i = 0; i < 2; i++) {
-            double x = player.getX() + (random.nextDouble() - 0.5) * 18;
-            double z = player.getZ() + (random.nextDouble() - 0.5) * 18;
-            level.addParticle(ModParticles.FLOAT_BLADE.get(), x, ground(level, x, z) + 0.2, z, 0, 0, 0);
+        if (time % 3 == 0) {
+            double[] p = around(player, random, 1.5, 14.0);
+            level.addParticle(ModParticles.FLOAT_BLADE.get(), p[0], ground(level, p[0], p[1]) + 0.2, p[1], 0, 0, 0);
+        }
+        if (time % 420 == 200) {                    // le ciel se plaint
+            level.playLocalSound(player.getX(), player.getY() + 20, player.getZ(),
+                    net.minecraft.sounds.SoundEvents.ENDER_DRAGON_GROWL,
+                    net.minecraft.sounds.SoundSource.WEATHER, 0.9F, 0.3F, false);
         }
         if (time % 70 == 0) {
             level.playLocalSound(player.getX(), player.getY(), player.getZ(),
@@ -432,21 +559,7 @@ public final class WeatherClient {
                 }
             }
         }
-        // les eclairs de chaleur
-        if (--heatTimer <= 0) {
-            heatTimer = 60 + random.nextInt(120);
-            WeatherAtmosphere.flashLocal(0xC8A8FF, 0.22F + random.nextFloat() * 0.18F);
-            double a = random.nextDouble() * Math.PI * 2;
-            rumbleX = player.getX() + Math.cos(a) * 70;
-            rumbleZ = player.getZ() + Math.sin(a) * 70;
-            rumbleIn = 12 + random.nextInt(30);
-        }
-        if (rumbleIn > 0 && --rumbleIn == 0) {
-            level.playLocalSound(rumbleX, player.getY() + 12, rumbleZ,
-                    net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
-                    net.minecraft.sounds.SoundSource.WEATHER, 0.7F,
-                    0.5F + random.nextFloat() * 0.2F, false);
-        }
+        // les eclairs de chaleur et leur tonnerre lointain : SkyScenes les dessine, en geants
         if (time % 90 == 0) {
             level.playLocalSound(player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(),

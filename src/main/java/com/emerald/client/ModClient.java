@@ -40,6 +40,13 @@ public class ModClient {
         event.registerSpriteSet(ModParticles.FLOAT_BLADE.get(), WeatherParticles.FloatBlade.Provider::new);
         event.registerSpriteSet(ModParticles.STATIC_SPARK.get(), WeatherParticles.StaticSpark.Provider::new);
         event.registerSpriteSet(ModParticles.WIND_RAIN.get(), WeatherParticles.WindRain.Provider::new);
+        event.registerSpriteSet(ModParticles.FROST_GLINT.get(), s -> new DriftParticle.Provider(s, DriftParticle.FROST_GLINT));
+        event.registerSpriteSet(ModParticles.GOLD_MOTE.get(), s -> new DriftParticle.Provider(s, DriftParticle.GOLD_MOTE));
+        event.registerSpriteSet(ModParticles.GOLD_LEAF.get(), s -> new DriftParticle.Provider(s, DriftParticle.GOLD_LEAF));
+        event.registerSpriteSet(ModParticles.BLACK_FEATHER.get(), s -> new DriftParticle.Provider(s, DriftParticle.BLACK_FEATHER));
+        event.registerSpriteSet(ModParticles.HOOFPRINT.get(), s -> new DriftParticle.Provider(s, DriftParticle.HOOFPRINT));
+        event.registerSpriteSet(ModParticles.CRATER_SMOKE.get(), s -> new DriftParticle.Provider(s, DriftParticle.CRATER_SMOKE));
+        event.registerSpriteSet(ModParticles.BLOOD_ASH.get(), s -> new DriftParticle.Provider(s, DriftParticle.BLOOD_ASH));
     }
 
     /**

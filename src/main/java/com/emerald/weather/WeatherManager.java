@@ -78,6 +78,8 @@ public final class WeatherManager {
     private static final List<Weather> OPENING = List.of(
             Weather.AURORE, Weather.BATTUE, Weather.HEURE_DOREE, Weather.NUIT);
     private static long savedDayTime = -1;
+    /** L'heure posee par la meteo en cours : les ciels qui doivent durer la gardent (holdSky). */
+    private static long clockAt = -1;
 
     private WeatherManager() {
     }
@@ -128,7 +130,14 @@ public final class WeatherManager {
                 begin(level, next, next.rollDuration(level.random));
             }
         } else if (current == Weather.EMBELLIE) {
+            // le matin de l'Embellie s'attarde : un quart de vitesse
+            long calm = Math.max(0L, level.getGameTime() - startedAt);
+            level.setDayTime(Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 700L + calm / 4L);
+            if (level.getGameTime() % 20 == 0) {
+                StormRules.calm(level);
+            }
             if (--remaining <= 0) {
+                restoreClock(level);
                 current = Weather.CLEAR;
                 scheduleGap(level);
             }
@@ -169,6 +178,7 @@ public final class WeatherManager {
         if (state.opening() < OPENING.size()) {
             Weather next = OPENING.get(state.opening());
             state.advanceOpening();
+            state.countWeather(next);
             lastRolled = next;
             org.slf4j.LoggerFactory.getLogger("emeraldweapons").info(
                     "Cycle d'ouverture {}/{} : {}", state.opening(), OPENING.size(), next.id());
@@ -179,12 +189,47 @@ public final class WeatherManager {
         if (pool.isEmpty()) {
             return null;
         }
-        // jamais deux fois la meme de suite : la variete est le contrat du mode
-        List<Weather> filtered = pool.size() > 1
-                ? pool.stream().filter(w -> w != lastRolled).toList() : pool;
-        Weather next = filtered.get(level.random.nextInt(filtered.size()));
+        Weather next = pick(pool, lastRolled, state::weatherCount, level.random);
+        state.countWeather(next);
         lastRolled = next;
         return next;
+    }
+
+    /**
+     * LE TIRAGE FAVORISE CE QU'ON N'A PAS ENCORE VU (cahier §115). A chances egales, une partie sur
+     * quatre se finissait sans un Orage, ou sans Meteores, ou sans Dechirure (vingt mille parties
+     * simulees). Une meteo jamais vue pese huit fois plus qu'une vue une fois, puis le poids baisse a
+     * mesure. Jamais deux fois la meme de suite : la variete est le contrat du mode.
+     */
+    static Weather pick(List<Weather> pool, Weather last, java.util.function.ToIntFunction<Weather> seen,
+                        net.minecraft.util.RandomSource random) {
+        double total = 0.0;
+        for (Weather w : pool) {
+            total += weight(w, last, seen, pool.size());
+        }
+        double at = random.nextDouble() * total;
+        for (Weather w : pool) {
+            at -= weight(w, last, seen, pool.size());
+            if (at < 0.0) {
+                return w;
+            }
+        }
+        return pool.get(pool.size() - 1);
+    }
+
+    private static double weight(Weather w, Weather last, java.util.function.ToIntFunction<Weather> seen, int size) {
+        if (w == last && size > 1) {
+            return 0.0;
+        }
+        int count = seen.applyAsInt(w);
+        return count == 0 ? 8.0 : 1.0 / count;
+    }
+
+    /** Pour le banc : le tirage nu, sans partie. */
+    public static Weather pickForAutotest(List<Weather> pool, Weather last,
+                                          java.util.function.ToIntFunction<Weather> seen,
+                                          net.minecraft.util.RandomSource random) {
+        return pick(pool, last, seen, random);
     }
 
     private static void scheduleGap(ServerLevel level) {
@@ -215,7 +260,16 @@ public final class WeatherManager {
             // LA BATTUE : l'aube profonde. La lune encore la, la premiere lueur
             // a l'est, une lumiere bleue et froide -- l'oppose exact de l'Heure
             // Doree. Une battue se fait a l'aube ; c'est sa definition.
-            case BATTUE -> 23000L;
+            case BATTUE -> 23450L;
+            // L'AURORE A BESOIN DE LA NUIT : ses rideaux se jouaient en plein jour, sur un ciel bleu,
+            // comme du papier peint. Une nuit etoilee ; le froid en chasse les monstres (onFinalizeSpawn).
+            case AURORE -> 17600L;
+            // L'ORAGE ET LA DECHIRURE : le jour qui s'en va. L'orage sous un soleil de midi donnait
+            // une brume rose pale ; il lui faut l'obscurite.
+            case ORAGE -> 12700L;
+            case DECHIRURE -> 12900L;
+            // L'EMBELLIE : le matin. Le soleil bas en face de l'arc-en-ciel, et ce qui craint le jour brule.
+            case EMBELLIE -> 700L;
             default -> -1L;
         };
     }
@@ -235,6 +289,7 @@ public final class WeatherManager {
             savedDayTime = level.getDayTime();
             level.setDayTime(clock);
         }
+        clockAt = clock;
         if (weather == Weather.NUIT) {
             level.setWeatherParameters(0, duration, true, true);
         }
@@ -252,14 +307,26 @@ public final class WeatherManager {
         sync(level);
     }
 
-    private static void end(ServerLevel level, boolean natural) {
-        Weather ended = current;
-        WeatherEffects.end(level, ended);
-        if (clockFor(ended) >= 0 && savedDayTime >= 0) {
-            // l'horloge reprend la ou elle serait sans la tempete
+    /** L'horloge reprend la ou elle serait sans la meteo. */
+    private static void restoreClock(ServerLevel level) {
+        if (savedDayTime >= 0) {
             level.setDayTime(savedDayTime + (level.getGameTime() - startedAt));
             savedDayTime = -1;
         }
+        clockAt = -1;
+    }
+
+    /** Un ciel qui dure : l'heure posee au debut n'avance qu'au huitieme de sa vitesse. */
+    static void holdSky(ServerLevel level) {
+        if (clockAt >= 0) {
+            level.setDayTime(clockAt + Math.max(0L, level.getGameTime() - startedAt) / 8L);
+        }
+    }
+
+    private static void end(ServerLevel level, boolean natural) {
+        Weather ended = current;
+        WeatherEffects.end(level, ended);
+        restoreClock(level);
         if (ended == Weather.NUIT) {
             level.setWeatherParameters(12000, 0, false, false);
         }
@@ -267,13 +334,7 @@ public final class WeatherManager {
             level.setWeatherParameters(12000, 0, false, false);
         }
         if (natural && ended.aggressive) {
-            current = Weather.EMBELLIE;
-            remaining = Weather.EMBELLIE.rollDuration(level.random);
-            GameManager.announce(level,
-                    Component.translatable(Weather.EMBELLIE.translationKey())
-                            .withStyle(style -> style.withColor(Weather.EMBELLIE.color)),
-                    Component.translatable(Weather.EMBELLIE.subtitleKey())
-                            .withStyle(ChatFormatting.GRAY));
+            begin(level, Weather.EMBELLIE, Weather.EMBELLIE.rollDuration(level.random));
         } else {
             current = Weather.CLEAR;
             scheduleGap(level);
@@ -289,6 +350,7 @@ public final class WeatherManager {
         if (current.real()) {
             end(level, false);
         }
+        restoreClock(level);                   // une Embellie interrompue rend l'heure, elle aussi
         current = Weather.CLEAR;
         begin(level, weather,
                 durationTicks > 0 ? durationTicks : weather.rollDuration(level.random));
@@ -332,6 +394,7 @@ public final class WeatherManager {
         if (current.real()) {
             end(level, false);
         } else {
+            restoreClock(level);
             current = Weather.CLEAR;
             scheduleGap(level);
         }
@@ -441,9 +504,7 @@ public final class WeatherManager {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         ServerLevel level = event.getServer().overworld();
-        if (clockFor(current) >= 0 && savedDayTime >= 0) {
-            level.setDayTime(savedDayTime + (level.getGameTime() - startedAt));
-        }
+        restoreClock(level);
         if (current == Weather.NUIT || current == Weather.ORAGE) {
             level.setWeatherParameters(12000, 0, false, false);
         }
@@ -467,7 +528,12 @@ public final class WeatherManager {
      */
     @SubscribeEvent
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
-        if (isEmbellie()
+        // L'AURORE AUSSI, EN SURFACE : on lui a donne la nuit pour ses rideaux, pas pour ses zombies.
+        // Le Grand Froid chasse tout du dehors ; les grottes, elles, gardent leurs monstres, et la
+        // Traque ses silhouettes.
+        boolean cold = current == Weather.AURORE && !com.emerald.game.Prowl.posing()
+                && event.getLevel().canSeeSky(event.getEntity().blockPosition());
+        if ((isEmbellie() || cold)
                 && event.getSpawnType() == MobSpawnType.NATURAL
                 && event.getEntity() instanceof Enemy
                 && event.getEntity().level().dimension().equals(Level.OVERWORLD)) {

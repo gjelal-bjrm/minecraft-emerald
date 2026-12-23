@@ -87,7 +87,22 @@ public final class BattueHunt {
     private static final double SPAWN_SPAN = 20.0;
     /** La laisse : au-dela, elle revient vers son point d'apparition. */
     private static final double LEASH = 120.0;
-    private static final float PREY_HEALTH = 80.0F;
+    /**
+     * SA VIE SUIT LES JOUEURS (cahier §115) : huit coups pour la premiere, quatorze pour la seconde,
+     * a la force du joueur (MobScaling), et moitie plus par compagnon. Quatre-vingts points fixes
+     * fondaient en deux coups des la mi-partie. Jamais moins que ce plancher.
+     */
+    private static final double PREY_HITS = 8.0;
+    private static final double GREAT_HITS = 14.0;
+    private static final double PREY_FLOOR = 80.0;
+    /** La seconde Proie vient huit secondes apres l'hallali, s'il reste une minute et demie pour la chasser. */
+    private static final int GREAT_DELAY = 160;
+    private static final int GREAT_NEEDS = 20 * 90;
+    private static final int GREAT_ESCORT = 6;
+    private static final double GREAT_SCALE = 2.2;
+    /** Leur charge : une part de la vie du joueur, comme les coups des tempetes. */
+    private static final float CHARGE_SHARE = 0.15F;
+    private static final float GREAT_CHARGE_SHARE = 0.22F;
     /** On ne la voit briller qu'a moins de cela : de loin, seul le panneau guide. */
     public static final double PREY_SIGHT = 24.0;
     /** Sa garde : autant de monstres de la phase, autour d'elle. */
@@ -108,7 +123,6 @@ public final class BattueHunt {
     /** La charge du sanglier : portee et repit. */
     private static final double CHARGE_REACH = 2.8;
     private static final int CHARGE_REST = 80;
-    private static final float CHARGE_DAMAGE = 6.0F;
 
     /** La serie : huit secondes entre deux kills, et les paliers. */
     public static final int STREAK_WINDOW = 160;
@@ -125,6 +139,9 @@ public final class BattueHunt {
     private static boolean preyIsBoar;
     private static String preyName = "";
     private static long lastCharge;
+    /** Vrai pour la seconde Proie, la Grande ; et la tique ou elle doit paraitre (-1 : aucune). */
+    private static boolean great;
+    private static long greatAt = -1;
 
     private BattueHunt() {
     }
@@ -134,16 +151,40 @@ public final class BattueHunt {
     static void begin(ServerLevel level) {
         streaks.clear();
         prey = null;
+        greatAt = -1;
+        great = false;
         escort.clear();
         alarmUntil = 0;
         if (level.players().isEmpty()) {
             return;
         }
-        spawnPrey(level, level.players().get(0));
+        spawnPrey(level, pickHunter(level), false);
+    }
+
+    /** Un chasseur au hasard : la Proie naissait toujours pres du premier connecte. */
+    private static ServerPlayer pickHunter(ServerLevel level) {
+        List<ServerPlayer> hunters = level.players().stream()
+                .filter(p -> !p.isSpectator() && p.isAlive()).toList();
+        List<ServerPlayer> from = hunters.isEmpty() ? level.players() : hunters;
+        return from.get(level.random.nextInt(from.size()));
+    }
+
+    /** La vie d'une Proie pour cette force de joueur. */
+    public static double preyHealth(double strike, int players, boolean great) {
+        double hits = great ? GREAT_HITS : PREY_HITS;
+        return Math.max(great ? PREY_FLOOR * 1.75 : PREY_FLOOR,
+                hits * strike * (1.0 + 0.5 * Math.max(0, players - 1)));
     }
 
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
+        if (greatAt >= 0 && now >= greatAt) {
+            greatAt = -1;
+            if (!level.players().isEmpty()) {
+                dismissEscort(level);
+                spawnPrey(level, pickHunter(level), true);
+            }
+        }
         tickPrey(level, now);
         expireStreaks(level, now);
     }
@@ -160,6 +201,7 @@ public final class BattueHunt {
             beast.discard();
         }
         prey = null;
+        greatAt = -1;
         dismissEscort(level);
         clearCompass(level);
         for (UUID id : streaks.keySet()) {
@@ -174,7 +216,8 @@ public final class BattueHunt {
 
     // ------------------------------------------------------------ la Proie
 
-    private static void spawnPrey(ServerLevel level, ServerPlayer near) {
+    private static void spawnPrey(ServerLevel level, ServerPlayer near, boolean second) {
+        great = second;
         preyIsBoar = level.random.nextBoolean();
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(
                 ResourceLocation.parse(preyIsBoar ? BOAR : DEER)).orElse(null);
@@ -204,9 +247,10 @@ public final class BattueHunt {
         beast.setPersistenceRequired();
         beast.addTag(BattueScene.TAG_PREY);
         // PLUS GROSSE, PLUS SOLIDE : l'attribut d'echelle du jeu, sans retexture
-        setBase(beast, Attributes.SCALE, PREY_SCALE);
-        setBase(beast, Attributes.MAX_HEALTH, PREY_HEALTH);
-        beast.setHealth(PREY_HEALTH);
+        com.emerald.game.MobScaling.Reference ref = com.emerald.game.MobScaling.current(level.getServer());
+        setBase(beast, Attributes.SCALE, great ? GREAT_SCALE : PREY_SCALE);
+        setBase(beast, Attributes.MAX_HEALTH, preyHealth(ref.damage(), ref.players(), great));
+        beast.setHealth(beast.getMaxHealth());
         // SA VITESSE EST CELLE DU SPRINT DU JOUEUR, OU UN PEU PLUS.
         //
         // L'attribut vaut ~0,10 pour un pas ; le sprint du joueur vaut ~0,13.
@@ -234,11 +278,13 @@ public final class BattueHunt {
         lastCharge = level.getGameTime();
         raiseEscort(level, beast);
         for (ServerPlayer player : level.players()) {
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.battue.prey.spawned",
+            player.sendSystemMessage(Component.translatable(great ? "game.emeraldweapons.battue.great.spawned"
+                                    : "game.emeraldweapons.battue.prey.spawned",
                             Component.literal(preyName).withStyle(ChatFormatting.GOLD))
                     .withStyle(ChatFormatting.YELLOW));
         }
-        LOGGER.info("Battue : la Proie « {} » ({}) en {}", preyName, preyIsBoar ? "sanglier" : "cerf", spot);
+        LOGGER.info("Battue : la {}Proie « {} » ({}, {} PV) en {}", great ? "Grande " : "", preyName,
+                preyIsBoar ? "sanglier" : "cerf", Math.round(beast.getMaxHealth()), spot);
     }
 
     private static void setBase(LivingEntity entity, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double value) {
@@ -280,6 +326,17 @@ public final class BattueHunt {
         if (now % 20 == 0) {
             guard(level, beast);
         }
+        // SES EMPREINTES : elles luisent dix secondes dans l'herbe. On la piste, on ne la voit pas a
+        // travers le decor
+        if (now % 4 == 0 && beast.onGround() && beast.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4) {
+            double side = (now / 4) % 2 == 0 ? 0.25 : -0.25;
+            double yaw = Math.toRadians(beast.getYRot());
+            for (ServerPlayer player : level.players()) {
+                level.sendParticles(player, com.emerald.particles.ModParticles.HOOFPRINT.get(), true,
+                        beast.getX() + Math.cos(yaw) * side, beast.getY() + 0.03, beast.getZ() + Math.sin(yaw) * side,
+                        1, 0.0, 0.0, 0.0, 0.0);
+            }
+        }
         // la laisse : trop loin de chez elle, elle y revient
         if (beast instanceof PathfinderMob mob && beast.distanceToSqr(preyHome.getX(), preyHome.getY(),
                 preyHome.getZ()) > LEASH * LEASH && now % 20 == 0) {
@@ -297,10 +354,11 @@ public final class BattueHunt {
             }
         }
         // LA CHARGE DU SANGLIER : accule, il rend un coup, puis il refuit
-        if (preyIsBoar && now - lastCharge >= CHARGE_REST) {
+        if ((preyIsBoar || great) && now - lastCharge >= CHARGE_REST) {
             for (ServerPlayer player : level.players()) {
                 if (player.distanceTo(beast) <= CHARGE_REACH && !player.isCreative() && !player.isSpectator()) {
-                    player.hurt(level.damageSources().mobAttack(beast), CHARGE_DAMAGE);
+                    StormRules.hurt(player, level.damageSources().mobAttack(beast),
+                            great ? GREAT_CHARGE_SHARE : CHARGE_SHARE, 6.0F);
                     player.knockback(1.2, beast.getX() - player.getX(), beast.getZ() - player.getZ());
                     level.playSound(null, beast.blockPosition(), SoundEvents.HOGLIN_ATTACK,
                             SoundSource.HOSTILE, 1.0F, 0.8F);
@@ -331,11 +389,12 @@ public final class BattueHunt {
         if (types.isEmpty()) {
             types.addAll(List.of(com.emerald.game.SiegeRoster.vanillaFallback(tier)));
         }
+        int wanted = great ? GREAT_ESCORT : ESCORT;
         int raised = 0;
-        for (int i = 0; i < ESCORT * 8 && raised < ESCORT; i++) {
+        for (int i = 0; i < wanted * 8 && raised < wanted; i++) {
             // autour de la Proie, a trois a sept blocs ; a court d'essais, a ses pieds
             BlockPos spot;
-            if (i < ESCORT * 6) {
+            if (i < wanted * 6) {
                 double angle = level.random.nextDouble() * Math.PI * 2;
                 double dist = 3.0 + level.random.nextDouble() * 4.0;
                 int x = (int) Math.round(beast.getX() + Math.cos(angle) * dist);
@@ -599,6 +658,8 @@ public final class BattueHunt {
         SUBJECTS.add(subject);
         escort.clear();
         alarmUntil = 0;
+        great = false;
+        greatAt = -1;
         beast.addTag(BattueScene.TAG_PREY);
         prey = beast.getUUID();
         preyHome = beast.blockPosition();
@@ -684,6 +745,10 @@ public final class BattueHunt {
     private static void hallali(ServerLevel level, ServerPlayer killer, LivingEntity beast) {
         prey = null;
         clearCompass(level);
+        boolean wasGreat = great;
+        if (!wasGreat && WeatherManager.remainingTicks() >= GREAT_NEEDS) {
+            greatAt = level.getGameTime() + GREAT_DELAY;      // un brame plus grave repond
+        }
         var horns = SoundEvents.GOAT_HORN_SOUND_VARIANTS;
         for (ServerPlayer player : level.players()) {
             player.playNotifySound(horns.get(5).value(), SoundSource.WEATHER, 1.0F, 1.0F);
@@ -696,6 +761,13 @@ public final class BattueHunt {
         double z = beast.getZ();
         level.addFreshEntity(new ItemEntity(level, x, y, z,
                 com.emerald.rune.RuneDrops.preyRune(level, level.random)));
+        if (wasGreat) {
+            // LA GRANDE PROIE PAIE DAVANTAGE : une seconde rune, et de l'Arcencium
+            level.addFreshEntity(new ItemEntity(level, x, y, z,
+                    com.emerald.rune.RuneDrops.preyRune(level, level.random)));
+            level.addFreshEntity(new ItemEntity(level, x, y, z,
+                    new ItemStack(com.emerald.item.ModItems.RAW_ARCENCIUM.get(), 8 + level.random.nextInt(5))));
+        }
         level.addFreshEntity(new ItemEntity(level, x, y, z,
                 new ItemStack(com.emerald.item.ModItems.ARCENCIUM_FEATHER.get(),
                         3 + level.random.nextInt(3))));
@@ -712,8 +784,8 @@ public final class BattueHunt {
         // une partie en donnait cent. On double l'approvisionnement sans
         // toucher aux des (voir §65) : la Proie en laisse huit.
         level.addFreshEntity(new ItemEntity(level, x, y, z,
-                new ItemStack(com.emerald.item.ModItems.FATE_SHARD.get(), 8)));
-        com.emerald.hero.HeroEvents.award(killer, 60);
+                new ItemStack(com.emerald.item.ModItems.FATE_SHARD.get(), wasGreat ? 14 : 8)));
+        com.emerald.hero.HeroEvents.award(killer, wasGreat ? 120 : 60);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
                 x, y + 0.5, z, 30, 0.8, 0.6, 0.8, 0.05);
     }

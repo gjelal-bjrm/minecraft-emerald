@@ -10506,3 +10506,61 @@ seulement sur l'estrade d'essai, pas dans le village ni dans le bar. L'automate 
 
 **A surveiller.** Le client de photos est tombe deux fois au chargement, avant le monde, dans le
 ramasse-miettes de Java (jvm.dll) ; les memes prises relancees sont passees. Cause inconnue.
+
+## 115. Les meteos : justes, equilibrees, et chacune son ciel *(23 dec. 2026)*
+
+**Demande.** « Oui, fais les quatre etapes, un quart de vie ca me va », et : « selon la meteo, il faut
+de meilleurs effets, de meilleures ambiances. Soit plus beau si c'est des bonnes meteos, soit plus
+effrayant, plus imposant. »
+
+**Corriger.**
+- `StormRules` : rien ne frappe a moins de 48 blocs du coeur du village, 22 d'un sanctuaire, 60 de
+  l'arene. Un cratere ne creuse que le terrain naturel : coffres, planches, vitres et minerais restent.
+- L'Embellie est calme : les monstres venus de la tempete et de la Traque s'effacent peu a peu (sauf
+  ceux que l'on combat), les autres n'attaquent que qui les frappe.
+- L'annonce de la Battue dit ce qui se passe.
+
+**Equilibrer.**
+- Un coup direct retire un quart de la vie MAXIMALE, armure comprise ; une onde 12 %, un bord 8 %.
+  Une meteo ne tue jamais d'elle-meme : elle laisse un demi-coeur.
+- Un meteore toutes les 10 a 14 s, plus gros, au lieu d'environ 90 ; trois fois moins d'eclairs la Nuit.
+- La Proie a de quoi tenir huit coups du joueur (80 PV au moins). Une seconde, plus grande (quatorze
+  coups, six gardes), vient apres la premiere s'il reste 90 s.
+- Le tirage favorise ce que la partie n'a pas encore montre. Simule sur 4000 parties : la meteo la plus
+  manquee l'est dans 2 % des parties, contre environ 25 % avant.
+
+**La Dechirure fait peur.** Le sol tremble et le ciel s'ouvre pendant 3 s, puis la gravite revient
+d'un coup : qui est en l'air est plaque et blesse, de 8 a 25 % selon la hauteur. Au sol, rien.
+
+**Les ciels** (`SkyScenes`).
+
+| Meteo | Heure | Ce qu'on voit et entend |
+|---|---|---|
+| Aurore | nuit | cinq rideaux fondus, givre en suspension, carillon |
+| Battue | aube, tenue toute la chasse | corbeaux en vol etage, plumes, nappes de brume |
+| Heure Doree | soir | grains de lumiere, feuilles dorees, harpe |
+| Nuit | minuit | eclairs geants a l'horizon, tonnerre retarde, pluie de cristal fine |
+| Meteores | crepuscule | roches de magma en feu, etoiles de feu, crateres qui fument |
+| Dechirure | crepuscule | ciel fendu, morceaux du vrai sol qui flottent puis retombent |
+| Orage | crepuscule | violet sombre, eclairs ramifies |
+| Eclipse | minuit | soleil noir et couronne de sang, cendre qui remonte |
+| Embellie | matin | double arc-en-ciel face au soleil, oiseaux |
+
+**Lecons de rendu** (`ModRenderTypes.sky`).
+- `debugQuads` passe par `gbuffers_basic` du pack, ou la couleur est `flat` : une seule par triangle,
+  d'ou un quadrille a l'horizon. Le programme des eclairs, lui, degrade.
+- `RenderType.lightning()` ecrit la profondeur : chaque halo percait un trou rond dans le voile.
+- Sous Iris, le tampon du jeu ne se vide pas quand on le demande et choisit l'ordre : le ciel a le sien.
+- Le voile se dessine avant les particules, sinon leurs bords fondus gardent un lisere de ciel bleu.
+- L'Obscurite noircit avec la distance : le soleil noir est dessine a six blocs, sa profondeur
+  repoussee au loin (`polygonOffset`) pour que le relief le cache encore.
+
+**Attrape par le banc.** Le serveur dedie ne demarrait plus : le constructeur du mod nommait
+`ModClient`, une classe d'affichage. Elle n'est plus touchee que chez le client.
+
+**Au banc** (`partie`, partie 14) : 79 OK, 1 KO (huit creatures du bestiaire de l'Eclipse au lieu de
+douze : mods absents du banc). Photos : `nom@meteo:<meteo>`, et les suffixes `_2`,
+`_ciel`, `_chute`, `_impact`.
+
+**A juger en jeu.** Les sons, le choc de gravite vu de face et la brume de la Battue (peu visible en
+photo) ne sont pas verifies a l'image.

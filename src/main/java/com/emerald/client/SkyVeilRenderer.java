@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,8 +39,8 @@ import org.joml.Matrix4f;
 public final class SkyVeilRenderer {
 
     /** Tranches en azimut et en elevation. */
-    private static final int AZIMUTHS = 32;
-    private static final int BANDS = 10;
+    private static final int AZIMUTHS = 48;
+    private static final int BANDS = 32;
     /** La coupole descend sous l'horizon : depuis une hauteur, le ciel se voit aussi en bas. */
     private static final double ELEVATION_MIN = Math.toRadians(-28.0);
     private static final double ELEVATION_MAX = Math.toRadians(90.0);
@@ -49,21 +48,30 @@ public final class SkyVeilRenderer {
     private SkyVeilRenderer() {
     }
 
-    @SubscribeEvent
+    // APRES LE TERRAIN, AVANT LES PARTICULES : le voile ecrit la profondeur, elles aussi. Dessine apres
+    // elles, il s'arretait a leurs bords fondus : fumee et cendre avaient un lisere de ciel bleu.
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
     public static void onRenderStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return;
         }
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        veil(event, mc, partial);
+        // LES PIECES DU CIEL, apres le voile et devant lui (il ecrit la profondeur)
+        SkyScenes.draw(event.getPoseStack().last().pose(), mc.level,
+                Math.min(135.0, mc.gameRenderer.getRenderDistance() * 0.8), partial);
+    }
+
+    private static void veil(RenderLevelStageEvent event, Minecraft mc, float partial) {
         float intensity = WeatherClient.intensity();
         if (intensity <= 0.02F) {
             return;
         }
         Weather w = WeatherClient.current();
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         if (w == Weather.ECLIPSE) {
             // PLUS DE COUPOLES POUR L'ECLIPSE (cahier §108) : elles faisaient un cercle au sol et un
             // quadrille au loin. Son noir est l'Obscurite, dosee par EclipseClient.darkness.
@@ -100,29 +108,44 @@ public final class SkyVeilRenderer {
      */
     private static void draw(PoseStack pose, float r, float g, float b, float alpha, float zenith,
                              double radius) {
-        MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffer = SkyDraw.source();
         Matrix4f matrix = pose.last().pose();
-        VertexConsumer vc = buffer.getBuffer(RenderType.debugQuads());
+        VertexConsumer vc = buffer.getBuffer(ModRenderTypes.SKY_VEIL);
         for (int band = 0; band < BANDS; band++) {
             double e0 = ELEVATION_MIN + (ELEVATION_MAX - ELEVATION_MIN) * band / BANDS;
             double e1 = ELEVATION_MIN + (ELEVATION_MAX - ELEVATION_MIN) * (band + 1) / BANDS;
             float a0 = alpha * fade(e0, zenith);
             float a1 = alpha * fade(e1, zenith);
+            float d0 = depth(e0);
+            float d1 = depth(e1);
             for (int i = 0; i < AZIMUTHS; i++) {
                 double az0 = Math.PI * 2.0 * i / AZIMUTHS;
                 double az1 = Math.PI * 2.0 * (i + 1) / AZIMUTHS;
-                vertex(matrix, vc, e0, az0, radius, r, g, b, a0);
-                vertex(matrix, vc, e0, az1, radius, r, g, b, a0);
-                vertex(matrix, vc, e1, az1, radius, r, g, b, a1);
-                vertex(matrix, vc, e1, az0, radius, r, g, b, a1);
+                // dans les deux sens : ce rendu elimine les faces arriere, une seule des deux se voit
+                vertex(matrix, vc, e0, az0, radius, r * d0, g * d0, b * d0, a0);
+                vertex(matrix, vc, e0, az1, radius, r * d0, g * d0, b * d0, a0);
+                vertex(matrix, vc, e1, az1, radius, r * d1, g * d1, b * d1, a1);
+                vertex(matrix, vc, e1, az0, radius, r * d1, g * d1, b * d1, a1);
+                vertex(matrix, vc, e1, az0, radius, r * d1, g * d1, b * d1, a1);
+                vertex(matrix, vc, e1, az1, radius, r * d1, g * d1, b * d1, a1);
+                vertex(matrix, vc, e0, az1, radius, r * d0, g * d0, b * d0, a0);
+                vertex(matrix, vc, e0, az0, radius, r * d0, g * d0, b * d0, a0);
             }
         }
-        buffer.endBatch(RenderType.debugQuads());
+        buffer.endBatch(ModRenderTypes.SKY_VEIL);
+    }
+
+    /** Un ciel qui PESE : la lumiere rase l'horizon, et le haut s'enfonce. */
+    private static float depth(double elevation) {
+        double t = Math.min(1.0, Math.max(0.0, elevation / Math.toRadians(62.0)));
+        return (float) (1.35 - 0.95 * Math.pow(t, 0.65));
     }
 
     private static float fade(double elevation, float zenith) {
         double t = (elevation - ELEVATION_MIN) / (ELEVATION_MAX - ELEVATION_MIN);
-        return (float) (1.0 - (1.0 - zenith) * t);
+        // SOUS L'HORIZON, LE VOILE S'EFFACE : la coupole coupait le sol en un cercle pale autour du joueur
+        double foot = Math.min(1.0, Math.max(0.0, (elevation - Math.toRadians(-9.0)) / Math.toRadians(12.0)));
+        return (float) ((1.0 - (1.0 - zenith) * t) * foot * foot * (3.0 - 2.0 * foot));
     }
 
     private static void vertex(Matrix4f matrix, VertexConsumer vc, double elevation, double azimuth,

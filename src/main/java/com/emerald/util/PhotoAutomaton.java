@@ -214,6 +214,11 @@ public final class PhotoAutomaton {
             return "battue".equals(this.biome.getNamespace());
         }
 
+        /** Une meteo en cours, la ou se tient le joueur (« nom@meteo:orage », « nom@meteo:orage_2 »). */
+        boolean weather() {
+            return "meteo".equals(this.biome.getNamespace());
+        }
+
         /** Une creature posee seule, de jour, pour juger de sa forme (cahier §108). */
         boolean casting() {
             return "casting".equals(this.biome.getNamespace());
@@ -2215,6 +2220,53 @@ public final class PhotoAutomaton {
             float yaw = shot.biome().getPath().endsWith("dos") ? player.getYRot() + 180.0F : player.getYRot();
             player.teleportTo(level, player.getX(), player.getY(), player.getZ(), yaw, 0.0F);
             pendingGui = true;
+            return true;
+        }
+        if (shot.weather()) {
+            // « orage » lance la meteo ; un suffixe reprend celle en cours : « _2 » un quart de tour plus
+            // loin, « _ciel » face a la piece du ciel, « _chute » un meteore (ou un choc) devant soi
+            String[] parts = shot.biome().getPath().split("_(?=2$|ciel$|chute$|impact$)");
+            String view = parts.length > 1 ? parts[1] : "";
+            if (view.isEmpty()) {
+                player.setGameMode(GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                for (com.emerald.weather.Weather weather : com.emerald.weather.Weather.values()) {
+                    if (weather.id().equals(parts[0])) {
+                        com.emerald.weather.WeatherManager.force(level, weather, 20 * 280);
+                    }
+                }
+            }
+            float yaw = player.getYRot() + ("2".equals(view) ? 90.0F : 0.0F);
+            float pitch = view.isEmpty() ? 4.0F : -8.0F;
+            pendingSettle = view.isEmpty() ? 240 : 40;
+            if ("ciel".equals(view)) {
+                yaw = switch (parts[0]) {
+                    case "eclipse" -> 160.0F;
+                    case "dechirure" -> 180.0F;
+                    case "embellie" -> 90.0F;
+                    default -> yaw;
+                };
+                pitch = "dechirure".equals(parts[0]) ? -44.0F : -26.0F;
+            }
+            if ("eclipse".equals(parts[0])) {
+                for (net.minecraft.world.entity.Entity near : level.getEntities(player, player.getBoundingBox().inflate(48.0))) {
+                    LOGGER.info("photos : pres de l'eclipse, {} en {}", near.getType(), near.position());
+                }
+            }
+            if ("chute".equals(view)) {
+                double rad = Math.toRadians(yaw);
+                BlockPos at = BlockPos.containing(player.getX() - Math.sin(rad) * 26.0, 0, player.getZ() + Math.cos(rad) * 26.0);
+                com.emerald.weather.WeatherEffects.debugMeteor(level, new BlockPos(at.getX(),
+                        com.emerald.game.WorldSetup.surfaceY(level, at.getX(), at.getZ()), at.getZ()),
+                        -Math.sin(rad) * 60.0 + Math.cos(rad) * 45.0, Math.cos(rad) * 60.0 + Math.sin(rad) * 45.0);
+                pitch = -14.0F;
+                pendingSettle = 72;
+            }
+            if ("impact".equals(view)) {
+                pitch = 6.0F;
+                pendingSettle = 34;
+            }
+            player.teleportTo(level, player.getX(), player.getY(), player.getZ(), yaw, pitch);
             return true;
         }
         if (shot.casting()) {

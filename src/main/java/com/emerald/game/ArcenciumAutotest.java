@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
@@ -92,6 +93,9 @@ import java.util.UUID;
  *  13. les monstres alignes sur les joueurs (cahier §104) : la reference d'un groupe, les
  *      bornes de l'habillage, le boss final, les boss des autres mods, la Breche, et les
  *      COUPS POUR TUER avant et apres, contre un joueur en +7.
+ *  14. les tempetes (cahier §115) : un coup vaut un quart de la vie, nu ou en armure, sans jamais
+ *      tuer ; le cratere epargne coffres, planches et village ; l'Embellie renvoie ce que la tempete a
+ *      apporte ; le tirage montre tout ; le choc de gravite plaque qui est en l'air ; la seconde Proie.
  * Rapport dans partie_autotest.txt, puis arret.
  */
 @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID)
@@ -140,6 +144,7 @@ public final class ArcenciumAutotest {
             sanctuaries(level, spawn);
             arena(server);
             scaling(level, spawn);
+            storms(level, spawn);
         } catch (RuntimeException e) {
             LOGGER.error("autotest partie : exception", e);
             check("deroulement sans exception", false, e.toString());
@@ -1336,6 +1341,180 @@ public final class ArcenciumAutotest {
             }
         });
         return total[0];
+    }
+
+    // ================================================================ 14. les tempetes
+
+    private static void storms(ServerLevel level, BlockPos spawn) {
+        line("--- les tempetes : degats, lieux epargnes, Embellie, tirage, gravite");
+        BlockPos at = surface(level, spawn.getX() + 30, spawn.getZ() + 30);
+        // 1. un quart de la vie, nu, en netherite, et avec quarante points de vie
+        StringBuilder taken = new StringBuilder();
+        boolean quarter = true;
+        for (int kit = 0; kit < 3; kit++) {
+            FakePlayer player = mortal(level, "tempete-" + kit, at);
+            if (kit > 0) {
+                player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+                player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+                player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+                player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+                MobScaling.wearNow(player);
+            }
+            if (kit == 2) {
+                player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(40.0);
+            }
+            player.setHealth(player.getMaxHealth());
+            float before = player.getHealth();
+            com.emerald.weather.StormRules.hurt(player, level.damageSources().lightningBolt(),
+                    com.emerald.weather.StormRules.DIRECT, 10.0F);
+            float share = (before - player.getHealth()) / player.getMaxHealth();
+            quarter &= Math.abs(share - 0.25F) < 0.01F;
+            taken.append(kit == 0 ? "nu " : kit == 1 ? ", netherite " : ", netherite et 40 PV ")
+                    .append(Math.round(share * 100)).append(" %");
+        }
+        check("un coup direct retire un quart de la vie, quelle que soit l'armure", quarter, taken.toString());
+        FakePlayer weak = mortal(level, "tempete-faible", at);
+        weak.setHealth(2.0F);
+        com.emerald.weather.StormRules.hurt(weak, level.damageSources().lightningBolt(),
+                com.emerald.weather.StormRules.DIRECT, 10.0F);
+        check("a un coeur de la mort, la foudre laisse un demi-coeur", weak.isAlive() && weak.getHealth() == 1.0F,
+                "reste " + weak.getHealth());
+        // hors tempete, rien ne change : la regle ne vaut que pour nos coups
+        FakePlayer plain = mortal(level, "tempete-hors", at);
+        plain.hurt(level.damageSources().generic(), 7.0F);
+        check("un coup ordinaire garde sa valeur", Math.abs(plain.getHealth() - 13.0F) < 0.01F, "reste " + plain.getHealth());
+
+        // 2. le cratere : il creuse la terre, pas ce qui est bati
+        BlockPos hole = surface(level, spawn.getX() - 40, spawn.getZ() + 34);
+        for (BlockPos pos : BlockPos.betweenClosed(hole.offset(-8, -7, -8), hole.offset(8, -1, 8))) {
+            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(hole.offset(-8, 0, -8), hole.offset(8, 6, 8))) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
+        BlockPos chest = hole.offset(1, -1, 0);
+        BlockPos plank = hole.offset(-1, -1, 1);
+        BlockPos glass = hole.offset(0, -1, -2);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        level.setBlock(plank, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        level.setBlock(glass, Blocks.GLASS.defaultBlockState(), 3);
+        int dirt = count(level, hole, Blocks.DIRT);
+        com.emerald.weather.WeatherEffects.meteorImpact(level, hole);
+        int dug = dirt - count(level, hole, Blocks.DIRT);
+        check("un meteore creuse la terre mais laisse coffre, planches et vitre",
+                dug >= 60 && level.getBlockState(chest).is(Blocks.CHEST) && level.getBlockState(plank).is(Blocks.OAK_PLANKS)
+                        && level.getBlockState(glass).is(Blocks.GLASS), dug + " blocs de terre partis ou brules");
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(hole).inflate(12)).forEach(Entity::discard);
+        GameState state = GameState.get(level);
+        BlockPos village = state.village();
+        if (!village.equals(BlockPos.ZERO)) {
+            FakePlayer inside = fake(level, "tempete-village", village);
+            int bad = 0;
+            for (int i = 0; i < 60; i++) {
+                BlockPos spot = com.emerald.weather.StormRules.spot(level, inside, 6.0, 34.0);
+                bad += spot != null && Math.hypot(spot.getX() - village.getX(), spot.getZ() - village.getZ()) < 47.0 ? 1 : 0;
+            }
+            check("depuis le coeur du village, aucune frappe n'y tombe (60 tirages)", bad == 0, bad + " dans le village");
+        } else {
+            line("pas de village dans ce monde : garde du village non essayee");
+        }
+
+        // 3. l'Embellie
+        com.emerald.weather.WeatherManager.force(level, com.emerald.weather.Weather.EMBELLIE, 1200);
+        Zombie storm = zombie(level, at, 0.0F);
+        Zombie guard = zombie(level, at.east(2), 0.0F);
+        storm.addTag(com.emerald.weather.WeatherEffects.TAG_STORM);
+        long morning = Math.floorMod(level.getDayTime(), 24000L);
+        com.emerald.weather.StormRules.calmForAutotest(level);
+        check("l'Embellie : le matin se leve, le monstre de la tempete s'en va, un autre reste",
+                morning < 2000 && storm.isRemoved() && !guard.isRemoved(),
+                "heure " + morning + ", tempete parti " + storm.isRemoved() + ", autre reste " + !guard.isRemoved());
+        com.emerald.weather.WeatherManager.stop(level);
+        check("l'Embellie rend l'heure", Math.floorMod(level.getDayTime(), 24000L) != morning || level.getDayTime() > 2000,
+                "heure " + Math.floorMod(level.getDayTime(), 24000L));
+
+        // 4. le tirage : quatre mille parties
+        Map<com.emerald.weather.Weather, Integer> missed = new HashMap<>();
+        net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(115L);
+        int games = 4000;
+        for (int g = 0; g < games; g++) {
+            Map<com.emerald.weather.Weather, Integer> seen = new HashMap<>();
+            com.emerald.weather.Weather last = com.emerald.weather.Weather.CLEAR;
+            // le deroule moyen d'une partie : l'ouverture, un tirage en Montee, quatre en Pression, deux en Assaut
+            for (com.emerald.weather.Weather w : List.of(com.emerald.weather.Weather.AURORE, com.emerald.weather.Weather.BATTUE,
+                    com.emerald.weather.Weather.HEURE_DOREE, com.emerald.weather.Weather.NUIT)) {
+                seen.merge(w, 1, Integer::sum);
+                last = w;
+            }
+            GamePhase[] draws = {GamePhase.MONTEE, GamePhase.PRESSION, GamePhase.PRESSION, GamePhase.PRESSION,
+                    GamePhase.ASSAUT, GamePhase.ASSAUT};
+            for (GamePhase phase : draws) {
+                last = com.emerald.weather.WeatherManager.pickForAutotest(com.emerald.weather.Weather.poolFor(phase), last,
+                        w -> seen.getOrDefault(w, 0), random);
+                seen.merge(last, 1, Integer::sum);
+            }
+            for (com.emerald.weather.Weather w : com.emerald.weather.Weather.values()) {
+                if (w.real() && !seen.containsKey(w)) {
+                    missed.merge(w, 1, Integer::sum);
+                }
+            }
+        }
+        int worst = missed.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        check("en six tirages apres l'ouverture, chaque meteo tombe dans 85 % des parties au moins",
+                worst <= games * 15 / 100, "la plus manquee : " + worst * 100 / games + " % des parties ; " + missed);
+
+        // 5. le choc de gravite
+        FakePlayer flyer = mortal(level, "gravite-air", at.above(8));
+        flyer.setOnGround(false);
+        float share = com.emerald.weather.GravityShock.slam(level, flyer);
+        FakePlayer walker = mortal(level, "gravite-sol", at);
+        walker.setOnGround(true);
+        float none = com.emerald.weather.GravityShock.slam(level, walker);
+        com.emerald.weather.GravityShock.hit(level, flyer, share);
+        check("le choc de gravite : a huit blocs, plaque et blesse ; les pieds au sol, rien",
+                share > 0.2F && share <= 0.25F && none == 0.0F && flyer.getDeltaMovement().y < -2.0
+                        && Math.abs(flyer.getHealth() - 20.0F * (1.0F - share)) < 0.05F,
+                "part " + share + ", au sol " + none + ", vie " + flyer.getHealth() + "/20");
+
+        // 6. la vie des Proies
+        double weakPrey = BattueHunt.preyHealth(7.0, 1, false);
+        double strongPrey = BattueHunt.preyHealth(60.0, 1, false);
+        double great = BattueHunt.preyHealth(60.0, 1, true);
+        check("la Proie suit le joueur : 80 au debut, huit coups ensuite, la seconde quatorze",
+                weakPrey == 80.0 && strongPrey == 480.0 && great == 840.0 && BattueHunt.preyHealth(60.0, 2, false) == 720.0,
+                Math.round(weakPrey) + " / " + Math.round(strongPrey) + " / " + Math.round(great));
+    }
+
+    private static int count(ServerLevel level, BlockPos at, net.minecraft.world.level.block.Block block) {
+        int n = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-8, -7, -8), at.offset(8, 2, 8))) {
+            n += level.getBlockState(pos).is(block) ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** Un cobaye que l'on peut blesser : le joueur factice du jeu est invulnerable. */
+    private static FakePlayer mortal(ServerLevel level, String name, BlockPos feet) {
+        FakePlayer player = new FakePlayer(level, new GameProfile(
+                UUID.nameUUIDFromBytes(("autotest-partie:" + name).getBytes(StandardCharsets.UTF_8)), "[Partie]")) {
+            @Override
+            public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
+                return false;
+            }
+        };
+        player.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.0F, 0.0F);
+        try {
+            // le jeu protege tout joueur trois secondes apres son apparition, sauf des chutes
+            java.lang.reflect.Field grace = net.minecraft.server.level.ServerPlayer.class
+                    .getDeclaredField("spawnInvulnerableTime");
+            grace.setAccessible(true);
+            grace.setInt(player, 0);
+        } catch (ReflectiveOperationException e) {
+            line("protection d'apparition non levee : " + e);
+        }
+        player.setHealth(player.getMaxHealth());
+        return player;
     }
 
     // ================================================================ 5. le Grand Froid

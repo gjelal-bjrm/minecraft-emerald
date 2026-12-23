@@ -59,6 +59,10 @@ public class ModNetwork {
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.FissureRenderer.accept(payload)));
 
+        registrar.playToClient(WeatherFxPayload.TYPE, WeatherFxPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.emerald.client.WeatherFxClient.accept(payload)));
+
         registrar.playToClient(StormStrikePayload.TYPE, StormStrikePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.StormArcRenderer.accept(payload)));

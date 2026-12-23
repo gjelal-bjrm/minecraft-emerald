@@ -94,6 +94,13 @@ public final class Prowl {
     /** Hauteur du compte : l'etage du joueur, pas les grottes en dessous. */
     private static final int VERTICAL = 20;
 
+    /** Vrai pendant que la Traque pose un monstre : la regle de l'Aurore ne vise que le jeu. */
+    private static boolean posing;
+
+    public static boolean posing() {
+        return posing;
+    }
+
     private Prowl() {
     }
 
@@ -147,6 +154,10 @@ public final class Prowl {
         }
         // PENDANT L'ECLIPSE, LA TRAQUE SE TAIT : seules les horreurs des portails rodent.
         if (com.emerald.weather.WeatherManager.current() == com.emerald.weather.Weather.ECLIPSE) {
+            want = 0;
+        }
+        // PENDANT L'EMBELLIE AUSSI : « rien ne viendra », et la Traque continuait de poser.
+        if (com.emerald.weather.WeatherManager.isEmbellie()) {
             want = 0;
         }
         if (want <= 0) {
@@ -271,7 +282,13 @@ public final class Prowl {
         if (type == null) {
             return false;
         }
-        Entity entity = type.spawn(level, at, MobSpawnType.NATURAL);
+        posing = true;
+        Entity entity;
+        try {
+            entity = type.spawn(level, at, MobSpawnType.NATURAL);
+        } finally {
+            posing = false;
+        }
         if (!(entity instanceof Mob mob)) {
             return false;
         }

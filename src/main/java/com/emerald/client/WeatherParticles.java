@@ -63,7 +63,7 @@ public final class WeatherParticles {
             this.hasPhysics = false;
             this.lifetime = 180 + this.random.nextInt(120);
             this.quadSize = 2.6F + this.random.nextFloat() * 1.6F;
-            this.peak = 0.22F + this.random.nextFloat() * 0.14F;
+            this.peak = 0.20F + this.random.nextFloat() * 0.12F;
             this.alpha = 0.0F;
             this.setColor(0.74F, 0.79F, 0.85F);
             this.roll = this.oRoll = this.random.nextFloat() * Mth.TWO_PI;
@@ -256,14 +256,14 @@ public final class WeatherParticles {
             this.tint = LIGHTNING[this.colour];
             this.setColor(this.tint[0], this.tint[1], this.tint[2]);
             this.xd = 0.0;
-            this.yd = -0.55 - this.random.nextDouble() * 0.25;
+            this.yd = -0.85 - this.random.nextDouble() * 0.35;
             this.zd = 0.0;
             this.gravity = 0.0F;
             this.friction = 1.0F;
             this.hasPhysics = true;
             this.lifetime = 90;
-            this.quadSize = 0.22F;                      // plus grosse : un pack de shaders la noyait
-            this.alpha = 1.0F;
+            this.quadSize = 0.15F + this.random.nextFloat() * 0.05F;
+            this.alpha = 0.85F;
             this.pickSprite(sprites);
         }
 
@@ -552,7 +552,7 @@ public final class WeatherParticles {
             this.friction = 0.94F;
             this.hasPhysics = false;
             this.lifetime = 28 + this.random.nextInt(22);
-            this.quadSize = 0.22F + this.random.nextFloat() * 0.22F;
+            this.quadSize = 0.05F + this.random.nextFloat() * this.random.nextFloat() * 0.13F;
             this.alpha = 1.0F;
             this.pickSprite(sprites);
         }
@@ -667,7 +667,7 @@ public final class WeatherParticles {
         @Override
         public float getQuadSize(float partialTick) {
             float t = (this.age + partialTick) / this.lifetime;
-            return 0.6F + 7.0F * (1.0F - (1.0F - t) * (1.0F - t));   // vite d'abord, puis freine
+            return 0.6F + 11.0F * (1.0F - (1.0F - t) * (1.0F - t));   // vite d'abord, puis freine
         }
 
         @Override
@@ -715,7 +715,7 @@ public final class WeatherParticles {
             this.xd = (this.random.nextDouble() - 0.5) * 0.004;
             this.zd = (this.random.nextDouble() - 0.5) * 0.004;
             this.lifetime = 130 + this.random.nextInt(70);
-            this.quadSize = 0.10F + this.random.nextFloat() * 0.09F;
+            this.quadSize = 0.03F + this.random.nextFloat() * 0.05F;
             // les tons de terre : brun, gris pierre, ocre
             float[][] earth = {{0.42F, 0.30F, 0.20F}, {0.50F, 0.50F, 0.50F}, {0.55F, 0.42F, 0.25F}};
             float[] c = earth[this.random.nextInt(earth.length)];
@@ -767,7 +767,7 @@ public final class WeatherParticles {
             this.xd = (this.random.nextDouble() - 0.5) * 0.006;
             this.zd = (this.random.nextDouble() - 0.5) * 0.006;
             this.lifetime = 100 + this.random.nextInt(70);
-            this.quadSize = 0.12F + this.random.nextFloat() * 0.06F;
+            this.quadSize = 0.05F + this.random.nextFloat() * 0.03F;
             this.setColor(0.32F + this.random.nextFloat() * 0.1F, 0.62F, 0.24F);
             this.spin = (this.random.nextFloat() - 0.5F) * 0.30F;
             this.roll = this.oRoll = this.random.nextFloat() * Mth.TWO_PI;

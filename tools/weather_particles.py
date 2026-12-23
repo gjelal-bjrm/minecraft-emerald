@@ -14,6 +14,11 @@ Chaque meteo recoit ici son propre vocabulaire, dessine pour elle :
              ground_shock (onde de choc), quake_dust (poussiere de secousse)
   Dechirure  float_debris (eclat de terre), float_blade (brin d'herbe)
   Orage      static_spark (etincelle statique), wind_rain (pluie oblique)
+  Aurore     frost_glint (givre en suspension)
+  Heure Doree et Embellie  gold_mote (grain de lumiere), gold_leaf (feuille)
+  Battue     black_feather (plume de corbeau), hoofprint (empreinte de la Proie)
+  Meteores   crater_smoke (fumee et trainee)
+  Eclipse    blood_ash (cendre qui remonte)
 
 Les textures sont BLANCHES ou en niveaux de gris : la couleur vient du code,
 au moment de l'emission. C'est ce qui permet a une goutte de Nuit de prendre la
@@ -120,36 +125,120 @@ def ring(size, radius=0.78, thickness=0.16):
 
 
 def flake(size):
-    """Un petit flocon irregulier, en gris : la cendre."""
+    """Un petit flocon use, en gris : la cendre. (A trois lobes, on y voyait des triangles.)"""
     img = canvas(size)
     px = img.load()
     c = (size - 1) / 2.0
     for y in range(size):
         for x in range(size):
-            d = math.sqrt((x - c) ** 2 + (y - c) ** 2) / c
-            wob = 0.72 + 0.18 * math.sin(math.atan2(y - c, x - c) * 3.0)
-            a = 1.0 if d < wob else 0.0
+            d = math.hypot((x - c) * 0.95, (y - c) * 1.15) / c
+            a = 1.0 if d < 0.55 else (0.55 if d < 0.95 and (x * 5 + y * 3) % 4 else 0.0)
             g = 150 + int(60 * ((x + y) % 3) / 2)
             px[x, y] = (g, g, g, int(a * 255))
     return img
 
 
 def chunk(size):
-    """Un eclat anguleux, en gris : la terre qui decolle. La teinte vient du code."""
+    """Un caillou carre, use aux coins, en gris : la terre qui decolle. La teinte vient du code."""
+    img = canvas(size)
+    px = img.load()
+    m = size - 1
+    for y in range(size):
+        for x in range(size):
+            corner = (x in (0, m)) + (y in (0, m))
+            if corner == 2 or (corner == 1 and (x * 3 + y * 5) % 4 == 0):
+                continue
+            shade = 225 if y < size * 0.3 else (175 if y < size * 0.7 else 120)
+            shade -= 22 * ((x * 7 + y * 3) % 3 == 0)
+            px[x, y] = (shade, shade, shade, 255)
+    return img
+
+
+def star(size):
+    """Un eclat a quatre branches : le givre qui accroche la lumiere."""
+    img = canvas(size)
+    px = img.load()
+    c = (size - 1) / 2.0
+    for y in range(size):
+        for x in range(size):
+            dx, dy = abs(x - c) / c, abs(y - c) / c
+            a = max(0.0, 1.0 - dx - 7.0 * dy) + max(0.0, 1.0 - dy - 7.0 * dx)
+            a += max(0.0, 1.0 - math.hypot(dx, dy) / 0.35) ** 2
+            px[x, y] = (255, 255, 255, int(min(1.0, a) * 255))
+    return img
+
+
+def leaf(size):
+    """Une feuille : une amande penchee, sa nervure plus claire."""
     img = canvas(size)
     px = img.load()
     c = (size - 1) / 2.0
     for y in range(size):
         for x in range(size):
             dx, dy = (x - c) / c, (y - c) / c
-            # un polygone a cinq cotes, legerement penche
-            ang = math.atan2(dy, dx)
-            r = 0.55 + 0.25 * math.cos(ang * 5.0 + 0.7)
-            d = math.sqrt(dx * dx + dy * dy)
-            if d > r:
+            u, v = (dx + dy) / 1.414, (dy - dx) / 1.414
+            if abs(u) > 0.92 or abs(v) > 0.40 * (1.0 - u * u):
                 continue
-            shade = 200 if dy < -0.1 else (150 if dy < 0.3 else 105)
+            shade = 255 if abs(v) < 0.07 else (215 if v < 0 else 178)
             px[x, y] = (shade, shade, shade, 255)
+    return img
+
+
+def feather(size):
+    """Une plume : une hampe courbe, des barbes serrees."""
+    img = canvas(size)
+    px = img.load()
+    for y in range(size):
+        t = y / (size - 1)
+        cx = (size - 1) * (0.62 - 0.26 * t + 0.10 * math.sin(t * 3.0))
+        w = (size - 1) * 0.20 * math.sin(math.pi * min(1.0, 0.12 + t * 0.98)) + 0.4
+        if t > 0.86:
+            w = 0.6
+        for x in range(size):
+            d = x - cx
+            if abs(d) > w or (abs(d) > w * 0.6 and (x + y) % 4 == 0):
+                continue
+            shade = 250 if abs(d) < 0.7 else 175 - 15 * ((y + x) % 2)
+            px[x, y] = (shade, shade, shade, 255)
+    return img
+
+
+def smoke(size, seed=7):
+    """Une volute : plusieurs bouffees douces qui se recouvrent, sans bord franc."""
+    import random
+    rng = random.Random(seed)
+    puffs = [(0.5 + rng.uniform(-0.22, 0.22), 0.5 + rng.uniform(-0.22, 0.22),
+              rng.uniform(0.18, 0.30)) for _ in range(9)]
+    img = canvas(size)
+    px = img.load()
+    for y in range(size):
+        for x in range(size):
+            u, v = x / (size - 1), y / (size - 1)
+            a = 0.0
+            for cx, cy, r in puffs:
+                d = math.hypot(u - cx, v - cy) / r
+                a = 1.0 - (1.0 - a) * (1.0 - 0.55 * max(0.0, 1.0 - d * d))
+            a *= max(0.0, min(1.0, (0.5 - math.hypot(u - 0.5, v - 0.5)) / 0.18))
+            g = 200 + int(45 * (1.0 - v))
+            px[x, y] = (g, g, g, int(min(1.0, a) * 255))
+    return img
+
+
+def hoof(size):
+    """Une empreinte de sabot : deux onglons, et leur lueur autour."""
+    img = canvas(size)
+    px = img.load()
+    c = (size - 1) / 2.0
+    for y in range(size):
+        for x in range(size):
+            dx, dy = (x - c) / c, (y - c) / c
+            best = 0.0
+            for side in (-1, 1):
+                ex = (dx - side * 0.30) / 0.24
+                ey = dy / (0.62 + 0.10 * side * dx)
+                d = math.sqrt(ex * ex + ey * ey)
+                best = max(best, 1.0 if d < 1.0 else max(0.0, 1.0 - (d - 1.0) / 0.7) * 0.35)
+            px[x, y] = (255, 255, 255, int(best * 255))
     return img
 
 
@@ -195,11 +284,11 @@ SPECS = [
     # nom, image, taille
     ("mist_sheet", lambda: soft_blob(32, falloff=1.6, rx=1.0, ry=0.62), 32),
     ("mist_wraith", lambda: wisp(32), 32),
-    ("crystal_firefly", lambda: dot(8, core=0.3), 8),
+    ("crystal_firefly", lambda: dot(16, core=0.18), 16),
     ("prism_drop", lambda: streak(16, length=0.95, width=0.14), 16),
     ("prism_shard", lambda: sliver(16), 16),
-    ("meteor_head", lambda: dot(16, core=0.45), 16),
-    ("meteor_ember", lambda: dot(8, core=0.4), 8),
+    ("meteor_head", lambda: dot(32, core=0.30), 32),
+    ("meteor_ember", lambda: dot(16, core=0.22), 16),
     ("ash_flake", lambda: flake(8), 8),
     ("ground_shock", lambda: ring(32, radius=0.80, thickness=0.20), 32),
     ("quake_dust", lambda: soft_blob(16, falloff=1.4), 16),
@@ -207,6 +296,14 @@ SPECS = [
     ("float_blade", lambda: blade(16), 16),
     ("static_spark", lambda: dot(8, core=0.25), 8),
     ("wind_rain", lambda: streak(16, length=0.95, width=0.10, angle_deg=70.0), 16),
+    # le 23 decembre (cahier §115)
+    ("frost_glint", lambda: star(16), 16),
+    ("gold_mote", lambda: dot(16, core=0.12), 16),
+    ("gold_leaf", lambda: leaf(16), 16),
+    ("black_feather", lambda: feather(16), 16),
+    ("hoofprint", lambda: hoof(16), 16),
+    ("crater_smoke", lambda: smoke(32), 32),
+    ("blood_ash", lambda: chunk(8), 8),
 ]
 
 

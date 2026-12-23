@@ -107,6 +107,8 @@ public class GameState extends SavedData {
     private long startTick;
     private int anchorsActive;
     private int opening;
+    /** Combien de fois chaque meteo est tombee dans cette partie : le tirage favorise les inedites. */
+    private final java.util.Map<String, Integer> weathers = new java.util.HashMap<>();
     private int anchorsInProgress;
     private BlockPos village = BlockPos.ZERO;
     /** Le centre de l'atelier : ses trois etablis en dependent (voir FirstForge). */
@@ -172,6 +174,10 @@ public class GameState extends SavedData {
         state.startTick = tag.getLong("StartTick");
         state.anchorsActive = tag.getInt("AnchorsActive");
         state.opening = tag.getInt("Opening");
+        CompoundTag seen = tag.getCompound("Weathers");
+        for (String id : seen.getAllKeys()) {
+            state.weathers.put(id, seen.getInt(id));
+        }
         state.anchorsInProgress = tag.getInt("AnchorsInProgress");
         state.village = BlockPos.of(tag.getLong("Village"));
         state.workshop = BlockPos.of(tag.getLong("Workshop"));
@@ -216,6 +222,9 @@ public class GameState extends SavedData {
         tag.putLong("StartTick", this.startTick);
         tag.putInt("AnchorsActive", this.anchorsActive);
         tag.putInt("Opening", this.opening);
+        CompoundTag seen = new CompoundTag();
+        this.weathers.forEach(seen::putInt);
+        tag.put("Weathers", seen);
         tag.putInt("AnchorsInProgress", this.anchorsInProgress);
         tag.putLong("Village", this.village.asLong());
         tag.putLong("Workshop", this.workshop.asLong());
@@ -533,6 +542,16 @@ public class GameState extends SavedData {
         return this.opening;
     }
 
+    /** Combien de fois cette meteo est tombee depuis le debut de la partie. */
+    public int weatherCount(com.emerald.weather.Weather weather) {
+        return this.weathers.getOrDefault(weather.id(), 0);
+    }
+
+    public void countWeather(com.emerald.weather.Weather weather) {
+        this.weathers.merge(weather.id(), 1, Integer::sum);
+        setDirty();
+    }
+
     public void advanceOpening() {
         this.opening++;
         setDirty();
@@ -541,6 +560,7 @@ public class GameState extends SavedData {
     /** Pour le banc : le cycle repart de l'Aurore sans toucher au reste de la partie. */
     public void restartOpening() {
         this.opening = 0;
+        this.weathers.clear();
         setDirty();
     }
 
@@ -550,6 +570,7 @@ public class GameState extends SavedData {
         this.paused = false;
         this.pausedAt = 0L;
         this.opening = 0;
+        this.weathers.clear();
         this.anchorsActive = 0;
         this.anchorsInProgress = 0;
         this.garrisonRanks.clear();
@@ -653,6 +674,7 @@ public class GameState extends SavedData {
         this.pausedAt = 0L;
         this.startTick = 0L;
         this.opening = 0;
+        this.weathers.clear();
         this.anchorsActive = 0;
         this.anchorsInProgress = 0;
         this.anchors.clear();

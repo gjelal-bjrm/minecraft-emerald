@@ -72,8 +72,8 @@ public final class BattueScene {
     private static final String TEAM_GOLD = "arc_battue_gold";
 
     private static final String RAVEN_ID = "twilightforest:raven";
-    private static final int RAVENS_MIN = 5;
-    private static final int RAVENS_MAX = 8;
+    private static final int RAVENS_MIN = 9;
+    private static final int RAVENS_MAX = 13;
     /** Le vol : hauteur au-dessus du joueur, rayon du cercle, vitesse angulaire. */
     private static final double RAVEN_HEIGHT = 14.0;
     private static final double RAVEN_RADIUS = 9.0;
@@ -93,6 +93,8 @@ public final class BattueScene {
 
     /** Le rang de chaque corbeau sur son cercle : ils ne se suivent pas. */
     private static final Map<UUID, Double> ravenPhase = new HashMap<>();
+    /** Le joueur que chaque corbeau survole : tous tournaient au-dessus du premier connecte. */
+    private static final Map<UUID, UUID> ravenOwner = new HashMap<>();
     /** Le prochain battement de tambour, par joueur. */
     private static final Map<UUID, Long> nextDrum = new HashMap<>();
     private static long startedAt;
@@ -109,6 +111,7 @@ public final class BattueScene {
         nextHowl = startedAt + 120;
         hornCalls = 0;
         ravenPhase.clear();
+        ravenOwner.clear();
         nextDrum.clear();
         teams(level);
         for (ServerPlayer player : level.players()) {
@@ -151,6 +154,7 @@ public final class BattueScene {
             entity.discard();
         }
         ravenPhase.clear();
+        ravenOwner.clear();
         nextDrum.clear();
         BattueHunt.end(level);
         clearTeams(level);
@@ -187,6 +191,7 @@ public final class BattueScene {
                     MobSpawnType.EVENT, null);
             level.addFreshEntity(bird);
             ravenPhase.put(bird.getUUID(), phase);
+            ravenOwner.put(bird.getUUID(), player.getUUID());
         }
     }
 
@@ -202,20 +207,21 @@ public final class BattueScene {
         if (ravenPhase.isEmpty()) {
             return;
         }
-        ServerPlayer anchor = level.players().isEmpty() ? null : level.players().get(0);
-        if (anchor == null) {
-            return;
-        }
         for (Map.Entry<UUID, Double> entry : ravenPhase.entrySet()) {
             Entity raven = level.getEntity(entry.getKey());
             if (raven == null || !raven.isAlive()) {
                 continue;
             }
+            if (!(level.getPlayerByUUID(ravenOwner.get(entry.getKey())) instanceof ServerPlayer anchor)) {
+                continue;                       // parti : ses corbeaux planent ou ils sont
+            }
             double phase = entry.getValue() + RAVEN_TURN;
             entry.setValue(phase);
             // le cercle respire : le rayon et la hauteur ondulent doucement
-            double radius = RAVEN_RADIUS + Math.sin(phase * 0.7) * 2.5;
-            double height = RAVEN_HEIGHT + Math.sin(phase * 1.3) * 2.0;
+            // chacun a son etage : une colonne d'oiseaux, pas un manege
+            int rank = Math.floorMod(entry.getKey().hashCode(), 5);
+            double radius = RAVEN_RADIUS + rank * 1.8 + Math.sin(phase * 0.7) * 2.5;
+            double height = RAVEN_HEIGHT + rank * 2.2 + Math.sin(phase * 1.3) * 2.0;
             double x = anchor.getX() + Math.cos(phase) * radius;
             double y = anchor.getY() + height;
             double z = anchor.getZ() + Math.sin(phase) * radius;

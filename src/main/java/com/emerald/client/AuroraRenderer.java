@@ -7,7 +7,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,7 +14,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-import java.awt.Color;
 
 /**
  * L'Aurore : des rideaux de lumiere qui prennent tout le ciel.
@@ -45,19 +43,19 @@ import java.awt.Color;
 public final class AuroraRenderer {
 
     /** Assez pour couvrir le ciel d'un bord a l'autre du champ de vision. */
-    private static final int RIBBONS = 9;
+    private static final int RIBBONS = 5;
 
     /** Segments par ruban : c'est ce qui rend l'ondulation lisse. */
-    private static final int SEGMENTS = 44;
+    private static final int SEGMENTS = 96;
 
     /** Longueur d'un ruban. Il doit sortir du champ des deux cotes. */
-    private static final double LENGTH = 420.0;
+    private static final double LENGTH = 520.0;
 
     /** Ecart entre deux rubans, perpendiculairement. */
-    private static final double SPACING = 34.0;
+    private static final double SPACING = 72.0;
 
     /** Hauteur du bord inferieur AU-DESSUS DE LA CAMERA. */
-    private static final double BASE = 42.0;
+    private static final double BASE = 64.0;
 
     /** 0 -> 1 : l'aurore s'allume et s'eteint, elle ne claque pas. */
     private static float intensity;
@@ -91,125 +89,81 @@ public final class AuroraRenderer {
 
     private static void draw(PoseStack pose, Camera camera, double time) {
         Vec3 eye = camera.getPosition();
-        MultiBufferSource.BufferSource buffer =
-                Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffer = SkyDraw.source();
         // le melange additif des eclairs : la lumiere s'AJOUTE au ciel au lieu
         // de le masquer, ce qui est exactement ce que fait une aurore
-        VertexConsumer consumer = buffer.getBuffer(RenderType.lightning());
-
-        pose.pushPose();
-        // AUCUNE translation : on est deja dans le repere de la camera, et
-        // c'est precisement ce que la version precedente avait manque
+        VertexConsumer consumer = buffer.getBuffer(ModRenderTypes.SKY_LIGHT);
+        // AUCUNE translation : on est deja dans le repere de la camera
         Matrix4f matrix = pose.last().pose();
-
         for (int r = 0; r < RIBBONS; r++) {
             drawRibbon(matrix, consumer, eye, time, r);
         }
-
-        pose.popPose();
-        buffer.endBatch(RenderType.lightning());
+        buffer.endBatch(ModRenderTypes.SKY_LIGHT);
     }
 
     /**
-     * Un rideau : une bande verticale qui serpente au-dessus de la tete.
-     *
-     * Les rubans sont legerement EVENTES plutot que paralleles. Parallelles,
-     * ils se voyaient de face comme un ciel raye et, vus dans l'axe, comme une
-     * seule ligne -- on tombait sur l'un ou l'autre selon l'orientation. Evente,
-     * l'ensemble se lit de partout.
+     * LE PROFIL D'UN RIDEAU, du bas vers le haut : {hauteur, lumiere}. Le bas s'allumait d'un coup et
+     * se coupait au couteau, comme une bande de papier. Un vrai rideau a une lisiere vive mais fondue,
+     * puis des rayons qui s'eteignent tres haut.
+     */
+    private static final float[][] PROFILE = {
+            {0.00F, 0.00F}, {0.045F, 0.55F}, {0.10F, 1.00F}, {0.22F, 0.62F}, {0.42F, 0.30F}, {0.70F, 0.10F},
+            {1.00F, 0.00F}};
+
+    /** Du vert au bas, du cyan, puis du violet et du rose en haut : l'ordre d'une vraie aurore. */
+    private static final int[] RAMP = {0x58FFA0, 0x4CFFB4, 0x46F0D8, 0x58A8FF, 0x8C6CFF, 0xD05CF0, 0xFF6CC8};
+
+    /**
+     * Un rideau : une bande verticale qui serpente au-dessus de la tete, pliee en grandes draperies et
+     * striee de rayons. Les rideaux sont EVENTES plutot que paralleles : l'ensemble se lit de partout.
      */
     private static void drawRibbon(Matrix4f matrix, VertexConsumer consumer,
                                    Vec3 eye, double time, int index) {
         double centered = index - (RIBBONS - 1) / 2.0;
-        // l'eventail : douze degres d'ecart d'un ruban au suivant
-        double heading = Math.toRadians(centered * 12.0);
+        double heading = Math.toRadians(20.0 + centered * 27.0);
         double dirX = Math.cos(heading);
         double dirZ = Math.sin(heading);
-        // la perpendiculaire, qui porte l'ecartement des rubans
-        double perpX = -dirZ;
-        double perpZ = dirX;
-
         double phase = index * 2.1;
-        double speed = 0.00045 + index * 0.00007;
-        double height = 44.0 + (index % 4) * 9.0;
+        double height = 88.0 + (index % 3) * 26.0;
+        double worldAlong = eye.x * dirX + eye.z * dirZ;
+        // un rideau vit : il s'allume et s'efface sur une minute, jamais tous ensemble
+        float breath = (float) (0.76 + 0.24 * Math.sin(time * 0.006 + phase * 1.9));
         double step = LENGTH / SEGMENTS;
-        double spread = centered * SPACING;
+        // on accroche les points au MONDE : sans cela les stries glissent avec le joueur
+        double shift = worldAlong - Math.floor(worldAlong / step) * step;
 
+        Vec3[] low = new Vec3[SEGMENTS + 1];
+        float[] light = new float[SEGMENTS + 1];
+        double[] tall = new double[SEGMENTS + 1];
+        for (int i = 0; i <= SEGMENTS; i++) {
+            double along = -LENGTH / 2 + i * step - shift;
+            double w = worldAlong + along;
+            double fold = Math.sin(w * 0.011 + time * 0.0042 + phase) * 26.0
+                    + Math.sin(w * 0.034 - time * 0.0065 + phase * 1.4) * 9.0
+                    + Math.sin(w * 0.090 + time * 0.0100 + phase) * 2.6;
+            double offset = centered * SPACING + fold;
+            double lift = Math.sin(w * 0.008 + phase) * 12.0;
+            low[i] = new Vec3(along * dirX - offset * dirZ, BASE + lift, along * dirZ + offset * dirX);
+            // LES RAYONS : deux bruits qui se croisent, et leur hauteur suit leur lumiere
+            double ray = 0.55 * SkyDraw.noise(w * 0.16 + time * 0.010, index)
+                    + 0.45 * SkyDraw.noise(w * 0.41 - time * 0.016, index + 40);
+            double patch = SkyDraw.noise(w * 0.013 - time * 0.0022, index + 90);
+            float edge = (float) Math.pow(Math.sin(Math.PI * i / SEGMENTS), 0.7);
+            light[i] = (float) ((0.22 + 1.05 * ray * ray) * (0.52 + 0.78 * patch)) * edge * breath * intensity;
+            tall[i] = height * (0.65 + 0.70 * ray);
+        }
         for (int i = 0; i < SEGMENTS; i++) {
-            double t0 = -LENGTH / 2 + i * step;
-            double t1 = t0 + step;
-
-            double[] a = point(eye, t0, spread, dirX, dirZ, perpX, perpZ, time, phase, speed);
-            double[] b = point(eye, t1, spread, dirX, dirZ, perpX, perpZ, time, phase, speed);
-
-            // les extremites s'effacent : un rideau qui s'arrete net se voit
-            float fade0 = edgeFade(i) * intensity;
-            float fade1 = edgeFade(i + 1) * intensity;
-
-            float[] c0 = hue(eye.x + a[0], time, phase);
-            float[] c1 = hue(eye.x + b[0], time, phase);
-
-            quad(matrix, consumer, a, b, height, c0, c1, fade0, fade1);
-            quad(matrix, consumer, b, a, height, c1, c0, fade1, fade0);
+            for (int k = 0; k + 1 < PROFILE.length; k++) {
+                SkyDraw.quad(matrix, consumer,
+                        low[i].add(0, PROFILE[k][0] * tall[i], 0), tone(k, light[i]),
+                        low[i + 1].add(0, PROFILE[k][0] * tall[i + 1], 0), tone(k, light[i + 1]),
+                        low[i + 1].add(0, PROFILE[k + 1][0] * tall[i + 1], 0), tone(k + 1, light[i + 1]),
+                        low[i].add(0, PROFILE[k + 1][0] * tall[i], 0), tone(k + 1, light[i]));
+            }
         }
     }
 
-    /**
-     * Un point du bord inferieur, en coordonnees relatives a la camera.
-     *
-     * La position du monde n'entre que dans la PHASE : c'est ce qui fait
-     * deriver les rideaux au-dessus du paysage au lieu de les coller au joueur,
-     * sans les eloigner de lui.
-     */
-    private static double[] point(Vec3 eye, double along, double spread,
-                                  double dirX, double dirZ, double perpX, double perpZ,
-                                  double time, double phase, double speed) {
-        double worldAlong = eye.x * dirX + eye.z * dirZ + along;
-        double swing = Math.sin(worldAlong * 0.012 + time * speed * 20 + phase) * 15.0
-                + Math.sin(worldAlong * 0.031 - time * speed * 11 + phase) * 6.0;
-        double lift = Math.sin(worldAlong * 0.008 + phase) * 8.0;
-        double offset = spread + swing;
-        return new double[]{
-                along * dirX + offset * perpX,
-                BASE + lift,
-                along * dirZ + offset * perpZ,
-        };
-    }
-
-    /** Le fondu aux deux bouts du rideau, en cloche. */
-    private static float edgeFade(int i) {
-        float t = i / (float) SEGMENTS;
-        return (float) Math.sin(t * Math.PI);
-    }
-
-    /**
-     * La couleur, prise sur la position et le temps.
-     *
-     * La teinte derive le long du rideau sur une DEMI-roue seulement, du vert
-     * au violet en passant par le cyan -- les couleurs d'une vraie aurore, et
-     * la signature prismatique du mode. La roue entiere ferait sapin de Noel.
-     */
-    private static float[] hue(double along, double time, double phase) {
-        float h = (float) (((along * 0.0016 + time * 0.00035 + phase * 0.1) % 1.0 + 1.0) % 1.0);
-        int rgb = Color.HSBtoRGB(h * 0.5F + 0.25F, 0.70F, 1.0F);
-        return new float[]{((rgb >> 16) & 0xFF) / 255F,
-                ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F};
-    }
-
-    private static void quad(Matrix4f matrix, VertexConsumer consumer,
-                             double[] a, double[] b, double height,
-                             float[] ca, float[] cb, float alphaA, float alphaB) {
-        // le bas porte la lumiere, le haut s'evanouit : c'est ce contraste qui
-        // fait lire une aurore plutot qu'un simple voile colore
-        float lowA = 0.62F * alphaA;
-        float lowB = 0.62F * alphaB;
-        consumer.addVertex(matrix, (float) a[0], (float) a[1], (float) a[2])
-                .setColor(ca[0], ca[1], ca[2], lowA);
-        consumer.addVertex(matrix, (float) b[0], (float) b[1], (float) b[2])
-                .setColor(cb[0], cb[1], cb[2], lowB);
-        consumer.addVertex(matrix, (float) b[0], (float) (b[1] + height), (float) b[2])
-                .setColor(cb[0], cb[1], cb[2], 0.0F);
-        consumer.addVertex(matrix, (float) a[0], (float) (a[1] + height), (float) a[2])
-                .setColor(ca[0], ca[1], ca[2], 0.0F);
+    private static float[] tone(int level, float light) {
+        return SkyDraw.rgba(RAMP[level], Math.min(1.0F, PROFILE[level][1] * light * 1.7F));
     }
 }
