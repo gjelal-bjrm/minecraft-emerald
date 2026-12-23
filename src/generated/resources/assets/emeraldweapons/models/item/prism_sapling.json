@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "emeraldweapons:block/prism_sapling"
+    "layer0": "emeraldweapons:block/prism_sapling",
+    "layer1": "emeraldweapons:block/prism_sapling_glow"
   }
 }

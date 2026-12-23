@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/chiseled_arcencium"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/chiseled_arcencium"
+      },
+      {
+        "model": "emeraldweapons:block/chiseled_arcencium_1"
+      },
+      {
+        "model": "emeraldweapons:block/chiseled_arcencium_2"
+      },
+      {
+        "model": "emeraldweapons:block/chiseled_arcencium_3"
+      }
+    ]
   }
 }

@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/arcencium_ore"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/arcencium_ore"
+      },
+      {
+        "model": "emeraldweapons:block/arcencium_ore_1"
+      },
+      {
+        "model": "emeraldweapons:block/arcencium_ore_2"
+      },
+      {
+        "model": "emeraldweapons:block/arcencium_ore_3"
+      }
+    ]
   }
 }

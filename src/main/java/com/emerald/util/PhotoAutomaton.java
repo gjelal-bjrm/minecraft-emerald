@@ -58,6 +58,9 @@ import java.util.Objects;
  * cette heure du jour (la nuit, pour les lueurs). Pour de grands objets (la porte de victoire,
  * trois blocs de large) : EMERALDWEAPONS_PHOTOS_VITRINE_PAS (l'ecart entre deux blocs),
  * _RECUL (la camera recule d'autant de fois) et _HAUTEUR (ou elle vise, en blocs).
+ * _MUR=n empile chaque etat n fois (8 au plus) : avec un pas de 1, un vrai pan de mur,
+ * ou se voient les raccords et les motifs qui se repetent. « nom@vitrine:plongee » regarde
+ * d'en haut, pour les dessus ; _JARDIN=1 plante l'estrade d'herbe et de plantes de Prisme.
  *
  * EN MAIN (« nom@main:premiere », « leve », « face », « face_leve », « inventaire »,
  * « livre ») : l'objet EMERALDWEAPONS_PHOTOS_MAIN (un bouclier dans la main gauche, le
@@ -146,8 +149,12 @@ public final class PhotoAutomaton {
     private static boolean stageSeen;
     /** L'ecart entre deux blocs de la vitrine, en blocs. */
     private static final int SHOWCASE_STEP = intEnv(VARIABLE + "_VITRINE_PAS", 2);
+    /** La hauteur du mur de la vitrine, en blocs (l'estrade est degagee sur huit). */
+    private static final int SHOWCASE_WALL = Math.max(1, Math.min(8, intEnv(VARIABLE + "_VITRINE_MUR", 1)));
     /** La camera de la vitrine recule d'autant de fois. */
     private static final double SHOWCASE_BACK = doubleEnv(VARIABLE + "_VITRINE_RECUL", 1.0);
+    /** EMERALDWEAPONS_PHOTOS_VITRINE_JARDIN=1 : l'estrade devient un jardin de Prisme. */
+    private static final boolean SHOWCASE_GARDEN = "1".equals(System.getenv(VARIABLE + "_VITRINE_JARDIN"));
     /** Ou vise la camera de la vitrine, en blocs au-dessus de l'estrade. */
     private static final double SHOWCASE_AIM = doubleEnv(VARIABLE + "_VITRINE_HAUTEUR", 0.5);
     /** Les prises de Haven deja preparees (une seule fois chacune). */
@@ -466,6 +473,42 @@ public final class PhotoAutomaton {
         }
     }
 
+    /** Le jardin de la vitrine : herbe de Prisme en deux niveaux, plantes au hasard (le meme), un arbre. */
+    private static void plantGarden(ServerLevel level, BlockPos center) {
+        BlockState grass = com.emerald.block.ModBlocks.PRISMATIC_GRASS_BLOCK.get().defaultBlockState();
+        BlockState leaves = com.emerald.block.ModBlocks.PRISM_LEAVES.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+        java.util.Random dice = new java.util.Random(11);
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -5; z <= 4; z++) {
+                int ground = z >= 1 ? 1 : 0;
+                level.setBlock(center.offset(x, -1, z), grass, 3);
+                if (ground == 1) {
+                    level.setBlock(center.offset(x, 0, z), grass, 3);
+                }
+                int roll = dice.nextInt(12);
+                BlockState plant = roll < 5 ? com.emerald.block.ModBlocks.PRISM_TUFT.get().defaultBlockState()
+                        : roll == 5 ? com.emerald.block.ModBlocks.PRISM_BLOOM.get().defaultBlockState()
+                        : roll == 6 && z % 2 == 0 ? com.emerald.block.ModBlocks.PRISM_SAPLING.get().defaultBlockState() : null;
+                if (plant != null) {
+                    level.setBlock(center.offset(x, ground, z), plant, 3);
+                }
+            }
+        }
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                for (int y = 4; y <= 6; y++) {
+                    if (y < 6 || Math.abs(x) + Math.abs(z) < 3) {
+                        level.setBlock(center.offset(x - 3, y, z + 2), leaves, 3);
+                    }
+                }
+            }
+        }
+        for (int y = 1; y <= 5; y++) {
+            level.setBlock(center.offset(-3, y, 2), com.emerald.block.ModBlocks.PRISM_LOG.get().defaultBlockState(), 3);
+        }
+    }
+
     /**
      * La vitrine : l'estrade batie une fois, puis la camera placee pour la prise -- de
      * face, de biais, ou de pres du bloc numero N (« proche2 »).
@@ -508,11 +551,16 @@ public final class PhotoAutomaton {
                 try {
                     BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(),
                             states[i].trim(), false).blockState();
-                    level.setBlock(at, state, 3);
+                    for (int y = 0; y < SHOWCASE_WALL; y++) {
+                        level.setBlock(at.above(y), state, 3);
+                    }
                     STAGED.add(at);
                 } catch (Exception e) {
                     LOGGER.warn("photos : vitrine, etat illisible « {} » : {}", states[i], e.getMessage());
                 }
+            }
+            if (SHOWCASE_GARDEN) {
+                plantGarden(level, center);
             }
             LOGGER.info("photos : vitrine garnie en {}, {} bloc(s){}", center.toShortString(), STAGED.size(),
                     SHOWCASE_LIVE ? ", en direct" : "");
@@ -536,6 +584,10 @@ public final class PhotoAutomaton {
             ex = tx + 0.8 * k;
             ey = ty + 0.5 * k;
             ez = cz - 1.6 * k;
+        } else if ("plongee".equals(view)) {
+            ex = cx;
+            ey = ty + 2.6 * k;
+            ez = cz - 2.2 * k;
         } else if ("biais".equals(view)) {
             ex = cx + 2.8 * k;
             ey = ty + 1.0 * k;

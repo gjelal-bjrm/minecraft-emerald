@@ -170,10 +170,14 @@ public class ModBlocks {
 
     public static final DeferredBlock<Block> PRISMATIC_GRASS_BLOCK = village("prismatic_grass_block",
             () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DIRT).sound(SoundType.GRASS)));
+    // les trois plantes se dessinent a pleine lumiere : la couche emissive du modele, qui suffit a
+    // l'herbe et aux feuilles, restait au niveau de lumiere du bloc sur les modeles en croix (Sodium)
     public static final DeferredBlock<GlowingPlantBlock> PRISM_BLOOM = village("prism_bloom",
-            () -> new GlowingPlantBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.POPPY).lightLevel(s -> 10)));
+            () -> new GlowingPlantBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.POPPY).lightLevel(s -> 10)
+                    .emissiveRendering((state, level, pos) -> true)));
     public static final DeferredBlock<GlowingPlantBlock> PRISM_TUFT = village("prism_tuft",
-            () -> new GlowingPlantBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SHORT_GRASS).lightLevel(s -> 6)));
+            () -> new GlowingPlantBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SHORT_GRASS).lightLevel(s -> 6)
+                    .emissiveRendering((state, level, pos) -> true)));
 
     public static final DeferredBlock<PrismLogBlock> PRISM_LOG = village("prism_log",
             () -> new PrismLogBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LOG).lightLevel(s -> 5)));
@@ -184,7 +188,8 @@ public class ModBlocks {
                     // LE PLANT TIRE SA TAILLE, comme dans le monde : planter
                     // un prisme et voir sortir un grand est la moitie du plaisir.
                     new TreeGrower("prism", Optional.empty(), Optional.of(ModConfiguredFeatures.PRISM_GROVE), Optional.empty()),
-                    BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING).lightLevel(s -> 3)));
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING).lightLevel(s -> 3)
+                    .emissiveRendering((state, level, pos) -> true)));
 
     public static final DeferredBlock<Block> CRYSTAL_PLANKS = village("crystal_planks",
             () -> new Block(wood()));

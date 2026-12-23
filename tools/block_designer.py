@@ -736,12 +736,9 @@ for _name, _col in WOOLS.items():
 
 # (fonction(frame, n), n frames, frametime ticks) -- vibrations lentes
 ANIMATED = {
-    "arcencium_bricks":   (tex_arcencium_bricks, 8, 6, "Brique d'Arcencium -- veines vibrantes"),
     "corrupted_bricks":   (tex_corrupted_bricks, 8, 6, "Brique Corrompue"),
-    # prism_log / prism_log_top : produits par tools/log_from_refs.py a partir
-    # des images de reference de l'auteur (tools/refs/). NE PAS regenerer ici.
-    "crystal_planks":     (tex_planks, 8, 6, "Planches Cristallisees -- veines dans les joints"),
-    "chiseled_arcencium": (tex_chiseled, 8, 4, "Brique Ciselee -- coeur pulsant"),
+    # crystal_planks : tools/planks_texture.py ; prism_log et sa coupe : tools/log_texture.py ;
+    # arcencium_bricks : tools/bricks_texture.py ; chiseled_arcencium : tools/chiseled_texture.py.
 }
 
 
@@ -795,6 +792,11 @@ INSTALL_NAMES = {
 }
 
 
+# Refaites depuis (23 dec.) par world_textures.py et plants_texture.py : install() n'y touche plus.
+REDRAWN = {"polished_gangue", "veined_stone", "corrupted_bricks", "prismatic_grass_block_top",
+           "prismatic_grass_block_side", "prism_leaves", "prism_bloom", "prism_tuft", "prism_sapling"}
+
+
 def install():
     """Ecrit toutes les textures (et .mcmeta des animees) dans le mod,
     plus la texture de la particule 'prism_mote'."""
@@ -806,9 +808,13 @@ def install():
     os.makedirs(block_dir, exist_ok=True)
     os.makedirs(part_dir, exist_ok=True)
     for name, (fn, desc) in STATIC.items():
+        if INSTALL_NAMES[name] in REDRAWN:
+            continue
         dest = os.path.join(block_dir, INSTALL_NAMES[name] + ".png")
         to_image(fn()).save(dest)
     for name, (fn, n, ft, desc) in ANIMATED.items():
+        if INSTALL_NAMES[name] in REDRAWN:
+            continue
         dest = os.path.join(block_dir, INSTALL_NAMES[name] + ".png")
         first = to_image(fn(0, n))
         w = first.width

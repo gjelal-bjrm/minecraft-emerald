@@ -1,7 +1,35 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/crystal_planks"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/crystal_planks",
+        "weight": 3
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_1"
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_2",
+        "weight": 3
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_3"
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_4",
+        "weight": 3
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_5"
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_6",
+        "weight": 3
+      },
+      {
+        "model": "emeraldweapons:block/crystal_planks_7",
+        "weight": 3
+      }
+    ]
   }
 }

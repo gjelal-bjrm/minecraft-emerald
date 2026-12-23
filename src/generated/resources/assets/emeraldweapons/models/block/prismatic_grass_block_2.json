@@ -1,0 +1,122 @@
+{
+  "parent": "minecraft:block/block",
+  "elements": [
+    {
+      "faces": {
+        "down": {
+          "cullface": "down",
+          "texture": "#dirt"
+        },
+        "east": {
+          "cullface": "east",
+          "texture": "#dirt"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#dirt"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#dirt"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#top"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#dirt"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "faces": {
+        "east": {
+          "cullface": "east",
+          "texture": "#side"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#side"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#side"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#side"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "faces": {
+        "east": {
+          "cullface": "east",
+          "texture": "#side_glow"
+        },
+        "north": {
+          "cullface": "north",
+          "texture": "#side_glow"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#side_glow"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#top_glow"
+        },
+        "west": {
+          "cullface": "west",
+          "texture": "#side_glow"
+        }
+      },
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "neoforge_data": {
+        "ambient_occlusion": false,
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false,
+      "to": [
+        16,
+        16,
+        16
+      ]
+    }
+  ],
+  "render_type": "minecraft:cutout_mipped",
+  "textures": {
+    "dirt": "minecraft:block/dirt",
+    "particle": "minecraft:block/dirt",
+    "side": "emeraldweapons:block/prismatic_grass_block_side_2",
+    "side_glow": "emeraldweapons:block/prismatic_grass_block_side_glow_2",
+    "top": "emeraldweapons:block/prismatic_grass_block_top_2",
+    "top_glow": "emeraldweapons:block/prismatic_grass_block_top_glow_2"
+  }
+}

@@ -1,7 +1,51 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/prismatic_grass_block"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block"
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block",
+        "y": 270
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_1"
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_1",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_1",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_1",
+        "y": 270
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_2"
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_2",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_2",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/prismatic_grass_block_2",
+        "y": 270
+      }
+    ]
   }
 }

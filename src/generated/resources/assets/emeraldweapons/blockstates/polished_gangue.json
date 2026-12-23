@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/polished_gangue"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/polished_gangue"
+      },
+      {
+        "model": "emeraldweapons:block/polished_gangue_1"
+      },
+      {
+        "model": "emeraldweapons:block/polished_gangue_2"
+      },
+      {
+        "model": "emeraldweapons:block/polished_gangue_3"
+      }
+    ]
   }
 }

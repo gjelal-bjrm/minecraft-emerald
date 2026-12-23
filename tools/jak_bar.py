@@ -923,6 +923,8 @@ def write_blocks(images):
             im = shelf_texture(images)
         else:
             im = block_texture(images[src], src)
+        if bid in ("glass", "wood", "bottle_shelf"):
+            continue                      # redessinees en 32x32 par tools/plants_texture.py
         im.save(os.path.join(tex_dir, "hiphog_%s.png" % bid))
     block_texture(images["hip-tredstool01"], "hip-tredstool01").save(os.path.join(tex_dir, "hiphog_cushion.png"))
     for bid, src, light, kind in BLOCKS:

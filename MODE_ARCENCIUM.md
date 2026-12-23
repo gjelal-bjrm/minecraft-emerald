@@ -10463,3 +10463,46 @@ sans combattre.
 
 **Au banc** (`partie`) : frappee par le cobaye a 8 blocs, la Proie prend un chemin qui la mene a
 28 blocs de lui, et ses 4 gardes le visent. 56 OK, 5 KO (mods absents du banc, comme avant).
+
+## 114. Les blocs redessines : carres, rainures et plantes qui brillent *(23 dec. 2026)*
+
+**Demande.** Les textures de blocs etaient « beaucoup trop moches », puis « tout changer d'un coup
+plutot que de faire un par un ». Et pour les plantes : « de base ca devait briller avec des couleurs
+arc-en-ciel. Ce qui n'est pas le cas. »
+
+**Les regles, tirees de ses retours.**
+- Pas de filons en eclairs (« des spermatozoides colores ») : la couleur vit au fond des creux
+  (rainures des planches, fissures de l'ecorce, joints des briques) et glisse lentement.
+- Pas de cercle ni d'etoile : « il faut pas qu'on denature le theme de Minecraft, qui est base autour
+  des carres, rectangles ».
+- Pas de motif qui se repete : plusieurs images par bloc, tirees au hasard par position. Elles sont
+  identiques pres des bords et ne divergent qu'au milieu, donc toutes se raccordent.
+
+**Ce qui est refait.** 64x64 pour les blocs, 32x32 pour les plantes et le bar ; huit images et
+`frametime` 12 pour ce qui est anime.
+
+| Script | Blocs |
+|---|---|
+| `tools/planks_texture.py` | planches de cristal (8 variantes) |
+| `tools/log_texture.py` | tronc de Prisme, ecorce et coupe (6) |
+| `tools/bricks_texture.py` | briques d'Arcencium (8) |
+| `tools/chiseled_texture.py` | Arcencium cisele (4) : « quatre dalles et un clou », choisi parmi six concepts |
+| `tools/world_textures.py` | bloc et minerai d'Arcencium, gangue polie, pierre veinee, briques corrompues, forge, autel, etabli, sceau de tombeau |
+| `tools/plants_texture.py` | herbe, hautes herbes, fleur, pousse, feuilles ; bouteilles, bois et vitre du Hip Hog |
+
+Tous s'installent par `--install` ; sans lui, ils n'ecrivent que des apercus. `block_designer.py`,
+`log_from_refs.py` et `jak_bar.py` ne reecrivent plus ces textures. Le seuil des portails
+(`arc_porte/socle.png`) suit la gangue polie.
+
+**Les plantes brillent.** Chaque plante a une seconde texture `_glow`, animee, dessinee a pleine
+lumiere (`emissivity(15, 15)`, ModBlockStateProvider). Sur les modeles en croix (fleur, hautes herbes,
+pousse), Sodium la laissait au niveau de lumiere du bloc -- mesure au coeur de la fleur, cause non
+trouvee -- : ces trois blocs ont donc `emissiveRendering`. L'herbe brille mais n'eclaire pas : sinon,
+les monstres n'apparaitraient plus dessus.
+
+**Verifie.** En jeu par l'automate de photos, avec et sans shaders, de jour et de nuit pour les plantes ;
+seulement sur l'estrade d'essai, pas dans le village ni dans le bar. L'automate gagne
+`_VITRINE_MUR=n` (un pan de mur), `_VITRINE_JARDIN=1` (un jardin de Prisme) et la vue `plongee`.
+
+**A surveiller.** Le client de photos est tombe deux fois au chargement, avant le monde, dans le
+ramasse-miettes de Java (jvm.dll) ; les memes prises relancees sont passees. Cause inconnue.

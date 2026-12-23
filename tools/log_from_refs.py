@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+REMPLACE par tools/log_texture.py (23 dec. 2026) : ne plus lancer, il ecraserait la buche.
+
 Textures de buche de Prisme a partir des images de reference de l'auteur
 (tools/refs/prism_log_top_ref.png, prism_log_side_ref.png).
 
