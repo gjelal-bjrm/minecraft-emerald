@@ -88,10 +88,11 @@ public final class Cyclone implements Phenomenon {
         m.mistK = 0.78F;
         m.mistTop = 4.6F;
         m.exposure = (float) lerp(m.sunlit, 1.45, 0.80);
-        m.saturation = 0.94F;
+        // l'ombre bleue du ciel passait au turquoise sous l'air orange : moins de couleur au depart, plus de chaleur ensuite
+        m.saturation = 0.62F;
         m.contrast = 1.05F;
         m.vignette = 0.32F;
-        Mood.set(m.tint, 1.09, 0.97, 0.80);
+        Mood.set(m.tint, 1.20, 0.95, 0.69);
         double bolt = 0;
         for (double[] f : this.flashes) {
             if (f[3] > 0) {

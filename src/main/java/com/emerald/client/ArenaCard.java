@@ -202,8 +202,8 @@ public final class ArenaCard {
         g.flush();
         Window window = mc.getWindow();
         double gui = window.getGuiScale();
-        int rows = 9;
-        for (int r = 0; r < rows; r++) {
+        // trois rangees au-dessus des lettres : la vit l'accent d'un « E » majuscule
+        for (int r = -3; r < 9; r++) {
             float k = Mth.clamp((r - 1) / 6.0F, 0.0F, 1.0F);
             int color = k < 0.45F ? mix(0xFFFDF6, mix(theme.color, 0xFFFFFF, 0.55F), k / 0.45F) : mix(mix(theme.color, 0xFFFFFF, 0.55F), theme.color, (k - 0.45F) / 0.55F);
             int from = (int) Math.round((y + r * scale) * gui);

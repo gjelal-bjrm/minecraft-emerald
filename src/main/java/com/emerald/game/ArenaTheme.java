@@ -95,6 +95,11 @@ public enum ArenaTheme {
         return BuiltInRegistries.SOUND_EVENT.getOptional(ResourceLocation.parse(roar())).orElse(SoundEvents.WARDEN_ROAR);
     }
 
+    /** Ce boss est-il le sien ? */
+    public boolean owns(String bossId) {
+        return this.boss.equals(bossId);
+    }
+
     /** Le nom du boss dans la langue du joueur (Cataclysm n'en traduit que trois) ; un boss hors de la liste garde le sien. */
     public Component bossName(String bossId, Component own) {
         return this.boss.equals(bossId) ? Component.translatable(key("boss")) : own;

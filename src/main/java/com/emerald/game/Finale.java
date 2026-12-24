@@ -534,6 +534,12 @@ public final class Finale {
             return;
         }
         boss.addTag(TAG_BOSS);
+        // un seul nom partout -- la carte, la barre de vie, les messages : Cataclysm n'en traduit que trois
+        String id = EntityType.getKey(type).toString();
+        ArenaTheme theme = ArenaTheme.of(id);
+        if (theme.owns(id)) {
+            boss.setCustomName(theme.bossName(id, type.getDescription()));
+        }
         if (boss instanceof LivingEntity living) {
             giant(living);
         }
@@ -542,7 +548,7 @@ public final class Finale {
         }
         // l'entree en scene : une onde de la couleur du theme, une colonne qui monte, son cri
         ArenaHazards.arrival(level, GameState.get(level).finale(), boss.position());
-        level.playSound(null, at, ArenaTheme.of(EntityType.getKey(type).toString()).roarSound(), SoundSource.HOSTILE, 8.0F, 0.8F);
+        level.playSound(null, at, theme.roarSound(), SoundSource.HOSTILE, 8.0F, 0.8F);
         level.playSound(null, at, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 8.0F, 0.6F);
         tell(level);
     }

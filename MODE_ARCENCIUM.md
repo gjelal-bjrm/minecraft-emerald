@@ -10799,7 +10799,7 @@ CONTRAT est un petit objectif en plus, commun a l'equipe, jamais obligatoire : r
 
 Le nombre demande et la recompense montent avec les ancres tenues. Le premier vient a cinq minutes, puis deux minutes et
 demie de repos entre deux ; un contrat ignore laisse sa place au bout d'un quart d'heure. Jamais deux fois le meme de
-suite, jamais pendant un siege ni une fois le Faisceau leve, et la Forge seulement si quelqu'un porte une Pierre.
+suite, jamais pendant un siege ni une fois le boss leve, et la Forge seulement si quelqu'un porte une Pierre.
 
 A l'ecran : une ligne VIOLETTE sous l'objectif dore, plus discrete, la recompense dessinee a droite. L'explication s'ouvre
 treize secondes, jamais en meme temps que celle de l'objectif. Une fiche du Guide dit une seule fois ce que c'est ; le bilan
@@ -10830,3 +10830,58 @@ intrusive. » Juge sur photos, comme si on l'ouvrait pour la premiere fois :
 La ligne ne vient qu'apres un quart de seconde, se tait sur une case vide, et dit les VRAIES touches du joueur. L'ordre des
 cases d'artefacts ne bouge pas tant que l'ecran est ouvert. Memes aides a la Forge, a l'Autel et a l'Etabli. Deux pages au
 Guide : « L'inventaire » et « Ranger d'un clic ». Banc `ecran` : 56 OK. Code : `client/InventoryHints`, `menu/curio/CurioPanel`.
+
+## 133. L'arene du boss : quatre lieux, quatre ciels *(24 dec. 2026)*
+
+« Il faudrait que selon les boss, il y ait une ambiance differente dans l'arene. Qu'on sente le danger, qu'il y ait la lave,
+qu'il y ait plein de choses, des effets speciaux. » Et, sur le Faisceau (§93) : « c'est vraiment moche et basique et enfantin
+et pas du tout professionnel [...] il faut que ca soit beau avec un effet dramatique et un effet waouh. »
+
+Les deux demandes n'en font qu'une : LE SIGNE QUI MONTRE LE BOSS EST CE QU'IL FAIT AU CIEL. Le Faisceau est supprime.
+
+| Boss | Dans le ciel, de jour comme de nuit | L'arene | Ce qui attaque |
+|---|---|---|---|
+| Ignis | une eruption : une colonne de cendre et de feu de 300 blocs, des eclairs, des bombes | basalte, coulees de magma, sept chutes de lave | des bombes de lave ; les fosses jaillissent |
+| Gardien de l'Ender | un trou noir a 186 blocs de haut, le ciel eteint autour, des blocs aspires | pierre de l'End, amethyste, obsidienne pleureuse | de petits trous noirs tirent, puis eclatent |
+| Monstruosite de Netherite | une forge dans un orage, tenu au sol par quatre chaines | ardoise, magma | des fissures de feu bleu a chaque coup de marteau |
+| Vestige Ancien | un cyclone de sable de 330 blocs | le desert de Spargus : gres, terre cuite | des tourbillons qui jettent en l'air |
+
+### A. Le combat
+
+Meme plan pour les quatre (l'arene de Spargus, §92) ; la matiere, la lumiere, l'air, les sons et les dangers changent.
+Trois regles pour les dangers (`game/ArenaHazards`) : tout S'ANNONCE au sol, une seconde et demie a quatre secondes avant ;
+un coup prend 7 a 16 % de la vie maximale et ne tue JAMAIS a lui seul ; le boss et ses gardes n'en souffrent pas. Un repit
+de trois secondes et demie en entrant. Aux deux tiers puis au dernier tiers de la vie du boss, le lieu s'emballe : une phrase,
+une secousse, des coups plus rapproches. La meteo se tait tant qu'on se bat : deux ciels a la fois ne se lisent pas.
+
+L'entree en scene : une onde de la couleur du boss, son cri, puis une carte (deux bandes noires, son nom, son surnom, deux
+traits et son signe) pendant cinq secondes, une seule fois. Les barres de vie et d'objets restent par-dessus. Le panneau
+des objectifs porte le meme signe -- flamme, trou noir, marteau, cyclone -- devant la direction et la distance.
+
+### B. Un moteur d'images a nous
+
+`client/arena` : `Canvas` (la toile), `Stage` (OpenGL et ses programmes, `assets/.../shaders/arena`), une classe par ciel,
+`Strikes` pour les dangers. Il dessine a l'etape AFTER_LEVEL, APRES le shader, en lisant la profondeur du monde et celle de
+Distant Horizons : meme image avec et sans shader, de jour comme de nuit, a neuf cents blocs comme au pied. Raison : sous
+Iris, tout ce qui brille passe par le programme des « yeux », qui est toujours additif ; rien de sombre ni de plein ne
+pouvait s'y dessiner, d'ou des effets pales de jour. Les nuees sont calculees une fois pour toutes (`tools/ArenaClouds.java` :
+de la lumiere qui traverse une vraie bouffee en volume), jamais en jeu. Cout mesure en 2560 x 1440 : 0,1 a 2 ms de calcul et
+0,3 a 1,6 ms de carte graphique par image.
+
+### C. Le banc d'images
+
+`tools/arena_bench.sh` rejoue le moteur dans une fenetre cachee, sur de vraies images du jeu et leur profondeur
+(`EMERALDWEAPONS_ARENE_RELEVE=1` pour les relever), en dix secondes au lieu de cinq minutes de jeu :
+`bash tools/arena_bench.sh sortie.png 3 860 "f_sol_j@eruption+bombe~0.3"`. Prises du vrai jeu : vues `arene:danger`,
+`arene:carte`, `arene:vrai` (un joueur en survie, les coups comptes).
+
+### D. Lecons
+
+- Une lumiere ajoutee a de la lave deja claire la fait virer au vert si chaque couleur est coupee a part : on ajoute en gardant
+  la teinte, et ce qui brille deja n'en prend pas.
+- Au coeur d'une explosion, l'image entiere etait blanche un tiers de seconde. L'oeil se ferme maintenant a mesure que la
+  lumiere remplit la vue : ebloui, jamais aveugle.
+- La fumee noire et pleine cachait le combat : elle est brune, transparente, et partie en une seconde et demie.
+- Une lueur additive ne se voit pas de jour. Ce qui se voit de loin et de jour est PLEIN et plus SOMBRE que le ciel.
+- Les lianes de la jungle restaient suspendues au-dessus de l'arene : la hauteur du sol les ignore. On nettoie jusqu'a la
+  plus haute chose posee (`WORLD_SURFACE`).

@@ -59,6 +59,10 @@ public final class PhotoClient {
             AutomatonExit.stop("photos", 20);          // jamais d'ecran noir laisse derriere soi
             return;
         }
+        if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen && mc.player != null) {
+            mc.player.respawn();                       // un joueur mort au dernier essai : on le releve
+            mc.setScreen(null);
+        }
         String wanted = PhotoAutomaton.pending();
         if (wanted == null || mc.level == null) {
             if (mc.options.keyUse.isDown() && !TAKEN.isEmpty()) {

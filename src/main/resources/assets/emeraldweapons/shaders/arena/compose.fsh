@@ -143,7 +143,7 @@ void main() {
         float vivid = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
         // la lave et les flammes gardent leur eclat quand le reste s'assombrit
         float keep = smoothstep(0.45, 0.80, vivid) * smoothstep(0.55, 0.90, max(c.r, c.b));
-        vec3 t = mix(vec3(g), c, uTone.y);
+        vec3 t = mix(vec3(g), c, mix(uTone.y, 1.0, keep));
         t = max(vec3(0.0), (t - 0.35) * uTone.z + 0.35);
         t *= mix(uTone.x, 1.0, keep) * mix(uTint, vec3(1.0), keep);
         c = mix(c, t, uInside);

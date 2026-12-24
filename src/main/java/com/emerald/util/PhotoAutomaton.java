@@ -493,8 +493,11 @@ public final class PhotoAutomaton {
             }
             if (shot.arena() && shot.biome().getPath().startsWith("vrai")) {
                 LOGGER.info("photos : {} coups recus et annules, {} points de vie ; le joueur en {}", combatHits, combatDamage, player.position());
-                combatActive = false;
                 pendingSettle = SETTLE;
+                // hors d'atteinte avant qu'un coup compte pour de bon : le monde se rouvrait sur l'ecran de mort
+                player.setGameMode(GameType.SPECTATOR);
+                player.setHealth(player.getMaxHealth());
+                combatActive = false;
             }
             LOGGER.info("photos : prise {} faite apres {} tiques{}", shot.name(), waited,
                     waited >= MAX_WAIT ? " (terrain pas entierement dessine)" : "");
@@ -1649,6 +1652,7 @@ public final class PhotoAutomaton {
             java.util.Map.entry("loin", new double[]{-700, 45, 500, 0, 150, 0}),
             java.util.Map.entry("horizon", new double[]{-1300, 40, 900, 0, 200, 0}),
             java.util.Map.entry("danger", new double[]{0, 4.2, 38, 0, 1.5, 10}),
+            java.util.Map.entry("fin", new double[]{-175, 70, 185, 0, 105, 0}),
             java.util.Map.entry("tailles", new double[]{0, 5, 44, 0, 4, 18}),
             java.util.Map.entry("geants", new double[]{0, 8, 50, 0, 7, 18}));
     /**
@@ -1699,6 +1703,11 @@ public final class PhotoAutomaton {
         }
         if (!arenaSettling) {
             arenaSettling = true;
+            // EMERALDWEAPONS_PHOTOS_COMMANDE : une commande une fois l'arene posee (une meteo, pour voir son voile)
+            String order = Objects.requireNonNullElse(System.getenv(VARIABLE + "_COMMANDE"), "").trim();
+            if (!order.isEmpty()) {
+                run(level.getServer(), order);
+            }
             player.setGameMode(GameType.SPECTATOR);
             player.teleportTo(level, arenaCentre.getX() + 0.5, arenaCentre.getY() + 60, arenaCentre.getZ() + 50.5,
                     180.0F, 45.0F);
@@ -1735,6 +1744,27 @@ public final class PhotoAutomaton {
                     com.emerald.game.ArenaHazards.show(level, new double[]{0, 14});
                 }
             };
+        }
+        if ("fin".equals(arenaView)) {
+            // LA CHUTE (en rafale, en dernier : la partie repart ensuite) : le boss vaincu, son ciel s'effondre
+            boolean[] won = {false};
+            burstStarted = false;
+            effectStep = w -> {
+                net.minecraft.world.entity.LivingEntity fallen = burstStarted && !won[0] ? arenaBoss(level) : null;
+                if (fallen != null) {
+                    won[0] = true;
+                    fallen.discard();
+                    com.emerald.game.Finale.victory(level, arenaCentre);
+                }
+            };
+        }
+        net.minecraft.world.entity.LivingEntity giant = arenaBoss(level);
+        if (giant != null) {
+            LOGGER.info("photos : le boss est en {} du centre, {} % de sa vie", giant.position().subtract(net.minecraft.world.phys.Vec3.atBottomCenterOf(arenaCentre)),
+                    Math.round(100.0F * giant.getHealth() / giant.getMaxHealth()));
+        }
+        if ("boss".equals(arenaView) && giant != null) {
+            return placeBoss(level, player, shot, giant);
         }
         double[] view = ARENA_VIEWS.get(arenaView);
         if (arenaCentre == null || arenaCentre.equals(BlockPos.ZERO) || view == null) {
@@ -1821,7 +1851,38 @@ public final class PhotoAutomaton {
 
     /** L'ecart entre deux images d'une rafale, en tiques : les dangers de l'arene durent plus longtemps qu'un battement d'aile. */
     public static int burstStep() {
-        return index < SHOTS.size() && SHOTS.get(index).arena() ? 3 : 2;
+        return index >= SHOTS.size() || !SHOTS.get(index).arena() ? 2 : SHOTS.get(index).biome().getPath().startsWith("fin") ? 7 : 3;
+    }
+
+    /** Le boss de l'arene, ou null. */
+    @Nullable
+    private static net.minecraft.world.entity.LivingEntity arenaBoss(ServerLevel level) {
+        for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(arenaCentre).inflate(200), e -> e.getTags().contains(com.emerald.game.Finale.TAG_BOSS))) {
+            return e;
+        }
+        return null;
+    }
+
+    /** « boss » : le boss ramene au centre de son arene, a hauteur d'homme et de face, le grand rocher derriere lui. */
+    private static boolean placeBoss(ServerLevel level, ServerPlayer player, Shot shot, net.minecraft.world.entity.LivingEntity giant) {
+        run(level.getServer(), "time set " + (shot.height() > 0 ? shot.height() : 6000));
+        net.minecraft.world.phys.Vec3 base = net.minecraft.world.phys.Vec3.atBottomCenterOf(arenaCentre);
+        if (giant instanceof net.minecraft.world.entity.Mob mob) {
+            mob.setNoAi(true);
+            effectStep = w -> {
+                if (taken) {
+                    mob.setNoAi(false);
+                }
+            };
+        }
+        giant.moveTo(base.x, base.y, base.z, 0.0F, 0.0F);
+        giant.setYHeadRot(0.0F);
+        giant.setYBodyRot(0.0F);
+        player.setGameMode(GameType.SPECTATOR);
+        player.teleportTo(level, base.x + 7.0, base.y + 1.0, base.z + 17.0, 157.0F, -13.0F);
+        LOGGER.info("photos : {} (arene, le boss) haut de {} blocs", shot.name(), giant.getBbHeight());
+        return true;
     }
 
     /** Le boss de l'arene, son Sculk, le rang d'avant : l'arene videe de ses monstres. */

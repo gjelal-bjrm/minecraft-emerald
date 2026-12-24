@@ -532,25 +532,32 @@ des monstres et la qualité du butin.
 | Pression | 36-48 | Toutes les météos. **La Marée commence** |
 | Assaut | 48-60 | Uniquement les tempêtes, presque sans répit |
 
-**Pour gagner :** activer les trois ancres, faire jaillir le Faisceau
-d'Arcencium, et tuer le boss avant la fin du temps.
+**Pour gagner :** activer les trois ancres, puis tuer le boss final avant la fin du
+temps.
 
-**L'arène du boss.** Quand la troisième ancre est tenue, **le Faisceau
-d'Arcencium** jaillit à l'écart des sanctuaires : une colonne de lumière blanche
-de dix blocs de large dans un halo de dix-huit, enlacée des sept couleurs de
-l'Arcencium qui la remontent, jusqu'à neuf cents blocs de haut, couronnée à la hauteur des nuages
-d'anneaux colorés d'où partent des ondes. On la voit de jour comme de nuit, de
-partout : on marche vers elle, et elle pâlit quand on arrive pour ne pas gêner
-le combat. À son pied, **l'arène de Spargus** (celle de Jak 3) se pose en
-une quinzaine de secondes : un sol de sable cerné de mesas de grès rouge et de
-gradins, fermé au nord par une arche de rocher. Le boss attend **au centre du
-sol** : un **géant** de neuf à dix blocs de haut (un joueur en fait 1,8), tiré au
-sort entre Ignis, le Gardien de l'Ender, la Monstruosité de Netherite et le Reste
-Ancien, avec 600 points de vie au moins ; le Sculk garde la couronne autour de
-lui. **Un anneau de lave** court dans le sol,
-coupé de quatre passages aux quatre points cardinaux, et des fosses de lave
-creusent le pourtour : on les voit briller, on les enjambe — mais on n'y tombe
-pas deux fois.
+**L'arène du boss.** Quand la troisième ancre est tenue, le boss réveille le
+ciel : un phénomène géant se lève au-dessus de son arène, à l'écart des
+sanctuaires. On le voit de partout, de jour comme de nuit : on marche vers lui.
+Il y en a quatre, un par boss, et l'arène change avec lui.
+
+| Boss | Dans le ciel | Dans l'arène |
+|---|---|---|
+| Ignis | Une éruption : une colonne de cendre et de feu | Le sol rougeoie là où la lave va tomber, et les fosses jaillissent |
+| Gardien de l'Ender | Un trou noir | De petits trous noirs t'attirent, puis éclatent : cours à l'opposé |
+| Monstruosité de Netherite | Une forge dans un orage enchaîné | Des fissures bleues s'allument avant chaque coup de marteau : le feu en jaillit |
+| Vestige Ancien | Un cyclone de sable | Des tourbillons traversent l'arène et te jettent en l'air |
+
+**Tout s'annonce avant de frapper.** Un coup prend entre 7 et 16 % de ta vie
+maximale et ne te tue jamais à lui seul. Plus le boss perd de vie, plus le lieu
+s'emballe. La météo se calme pendant le combat.
+
+L'arène est celle de Spargus, dans Jak 3 : un sol rond entouré de gradins et
+fermé au nord par un grand rocher. Elle se pose en une quinzaine de secondes. Le
+boss attend **au centre du sol** : un **géant** de neuf à dix blocs de haut (un
+joueur en fait 1,8), avec 600 points de vie au moins ; le Sculk garde la couronne
+autour de lui. **Un anneau de lave** court dans le sol, coupé de quatre passages
+aux quatre points cardinaux, et des fosses de lave creusent le pourtour : on les
+voit briller, on les enjambe — mais on n'y tombe pas deux fois.
 
 ---
 

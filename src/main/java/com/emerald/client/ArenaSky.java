@@ -19,12 +19,15 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
@@ -98,6 +101,15 @@ public final class ArenaSky {
             ArenaClient.tick();
             ArenaAmbience.tick(mc);
             ArenaCard.tick(mc);
+        }
+    }
+
+    /** Pas d'etiquette au-dessus du geant quand on le vise : sa barre et sa carte disent deja son nom. */
+    @SubscribeEvent
+    public static void onNameTag(RenderNameTagEvent event) {
+        if (ArenaClient.active() && EntityType.getKey(event.getEntity().getType()).toString().equals(ArenaClient.boss())
+                && ArenaClient.away(event.getEntity().position()) < 200.0) {
+            event.setCanRender(TriState.FALSE);
         }
     }
 
