@@ -9,6 +9,19 @@ public final class Daylight {
     }
 
     /**
+     * Le soleil a sa vraie place.
+     *
+     * @param angle l'angle du soleil, celui du jeu (0 : midi)
+     * @param tilt  de combien de degres le pack de shaders couche sa course (0 dans le jeu nu)
+     */
+    public static void path(Canvas c, float angle, double tilt) {
+        double k = Math.toRadians(tilt);
+        c.trueX = -Math.sin(angle);
+        c.trueY = Math.cos(k) * Math.cos(angle);
+        c.trueZ = -Math.sin(k) * Math.cos(angle);
+    }
+
+    /**
      * @param angle l'angle du soleil, celui du jeu (0 : midi)
      * @param dull  ce qu'une pluie ou une eclipse retire au jour, de 0 a 1
      * @param wind  l'angle du vent

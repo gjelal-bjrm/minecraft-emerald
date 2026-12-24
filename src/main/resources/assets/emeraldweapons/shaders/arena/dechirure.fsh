@@ -95,7 +95,7 @@ vec3 elsewhere(vec3 dir, vec2 q, out float star) {
         left *= 1.0 - 0.20 * dust - 0.10 * k;
     }
     float r = length(q * vec2(0.62, 1.35));
-    sum += vec3(1.05, 0.80, 1.50) * exp(-r * 6.5) * 1.35 + vec3(0.55, 0.25, 0.95) * exp(-r * 2.6) * 0.40;
+    sum += vec3(1.05, 0.80, 1.50) * exp(-r * 6.5) * 0.90 + vec3(0.55, 0.25, 0.95) * exp(-r * 2.6) * 0.40;
     star = left;
     return vec3(0.018, 0.010, 0.050) + sum;
 }

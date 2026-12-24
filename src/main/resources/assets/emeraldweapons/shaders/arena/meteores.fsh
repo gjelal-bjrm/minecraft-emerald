@@ -274,14 +274,14 @@ vec4 moon(vec3 dir) {
 
 void main() {
     vec4 soft = texture(uSoft, vUv);
-    if (texture(uAway, vUv).r < 1.0e8) {
-        oColour = vec4(soft.rgb, 0.0);
-        return;
-    }
     vec3 dir = look();
     // deux regards par pixel : ses aretes ne sont pas en escalier
     vec3 dx = dFdx(dir) * 0.25;
     vec3 dy = dFdy(dir) * 0.25;
+    if (texture(uAway, vUv).r < 1.0e8) {
+        oColour = vec4(soft.rgb, 0.0);
+        return;
+    }
     vec4 m = vec4(0.0);
     if (dot(dir, uKnob[0].xyz) > 0.72) m = 0.5 * (moon(normalize(dir + dx + dy)) + moon(normalize(dir - dx - dy)));
     // la cendre passe devant

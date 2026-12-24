@@ -90,24 +90,25 @@ void main() {
     vec4 soft = texture(uSoft, vUv);
     vec3 dir = look();
     oColour = vec4(soft.rgb, 0.0);
-    if (texture(uAway, vUv).r < 1.0e8 || dot(dir, uKnob[0].xyz) < 0.7) return;
     vec2 q = onSky(dir);
-    float pix = length(fwidth(q)) * 0.75;
-    // le bord de la lune est fait de blocs : la lumiere passe dans les creux
-    const float TEETH = 9.0;
+    float pix = min(length(fwidth(q)), 0.1) * 0.75;
+    if (texture(uAway, vUv).r < 1.0e8 || dot(dir, uKnob[0].xyz) < 0.7) return;
+    // le bord de la lune est fait de blocs : par endroits il en manque, et la lumiere passe dans les creux
+    const float TEETH = 11.0;
     vec2 w = abs(q);
     bool wide = w.x > w.y;
     float along = wide ? q.y : q.x;
     float which = floor((along + 1.0) * TEETH);
     float face = wide ? (q.x > 0.0 ? 1.0 : 2.0) : (q.y > 0.0 ? 3.0 : 4.0);
+    float torn = h2(vec2(floor(which / 4.0), face * 11.0));
     float notch = h2(vec2(which, face * 7.0));
-    float out1 = 1.0 - (notch > 0.72 ? 1.0 / TEETH * 0.42 : 0.0);
+    float out1 = 1.0 - (torn > 0.50 && notch > 0.42 ? (0.22 + 0.62 * h2(vec2(which + 5.0, face * 3.0))) / TEETH : 0.0);
     float sq = max(w.x, w.y);
     // la lune glisse devant : au debut elle n'y est pas tout a fait
     vec2 slid = q - vec2(1.0, 0.55) * 2.6 * (1.0 - uKnob[1].x);
     float moon = max(abs(slid.x), abs(slid.y));
     float sun = smoothstep(pix, -pix, sq - 1.0);
-    float cover = smoothstep(pix, -pix, moon - mix(1.045, out1, step(0.999, uKnob[1].x) * step(1.0 / TEETH, 2.0)));
+    float cover = smoothstep(pix, -pix, moon - mix(1.045, out1, step(0.999, uKnob[1].x)));
     vec3 c = soft.rgb;
     vec3 fire = vec3(3.0, 1.45, 0.62);
     c = mix(c, fire, sun * (1.0 - cover));

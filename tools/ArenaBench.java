@@ -132,7 +132,7 @@ public class ArenaBench {
     }
 
     /** La lumiere du moment : la meme formule que client/ArenaSky. */
-    static void daylight(Canvas c, float angle, float wind) { Daylight.set(c, angle, 0, wind); }
+    static void daylight(Canvas c, float angle, float wind) { Daylight.set(c, angle, 0, wind); Daylight.path(c, angle, -40); }
 
     /** « eruption+bombe~-0.6 » : une bombe aux six dixiemes de son annonce ; « bombe~0.3 » : trois dixiemes de seconde apres le coup. */
     static void dangers(Canvas c, String[] with, double time, double rage) {
@@ -212,7 +212,7 @@ public class ArenaBench {
         Map<String, Phenomenon> scenes = new HashMap<>();
         scenes.put("eruption", new Eruption()); scenes.put("abime", new Abyss()); scenes.put("forge", new Foundry()); scenes.put("cyclone", new Cyclone());
         Map<String, Phenomenon> skies = new HashMap<>();
-        skies.put("dechirure", new Tear()); skies.put("orage", new Storm()); skies.put("nuit", new Night()); skies.put("meteores", new Moonfall()); skies.put("eclipse", new Blackout()); skies.put("aurore", new Aurora());
+        skies.put("dechirure", new Tear()); skies.put("orage", new Storm()); skies.put("nuit", new Night()); skies.put("meteores", new Moonfall()); skies.put("eclipse", new Blackout()); skies.put("aurore", new Aurora()); skies.put("battue", new Hunt()); skies.put("doree", new Golden()); skies.put("embellie", new Clearing());
         // quatre failles devant l'oeil, a six, dix, seize et vingt-six blocs ; « croissance » : leur age en part de deux secondes
         skies.put("failles", (c, time, grow, rage, fall) -> {
             double[] look = {c.mood.key[0], c.mood.key[1], c.mood.key[2]};

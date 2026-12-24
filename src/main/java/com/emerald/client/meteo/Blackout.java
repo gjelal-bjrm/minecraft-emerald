@@ -13,7 +13,7 @@ import static com.emerald.client.arena.Canvas.smooth;
 public final class Blackout implements Phenomenon {
 
     /** Il se tient ou l'ancien soleil noir se tenait : vers le sud, a mi-ciel. */
-    static final double[] AT = Tear.norm(-0.30, 0.46, -0.84);
+    static final double[] AT = Tear.norm(-0.30, 0.405, -0.84);
 
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
@@ -25,7 +25,7 @@ public final class Blackout implements Phenomenon {
         m.inside *= in;
         m.paint = "eclipse";
         m.fine = true;
-        m.knob(0, AT[0], AT[1], AT[2], 0.155);
+        m.knob(0, AT[0], AT[1], AT[2], 0.124);
         m.knob(1, cover >= 0.9995 ? 1 : cover, beat, rage, smooth(0.15, 0.75, grow));
         m.knob(2, 0.88, 0.47, 0, 0);
 

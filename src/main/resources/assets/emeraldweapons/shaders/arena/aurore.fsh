@@ -6,7 +6,7 @@
 
 #ifndef FINE
 
-const int STEPS = 40;
+const int STEPS = 26;
 
 /** Ce que porte la colonne d'air plantee en « p » : les plis d'un rideau, ses rayons, et jusqu'ou elle monte. */
 vec3 column(vec2 p) {
@@ -71,26 +71,22 @@ void main() {
 
 void main() {
     vec4 soft = texture(uSoft, vUv);
+    vec3 dir = look();
+    // la lune du jeu : carree, claire, ses taches en gros pixels
+    vec3 T = uKnob[1].xyz;
+    vec3 X = normalize(cross(vec3(0.0, 1.0, 0.0), T));
+    vec2 q = vec2(dot(dir, X), dot(dir, cross(T, X))) / max(dot(dir, T), 0.05) / 0.052;
+    float pix = min(length(fwidth(q)), 0.2);         // avant tout retour : au bord d'une feuille, la carte n'en saurait rien
     if (texture(uAway, vUv).r < 1.0e8) {
         oColour = vec4(soft.rgb, 0.0);
         return;
     }
-    vec3 dir = look();
     vec3 c = soft.rgb + suns(dir, 0.05) * soft.a * uKnob[0].x;
-    // la lune du jeu : carree, claire, ses taches en gros pixels
-    vec3 T = uKnob[1].xyz;
-    if (dot(dir, T) > 0.95) {
-        vec3 X = normalize(cross(vec3(0.0, 1.0, 0.0), T));
-        vec3 Y = cross(T, X);
-        vec2 q = vec2(dot(dir, X), dot(dir, Y)) / dot(dir, T) / 0.052;
-        float pix = length(fwidth(q));
-        float in1 = smoothstep(1.0 + pix, 1.0 - pix, max(abs(q.x), abs(q.y)));
-        vec2 cell = floor((q + 1.0) * 4.0);
-        float sea = hash1(floor(cell / 2.0) + 5.0) * 0.55 + hash1(cell + 11.0) * 0.45;
-        vec3 face = mix(vec3(0.98, 1.00, 1.04), vec3(0.66, 0.74, 0.88), step(0.56, sea));
-        c = mix(c, face * 1.12, in1 * uKnob[1].w);
-    }
-    oColour = vec4(c, 0.0);
+    float in1 = smoothstep(1.0 + pix, 1.0 - pix, max(abs(q.x), abs(q.y))) * step(0.5, dot(dir, T));
+    vec2 cell = floor((q + 1.0) * 4.0);
+    float sea = hash1(floor(cell / 2.0) + 5.0) * 0.55 + hash1(cell + 11.0) * 0.45;
+    vec3 face = mix(vec3(0.98, 1.00, 1.04), vec3(0.66, 0.74, 0.88), step(0.56, sea));
+    oColour = vec4(mix(c, face * 1.12, in1 * uKnob[1].w), 0.0);
 }
 
 #endif

@@ -96,6 +96,10 @@ public final class Canvas {
     public double sunX = 0.5;
     public double sunY = 0.8;
     public double sunZ = 0.3;
+    /** Le soleil la ou il est vraiment, celui des ombres portees (Daylight.path) : un ciel peint le met a cette place. */
+    public double trueX;
+    public double trueY = 1;
+    public double trueZ;
     /** Sa couleur, et celle du ciel, telles qu'on les voit sur un objet blanc. */
     public final float[] sun = {1, 1, 1};
     public final float[] sky = {0.5F, 0.6F, 0.8F};
