@@ -212,7 +212,7 @@ public class ArenaBench {
         Map<String, Phenomenon> scenes = new HashMap<>();
         scenes.put("eruption", new Eruption()); scenes.put("abime", new Abyss()); scenes.put("forge", new Foundry()); scenes.put("cyclone", new Cyclone());
         Map<String, Phenomenon> skies = new HashMap<>();
-        skies.put("dechirure", new Tear());
+        skies.put("dechirure", new Tear()); skies.put("orage", new Storm()); skies.put("nuit", new Night()); skies.put("meteores", new Moonfall()); skies.put("eclipse", new Blackout()); skies.put("aurore", new Aurora());
         // quatre failles devant l'oeil, a six, dix, seize et vingt-six blocs ; « croissance » : leur age en part de deux secondes
         skies.put("failles", (c, time, grow, rage, fall) -> {
             double[] look = {c.mood.key[0], c.mood.key[1], c.mood.key[2]};

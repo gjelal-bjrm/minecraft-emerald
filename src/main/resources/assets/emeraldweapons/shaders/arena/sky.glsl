@@ -72,6 +72,30 @@ float forward(float c, float g) {
     return (1.0 - g * g) / (4.0 * k * sqrt(k)) ;
 }
 
+/** Des etoiles nettes (a pleine taille) ; « thick » : la foule d'une voie lactee, de 0 a 1. */
+vec3 suns(vec3 dir, float thick) {
+    vec3 sum = vec3(0.0);
+    float size = 60.0;
+    for (int i = 0; i < 4; i++) {
+        vec3 q = dir * size;
+        vec3 cell = floor(q);
+        vec3 h = fract((cell + vec3(171.0, 233.0, 397.0)) * vec3(0.1031, 0.1030, 0.0973));   // decale : une case a zero alignait les etoiles
+        h += dot(h, h.yxz + 33.33);
+        h = fract((h.xxy + h.yxx) * h.zyx);
+        float many = (i < 2 ? 0.05 : 0.03) + thick * (i < 2 ? 0.03 : 0.34);
+        if (h.x < many) {
+            float bright = pow(h.y, 6.0);
+            float d = length(fract(q) - 0.5 - (h.yzx - 0.5) * 0.5) / size;
+            float wide = uPixel.y * (0.78 + 1.7 * bright);
+            float beat = 0.75 + 0.25 * sin(uTime * (0.9 + 2.6 * h.z) + h.y * 60.0);
+            vec3 tone = mix(vec3(1.05, 0.84, 0.66), vec3(0.70, 0.84, 1.15), h.z);
+            sum += tone * exp(-d * d / (wide * wide)) * (0.10 + 0.17 * h.y + 2.2 * bright) * beat;
+        }
+        size *= 1.9;
+    }
+    return sum;
+}
+
 // ---------------------------------------------------------------- des nuages en volume
 
 /** Une couche : son bas, son haut (en blocs au-dessus de la mer), sa part du ciel (0 a 1), sa matiere par bloc. */

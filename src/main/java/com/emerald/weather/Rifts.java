@@ -63,7 +63,7 @@ import java.util.UUID;
  *
  *   - VERTE, un lieu utile : devant un sanctuaire a prendre, au village, ou une geode et son coffre (RiftRooms) ;
  *   - ROUGE, un lieu dangereux : un repaire garde et son meilleur coffre, ou la cour d'un sanctuaire, garnison comprise ;
- *   - BLEUE, le ciel : lance a cent blocs, on redescend doucement, des eclats d'Arcencium a cueillir en vol.
+ *   - BLEUE, le ciel : lance a pres de cent blocs, on redescend doucement, des eclats d'Arcencium a cueillir en vol.
  *
  * ON VOIT AU TRAVERS OU ELLE MENE, et c'est le vrai lieu : il est choisi, charge ou creuse pendant que l'air se fend, et photographie
  * en blocs (RiftSight) avant que le trou s'ouvre. On arrive exactement la ou l'on regardait.
@@ -168,9 +168,9 @@ public final class Rifts {
     /** Un endroit dangereux : le retour s'ouvre au pire apres cela. */
     private static final int HOLD = 500;
     private static final int RETURN_LIFE = 700;
-    /** Le vol : on apparait a cette hauteur, lance vers le haut ; trente-cinq blocs de plus, puis la descente. */
+    /** Le vol : on apparait a cette hauteur, lance vers le haut ; vingt-sept blocs de plus, puis la descente. */
     private static final int SKY_HEIGHT = 62;
-    private static final double SKY_THROW = 1.55;
+    private static final double SKY_THROW = 2.4;
 
     private static final String TAG_ROOM = "ArcenciumRiftRoom";
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
@@ -825,11 +825,11 @@ public final class Rifts {
         LAST.remove(player.getUUID());
         // des eclats sur la descente, un peu devant : on les attrape en planant
         Vec3 ahead = Vec3.directionFromRotation(0.0F, player.getYRot());
-        double peak = y + 34.0;
+        double peak = y + rise(SKY_THROW, player.getGravity());
         for (int i = 0; i < 3; i++) {
             double turn = (random.nextDouble() - 0.5) * 1.6;
             Vec3 way = ahead.yRot((float) turn).scale(4.0 + i * 5.0);
-            double at = peak - 14.0 - i * 24.0;
+            double at = peak - 11.0 - i * 20.0;
             for (int k = 0; k < 2; k++) {
                 ItemEntity gift = WeatherEffects.hang(level, x + way.x + random.nextDouble() * 1.6 - 0.8, at + random.nextDouble() * 1.4,
                         z + way.z + random.nextDouble() * 1.6 - 0.8);
@@ -840,6 +840,16 @@ public final class Rifts {
         }
         level.playSound(null, x, y, z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.WEATHER, 2.0F, 0.6F);
         tell(level, player, Component.translatable("game.emeraldweapons.rift.at.sky").withStyle(style -> style.withColor(Kind.SKY.color)), 100);
+    }
+
+    /** De combien monte qui part a cette vitesse : la pesanteur le retient, et l'air le freine, comme dans le jeu. */
+    static double rise(double speed, double gravity) {
+        double high = 0.0;
+        while (speed > 0.0) {
+            high += speed;
+            speed = (speed - Math.max(0.02, gravity)) * 0.98;
+        }
+        return high;
     }
 
     /** Chaque tique d'un vol : ni chute, ni choc ; les eclats proches viennent a la main ; puis on se pose. */

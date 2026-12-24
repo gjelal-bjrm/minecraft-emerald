@@ -50,9 +50,12 @@ void main() {
             float wide = 0.006 + 0.0016 * far;
             float k = smoothstep(wide, wide * 0.25, abs(x)) * smoothstep(0.02, 0.30, y) * smoothstep(0.62, 0.50, y);
             k *= smoothstep(reach * 0.96, reach * 1.02, away) * smoothstep(1.4, 3.2, reach) * smoothstep(70.0, 34.0, reach);
-            vec3 hue = 0.5 + 0.5 * cos(6.2831853 * (d.z + vec3(0.0, 0.33, 0.67)));
-            vec3 t = mix(uTint, hue * 1.5, uFall.w * step(0.62, d.y));
-            float a = k * (0.20 + 0.16 * d.z + 0.5 * uFall.w * step(0.62, d.y));
+            // quelques gouttes portent une des cinq couleurs de l'Arcencium
+            float gem = step(1.0 - uFall.w * 0.45, d.y);
+            float which = floor(c.z * 5.0);
+            vec3 hue = which < 1.0 ? vec3(1.0, 0.34, 0.38) : which < 2.0 ? vec3(0.36, 0.68, 1.0) : which < 3.0 ? vec3(1.0, 0.86, 0.36) : which < 4.0 ? vec3(1.0, 0.46, 0.86) : vec3(0.42, 1.0, 0.60);
+            vec3 t = mix(uTint, hue, gem);
+            float a = k * (0.13 + 0.12 * d.z + 0.26 * gem);
             sum += t * (1.0 + uFlash * 6.0) * a * (1.0 - cover);
             cover += a * 0.8 * (1.0 - cover);
         }
