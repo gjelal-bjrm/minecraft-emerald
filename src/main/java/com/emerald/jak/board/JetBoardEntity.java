@@ -111,9 +111,45 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
     /** Apres le sommet du saut d'un tremplin, encore tant de tiques sans direction : le temps d'accrocher. */
     static final int LAUNCH_LOCK_AFTER = 6;
 
-    /** Ce que demande le joueur (ou le banc) : ses touches avant et de cote, et la ou il regarde. */
-    public record Input(float forward, float side, float yaw) {
+    /** Le turbo (cahier §125) : la croisiere et le plafond, en m/s, et l'acceleration de plus. */
+    static final double TURBO_CRUISE_MS = 40.0;
+    static final double TURBO_CAP_MS = 46.0;
+    static final double TURBO_ACCEL = 1.8;
+    /** La reserve : trois secondes. Elle se refait un peu toute seule, et surtout par le jeu : rails, figures, tremplins. */
+    static final float TURBO_DRAIN = 1.0F / 60.0F;
+    static final float REFILL_IDLE = 1.0F / 400.0F;
+    static final float REFILL_RAIL = 1.0F / 60.0F;
+    static final float REFILL_TRICK = 0.34F;
+    static final float REFILL_PAD = 0.25F;
+    /** Une figure dure tant de tiques ; il faut l'avoir finie en touchant le sol. */
+    static final int TRICK_TICKS = 11;
+
+    /** Ce que demande le joueur (ou le banc) : ses touches avant et de cote, la ou il regarde, et la touche du turbo. */
+    public record Input(float forward, float side, float yaw, boolean turbo) {
+        public Input(float forward, float side, float yaw) {
+            this(forward, side, yaw, false);
+        }
     }
+
+    /**
+     * Ce que montre la planche, vu de tous (RideFxPayload) : bit 0 le turbo, bit 1 le rail, bits 2-3 la figure (0 la vrille,
+     * 1 et 2 la planche qui tourne sous les pieds, d'un cote ou de l'autre), puis un compteur qui change a chaque figure.
+     */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_FX = SynchedEntityData.defineId(
+            JetBoardEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+    private float reserve = 0.6F;
+    private boolean boosting;
+    private boolean turboWasHeld;
+    private int trickKind;
+    private int trickCount;
+    /** Les tiques de la figure en cours, -1 sans figure ; du cote qui simule, puis du cote qui dessine. */
+    private int trickClock = -1;
+    private int tricksLanded;
+    private int shownTrick = -1;
+    private int shownCount;
+    private int sentFx;
+    private int trickText;
+    private boolean fxBoost;
 
     /** La glisse en cours. */
     private static final class Grind {
@@ -167,6 +203,45 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_FX, 0);
+    }
+
+    public void setFx(int fx) {
+        this.entityData.set(DATA_FX, fx);
+    }
+
+    private int fx() {
+        return this.level().isClientSide && this.isControlledByLocalInstance()
+                ? (this.boosting ? 1 : 0) | (this.grind != null ? 2 : 0) | this.trickKind << 2 | (this.trickCount & 0xFF) << 4 : this.entityData.get(DATA_FX);
+    }
+
+    public boolean boosting() {
+        return (this.fx() & 1) != 0;
+    }
+
+    public float reserve() {
+        return this.reserve;
+    }
+
+    /** La derniere figure reussie, pour le tableau de bord : tiques restantes d'affichage. */
+    public int trickText() {
+        return this.trickText;
+    }
+
+    /** La vrille du joueur et de sa planche, en degres. */
+    public float spin(float partial) {
+        return this.shownTrick >= 0 && (this.fx() >> 2 & 3) == 0 ? 360.0F * trickEase(partial) : 0.0F;
+    }
+
+    /** La planche qui tourne sur son axe, seule, sous les pieds, en degres. */
+    public float flip(float partial) {
+        int kind = this.fx() >> 2 & 3;
+        return this.shownTrick >= 0 && kind != 0 ? (kind == 1 ? 360.0F : -360.0F) * trickEase(partial) : 0.0F;
+    }
+
+    private float trickEase(float partial) {
+        float t = Mth.clamp((this.shownTrick + partial) / TRICK_TICKS, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
     }
 
     // ------------------------------------------------------------- vie
@@ -184,14 +259,78 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
         this.tickLerp();
         if (this.isControlledByLocalInstance()) {
             Input input = rider instanceof Player player
-                    ? new Input(player.zza, player.xxa, player.getYRot()) : this.autotestInput;
+                    ? new Input(player.zza, player.xxa, player.getYRot(),
+                    this.level().isClientSide && com.emerald.jak.vehicle.JakVehicleClient.turboHeld()) : this.autotestInput;
             if (input != null) {
+                this.energy(input);
                 this.simulate(input);
+                if (this.level().isClientSide && this.fx() != this.sentFx) {
+                    this.sentFx = this.fx();
+                    com.emerald.jak.vehicle.JakVehicleClient.sendFx(this.sentFx);
+                }
             }
         }
         if (this.level().isClientSide) {
+            int count = this.fx() >> 4;
+            if (count != this.shownCount) {
+                this.shownCount = count;
+                this.shownTrick = 0;
+                this.level().playLocalSound(this, com.emerald.init.ModSounds.RIDE_TRICK.get(), SoundSource.NEUTRAL, 0.8F, 1.0F);
+            } else if (this.shownTrick >= 0 && ++this.shownTrick > TRICK_TICKS) {
+                this.shownTrick = -1;
+            }
+            boolean boost = this.boosting();
+            if (boost && !this.fxBoost) {
+                this.level().playLocalSound(this, com.emerald.init.ModSounds.RIDE_TURBO.get(), SoundSource.NEUTRAL, 0.7F, 1.35F);
+            }
+            this.fxBoost = boost;
+            JetBoardFx.tick(this, (this.fx() & 2) != 0);
             this.updateTilt();
         }
+    }
+
+    /**
+     * LE TURBO ET LES FIGURES (cahier §125), sur une seule touche : posee ou sur un rail, elle pousse, tant qu'il reste de la
+     * reserve ; en l'air, elle lance une figure -- une vrille, ou la planche qui tourne sous les pieds si l'on tient un cote.
+     * Finie avant de toucher, la figure remplit la reserve ; trop tard, on perd un tiers de sa course.
+     */
+    private void energy(Input input) {
+        boolean air = !this.grounded && this.grind == null;
+        boolean pressed = input.turbo() && !this.turboWasHeld;
+        this.turboWasHeld = input.turbo();
+        if (this.trickText > 0) {
+            this.trickText--;
+        }
+        if (this.trickClock >= 0) {
+            this.trickClock++;
+            if (!air) {
+                if (this.trickClock >= TRICK_TICKS - 1) {
+                    this.reserve = Math.min(1.0F, this.reserve + REFILL_TRICK);
+                    this.tricksLanded++;
+                    this.trickText = 40;
+                } else {
+                    this.setDeltaMovement(this.getDeltaMovement().multiply(0.66, 1.0, 0.66));
+                }
+                this.trickClock = -1;
+            }
+        }
+        if (air && pressed && (this.trickClock < 0 || this.trickClock >= TRICK_TICKS)) {
+            if (this.trickClock >= TRICK_TICKS) {                   // la precedente est finie, en plein vol : elle compte
+                this.reserve = Math.min(1.0F, this.reserve + REFILL_TRICK);
+                this.tricksLanded++;
+                this.trickText = 40;
+            }
+            this.trickKind = Math.abs(input.side()) < 0.1F ? 0 : input.side() > 0 ? 1 : 2;
+            this.trickCount++;
+            this.trickClock = 0;
+        }
+        this.boosting = !air && input.turbo() && input.forward() > 0.1F && (this.boosting ? this.reserve > 0.0F : this.reserve > 0.12F);
+        this.reserve = Mth.clamp(this.reserve + (this.boosting ? -TURBO_DRAIN : this.grind != null ? REFILL_RAIL : REFILL_IDLE), 0.0F, 1.0F);
+    }
+
+    /** Pour le banc : les figures reussies. */
+    public int tricksLanded() {
+        return this.tricksLanded;
     }
 
     /** Une tique de la planche, du cote qui la simule. */
@@ -240,10 +379,11 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
                 hs = Math.max(0.0, hs - BRAKE_MS2 * TICK);
             } else {
                 double k = wish != null ? 1.0 : COAST;
-                hs += ACCEL_MS2 * k * TICK;
-                hs *= 1.0 - ACCEL_MS2 * TICK / CRUISE_MS;
+                double accel = this.boosting ? ACCEL_MS2 * TURBO_ACCEL : ACCEL_MS2;
+                hs += accel * k * TICK;
+                hs *= 1.0 - accel * TICK / (this.boosting ? TURBO_CRUISE_MS : CRUISE_MS);
             }
-            hs = Math.min(hs, CAP_MS);
+            hs = Math.min(hs, this.boosting ? TURBO_CAP_MS : Math.max(CAP_MS, hs - 6.0 * TICK));
         }
         heading = approach(heading, this.getYRot(), onGround ? FOLLOW_GROUND : FOLLOW_AIR);
         double vx = -Mth.sin(heading * Mth.DEG_TO_RAD) * hs;
@@ -281,6 +421,7 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
     /** Un tremplin : la planche part de son centre, avec sa vitesse, vers son rail. */
     private void launch(JetBoardPads.Pad pad) {
         this.padArmed = false;
+        this.reserve = Math.min(1.0F, this.reserve + REFILL_PAD);
         this.grounded = false;
         this.pendingJump = -1;
         this.sinceJump = 0;
@@ -381,12 +522,13 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
             double flat = Math.hypot(dir.x, dir.z);
             double push = flat < 1.0E-6 ? 0.0 : (wish.x * dir.x + wish.z * dir.z) / flat;
             if (push > 0.3) {
-                g.speed += RAIL_PUSH * (1.0 - g.speed / CAP_MS) * TICK;
+                double cap = this.boosting ? TURBO_CAP_MS : CAP_MS;
+                g.speed += (this.boosting ? 2.0 : 1.0) * RAIL_PUSH * Math.max(0.0, 1.0 - g.speed / cap) * TICK;
             }
         }
         // la pente : dir.y est le sinus, negatif a la descente
         g.speed += (dir.y < 0.0 ? -dir.y * RAIL_DOWNHILL : -dir.y * RAIL_UPHILL) * TICK;
-        g.speed = Mth.clamp(g.speed, 0.0, CAP_MS);
+        g.speed = Mth.clamp(g.speed, 0.0, TURBO_CAP_MS);
         if (this.pendingJump >= 0) {
             // on saute du rail : sa vitesse, et le saut
             double vy = jumpSpeed(this.pendingJump);
@@ -536,7 +678,7 @@ public class JetBoardEntity extends Entity implements PlayerRideableJumping {
     protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
         super.positionRider(passenger, callback);
         if (passenger instanceof LivingEntity living) {
-            living.setYBodyRot(this.getYRot());
+            living.setYBodyRot(this.getYRot() + (this.level().isClientSide ? this.spin(0.0F) : 0.0F));
         }
     }
 

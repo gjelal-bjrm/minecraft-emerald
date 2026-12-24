@@ -94,5 +94,161 @@
       "emeraldweapons:weapon/bow_burst",
       "emeraldweapons:weapon/bow_burst_1"
     ]
+  },
+  "ride.engine": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/engine"
+    ]
+  },
+  "ride.wind": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/wind"
+    ]
+  },
+  "ride.turbo": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/turbo"
+    ]
+  },
+  "ride.board": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/board"
+    ]
+  },
+  "ride.grind": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/grind"
+    ]
+  },
+  "ride.trick": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/trick"
+    ]
+  },
+  "ride.iris": {
+    "subtitle": "subtitles.emeraldweapons.ride",
+    "sounds": [
+      "emeraldweapons:ride/iris"
+    ]
+  },
+  "gun.scatter": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/scatter",
+      "emeraldweapons:gun/scatter_1"
+    ]
+  },
+  "gun.blaster": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/blaster",
+      "emeraldweapons:gun/blaster_1",
+      "emeraldweapons:gun/blaster_2"
+    ]
+  },
+  "gun.vulcan": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/vulcan",
+      "emeraldweapons:gun/vulcan_1",
+      "emeraldweapons:gun/vulcan_2",
+      "emeraldweapons:gun/vulcan_3"
+    ]
+  },
+  "gun.wave_charge": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/wave_charge"
+    ]
+  },
+  "gun.wave": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/wave"
+    ]
+  },
+  "gun.plasmite": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/plasmite"
+    ]
+  },
+  "gun.reflexor": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/reflexor",
+      "emeraldweapons:gun/reflexor_1"
+    ]
+  },
+  "gun.gyro": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/gyro"
+    ]
+  },
+  "gun.arc": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/arc",
+      "emeraldweapons:gun/arc_1",
+      "emeraldweapons:gun/arc_2"
+    ]
+  },
+  "gun.needle": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/needle"
+    ]
+  },
+  "gun.peace_charge": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/peace_charge"
+    ]
+  },
+  "gun.peace": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/peace"
+    ]
+  },
+  "gun.inverter": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/inverter"
+    ]
+  },
+  "gun.nova": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/nova"
+    ]
+  },
+  "gun.hit": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/hit",
+      "emeraldweapons:gun/hit_1",
+      "emeraldweapons:gun/hit_2"
+    ]
+  },
+  "gun.blast": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/blast",
+      "emeraldweapons:gun/blast_1"
+    ]
+  },
+  "gun.tick": {
+    "subtitle": "subtitles.emeraldweapons.gun",
+    "sounds": [
+      "emeraldweapons:gun/tick"
+    ]
   }
 }

@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.init.Jak3Registry;
 import com.emerald.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
@@ -8,7 +9,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -169,7 +169,8 @@ public class GunPeaceBallEntity extends Projectile {
         this.setDeltaMovement(look.scale(GunSpec.PEACE_SPEED));
         this.hasImpulse = true;
         this.target = lock(level, owner);
-        level.playSound(null, start.x, start.y, start.z, SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.8F, 1.2F);
+        level.playSound(null, start.x, start.y, start.z, ModSounds.GUN_PEACE.get(), SoundSource.PLAYERS, 0.9F, 1.15F);
+        GunFx.muzzle(level, owner, GunForm.Family.DARK, 1.6F);
     }
 
     /** Le monstre de Haven le plus proche du regard, dans le cone et la portee, visible ; null sinon. */
@@ -237,7 +238,8 @@ public class GunPeaceBallEntity extends Projectile {
                 GunSpec.PEACE_DAMAGE, owner);
         level.sendParticles(ModParticles.GUN_PEACE_BLAST.get(), at.x, at.y, at.z, 1, 0.0, 0.0, 0.0, 0.0);
         level.sendParticles(ModParticles.GUN_PEACE_MOTE.get(), at.x, at.y, at.z, 36, 0.6, 0.6, 0.6, 0.3);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0F, 1.6F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.GUN_PEACE.get(), SoundSource.PLAYERS, 1.5F, 0.8F);
+        GunFx.blast(level, at, GunForm.Family.DARK, 2.2F);
         GunEco.logExplosion(owner, at, broken, targets.size());
         this.discard();
     }

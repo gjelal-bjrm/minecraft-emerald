@@ -21,12 +21,12 @@ public record WeaponFxPayload(int kind, Vec3 at, Vec3 dir, int colour, float sca
                 buf.writeFloat((float) fx.dir.x);
                 buf.writeFloat((float) fx.dir.y);
                 buf.writeFloat((float) fx.dir.z);
-                buf.writeByte(fx.colour);
+                buf.writeInt(fx.colour);
                 buf.writeFloat(fx.scale);
                 buf.writeVarInt(fx.entity + 1);
             },
             buf -> new WeaponFxPayload(buf.readByte(), buf.readVec3(),
-                    new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat()), buf.readByte(), buf.readFloat(),
+                    new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat()), buf.readInt(), buf.readFloat(),
                     buf.readVarInt() - 1));
 
     @Override

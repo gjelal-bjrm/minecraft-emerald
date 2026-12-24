@@ -121,6 +121,9 @@ public class JakVehicleEntity extends Entity {
     /** L'explosion a eu lieu : ce n'est plus qu'une epave, noircie. */
     private static final EntityDataAccessor<Boolean> DATA_WRECKED =
             SynchedEntityData.defineId(JakVehicleEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Ce que fait le conducteur, vu de tous (RideFxPayload) : 1 le turbo, 2 la glisse. */
+    private static final EntityDataAccessor<Integer> DATA_FX =
+            SynchedEntityData.defineId(JakVehicleEntity.class, EntityDataSerializers.INT);
     /** Ecart d'equilibre, en radians, sous lequel on ne republie pas (0,1 degre). */
     private static final float ATTITUDE_EPSILON = 0.0017F;
 
@@ -149,6 +152,9 @@ public class JakVehicleEntity extends Entity {
     /** Le dernier equilibre envoye au serveur par le client du conducteur. */
     private float sentPitch;
     private float sentRoll;
+    private int sentFx;
+    /** Le turbo poussait-il a la tique d'avant ? Cote client, pour son bruit (VehicleRideFx). */
+    boolean wasBoosting;
 
     /** Ticks depuis le debut de la montee (MODE_MONTEE), -1 hors montee. Serveur. */
     private int transitionTicks = -1;
@@ -535,6 +541,20 @@ public class JakVehicleEntity extends Entity {
         this.entityData.set(DATA_ROLL, Mth.clamp(roll, -max, max));
     }
 
+    public void setFx(int fx) {
+        this.entityData.set(DATA_FX, fx);
+    }
+
+    /** Le turbo pousse-t-il ? Le client du conducteur lit ses propres commandes, les autres ce qui est publie. */
+    public boolean boosting() {
+        return this.simulatedHere && this.level().isClientSide ? this.controls.boosting() : (this.entityData.get(DATA_FX) & 1) != 0;
+    }
+
+    /** L'arriere glisse-t-il ? */
+    public boolean drifting() {
+        return this.simulatedHere && this.level().isClientSide ? this.controls.drifting() : (this.entityData.get(DATA_FX) & 2) != 0;
+    }
+
     /** L'equilibre publie, en radians : {tangage, roulis}. */
     public float[] publishedAttitude() {
         return new float[]{this.entityData.get(DATA_PITCH), this.entityData.get(DATA_ROLL)};
@@ -551,6 +571,7 @@ public class JakVehicleEntity extends Entity {
         builder.define(DATA_ROLL, 0.0F);
         builder.define(DATA_HEALTH, 1.0F);
         builder.define(DATA_WRECKED, false);
+        builder.define(DATA_FX, 0);
     }
 
     @Override
@@ -1095,6 +1116,7 @@ public class JakVehicleEntity extends Entity {
             this.updateLean();
             this.updateAttitudeView(simulating);
             VehicleDamageClient.effects(this);
+            VehicleRideFx.tick(this);
         } else {
             this.serverX = this.getX();
             this.serverY = this.getY();
@@ -1166,7 +1188,8 @@ public class JakVehicleEntity extends Entity {
         LivingEntity driver = this.getControllingPassenger();
         if (driver != null) {
             int steer = driver.xxa > 0.1F ? 1 : driver.xxa < -0.1F ? -1 : 0;
-            return new VehicleDynamics.Input(driver.zza > 0.1F, driver.zza < -0.1F, steer);
+            return new VehicleDynamics.Input(driver.zza > 0.1F, driver.zza < -0.1F, steer,
+                    this.level().isClientSide && JakVehicleClient.turboHeld());
         }
         return this.autotestInput != null ? this.autotestInput : VehicleDynamics.Input.NONE;
     }
@@ -1248,6 +1271,11 @@ public class JakVehicleEntity extends Entity {
                 this.sentPitch = pitch;
                 this.sentRoll = roll;
                 JakVehicleClient.sendAttitude(pitch, roll);
+            }
+            int fx = (this.controls.boosting() ? 1 : 0) | (this.controls.drifting() ? 2 : 0);
+            if (fx != this.sentFx) {
+                this.sentFx = fx;
+                JakVehicleClient.sendFx(fx);
             }
             return;
         }

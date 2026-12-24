@@ -136,6 +136,14 @@ public final class VehiclePhysics {
             float turned = car.getYRot() + (float) turn;
             if (canTurn(car, turned)) {
                 car.setYRot(turned);
+                // L'ELAN NE TOURNE PAS AVEC LE NEZ (cahier §125) : la vitesse restait collee a l'axe, et la voiture virait
+                // comme sur un rail. Elle garde sa route ; ce qui en part de travers, les propulseurs le rattrapent.
+                double swing = Math.toRadians(turned) - yaw;
+                double cos = Math.cos(swing);
+                double sin = Math.sin(swing);
+                double forward = motion[0];
+                motion[0] = forward * cos - motion[1] * sin;
+                motion[1] = motion[1] * cos + forward * sin;
                 yaw = Math.toRadians(turned);
             } else {
                 car.attitude().yawRate = 0.0;         // la vrille bute contre le decor

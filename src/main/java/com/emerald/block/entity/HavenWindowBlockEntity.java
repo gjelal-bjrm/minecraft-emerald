@@ -85,7 +85,9 @@ public class HavenWindowBlockEntity extends BlockEntity {
 
     /** L'avancee de l'iris vers sa cible, de 0 (il part) a 1 (il y est). */
     public float progress(long now, float partial) {
-        return Mth.clamp((now - this.start + partial) / HavenWindows.DURATION, 0.0F, 1.0F);
+        // UNE DATE A VENIR est celle d'un autre monde : la ville est meublee dans l'atelier, dont l'horloge est en avance sur
+        // celle d'un monde neuf. L'iris attendait cette heure-la : ouverte, la fenetre se dessinait fermee, et l'inverse.
+        return now < this.start ? 1.0F : Mth.clamp((now - this.start + partial) / HavenWindows.DURATION, 0.0F, 1.0F);
     }
 
     /** L'ouverture de la fenetre : 1 grande ouverte (plus d'iris), 0 fermee ; en douceur aux deux bouts. */

@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.init.Jak3Registry;
 import com.emerald.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
@@ -315,7 +316,7 @@ public class GunSaucerEntity extends Projectile {
         PacketDistributor.sendToPlayersNear(level, null, from.x, from.y, from.z, 128.0,
                 new GunTracePayload(-1, GunTracePayload.GYRO, from.x, from.y, from.z, ends));
         if (this.fired % 2 == 0) {
-            level.playSound(null, from.x, from.y, from.z, SoundEvents.SHULKER_SHOOT, SoundSource.PLAYERS, 0.35F, 2.0F);
+            level.playSound(null, from.x, from.y, from.z, ModSounds.GUN_VULCAN.get(), SoundSource.PLAYERS, 0.4F, 1.25F);
         }
     }
 

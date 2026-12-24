@@ -109,10 +109,34 @@ public final class VehicleDynamics {
         return HIGH_RANGE * load / HIGH_THRUST_G;
     }
 
-    /** Ce que le conducteur demande : gaz, frein, et direction (+1 a gauche, -1 a droite). */
-    public record Input(boolean throttle, boolean brake, int steer) {
+    /** Ce que le conducteur demande : gaz, frein, direction (+1 a gauche, -1 a droite), et le turbo. */
+    public record Input(boolean throttle, boolean brake, int steer, boolean turbo) {
         public static final Input NONE = new Input(false, false, 0);
+
+        public Input(boolean throttle, boolean brake, int steer) {
+            this(throttle, brake, steer, false);
+        }
     }
+
+    // ------------------------------------------------------------ le turbo et la glisse (cahier §125)
+
+    /** Le turbo, a fond : la vitesse de pointe et la poussee en plus. */
+    public static final double TURBO_SPEED = 0.35;
+    public static final double TURBO_THRUST = 1.3;
+    /** La reserve : trois secondes de turbo, dix pour la refaire en roulant, deux et demie en glissant. */
+    public static final double TURBO_DRAIN = VehicleSpec.TICK / 3.0;
+    public static final double TURBO_REFILL = VehicleSpec.TICK / 10.0;
+    public static final double DRIFT_REFILL = VehicleSpec.TICK / 2.5;
+    /** Une reserve a sec ne repart pas avant ce niveau : sinon le turbo begaie. */
+    public static final double TURBO_RESTART = 0.2;
+    /** La glisse : frein et volant ensemble, au-dessus de cette vitesse (12 m/s), pres du sol. */
+    public static final double DRIFT_SPEED = 12.0 * VehicleSpec.TICK;
+    /** En glisse, le volant mord plus, l'arriere tient moins, et le frein ne freine presque plus. */
+    public static final double DRIFT_STEER = 0.75;
+    public static final double DRIFT_GRIP = 0.95;
+    public static final double DRIFT_BRAKE = 0.18;
+    /** Ce que les propulseurs de cote rendent en avant de l'elan qu'ils rattrapent. */
+    public static final double RECOVERED = 0.8;
 
     /** Les commandes lissees et le regime du moteur, gardes d'un tick a l'autre. */
     public static final class Controls {
@@ -120,8 +144,23 @@ public final class VehicleDynamics {
         public double brake;
         public double steer;
         public double engine;
+        /** La reserve de turbo, de 0 a 1 ; sa poussee du moment ; et la glisse du moment. */
+        public double reserve = 1.0;
+        public double boost;
+        public double drift;
+        private boolean dry;
+
+        public boolean boosting() {
+            return this.boost > 0.25;
+        }
+
+        public boolean drifting() {
+            return this.drift > 0.4;
+        }
 
         public void reset() {
+            this.boost = 0.0;
+            this.drift = 0.0;
             this.throttle = 0.0;
             this.brake = 0.0;
             this.steer = 0.0;
@@ -233,11 +272,18 @@ public final class VehicleDynamics {
 
         double vf = motion[0];
         double vl = motion[1];
-        double vmax = spec.maxSpeed;
+
+        boolean sliding = in.brake() && in.steer() != 0 && grounded && vf > (c.drift > 0.4 ? 0.6 : 1.0) * DRIFT_SPEED;
+        c.drift = smooth(c.drift, sliding ? 1.0 : 0.0, sliding ? 9.0 : 5.0);
+        boolean boosting = in.turbo() && !in.brake() && in.throttle() && !c.dry;
+        c.boost = smooth(c.boost, boosting ? 1.0 : 0.0, boosting ? 8.0 : 2.5);
+        c.reserve = Math.max(0.0, Math.min(1.0, c.reserve + (boosting ? -TURBO_DRAIN : sliding ? DRIFT_REFILL : TURBO_REFILL)));
+        c.dry = c.reserve <= 0.0 || c.dry && c.reserve < TURBO_RESTART;
+        double vmax = spec.maxSpeed * (1.0 + TURBO_SPEED * c.boost);
 
         if (in.brake()) {
             if (vf > REVERSE_BELOW) {
-                vf = Math.max(0.0, vf - spec.brake * c.brake);
+                vf = Math.max(0.0, vf - spec.brake * c.brake * (1.0 - (1.0 - DRIFT_BRAKE) * c.drift));
             } else {
                 vf = Math.max(-REVERSE_SHARE * vmax, vf - REVERSE_SHARE * spec.thrust * c.brake);
             }
@@ -247,13 +293,18 @@ public final class VehicleDynamics {
         double intake = 0.8333 * (0.5 + Math.max(0.0, vf) * spec.engineIntake / vmax);
         double target = in.throttle() ? Math.min(c.throttle, intake) : 0.0;
         c.engine = smooth(c.engine, target, spec.engineResponse);
-        vf += c.engine * spec.thrust;
+        vf += c.engine * spec.thrust * (1.0 + TURBO_THRUST * c.boost);
 
         if (!in.throttle() && !in.brake()) {
             vf *= COAST;
         }
         vf *= LINEAR_DAMPING;
-        vl *= LATERAL_GRIP;
+        // les propulseurs de cote rattrapent l'elan qui part de travers, et le rendent en avant : un virage ne casse pas la course
+        double held = vl * (LATERAL_GRIP + (DRIFT_GRIP - LATERAL_GRIP) * c.drift);
+        if (vf > REVERSE_BELOW) {
+            vf = Math.sqrt(vf * vf + RECOVERED * (vl * vl - held * held));
+        }
+        vl = held;
         // un plafond franc : la voiture ne depasse jamais la vitesse reglee
         vf = Math.max(-vmax, Math.min(vmax, vf));
 
@@ -262,6 +313,7 @@ public final class VehicleDynamics {
 
         // lacet vise : steer x gain x 15 / (15 + v), en rad/s puis en degres par tick
         double gain = spec.steerGain * VehicleSpec.TICK * spec.halfGainSpeed / (spec.halfGainSpeed + Math.abs(vf));
+        gain *= 1.0 + DRIFT_STEER * c.drift;
         if (!grounded) {
             gain *= AIR_STEERING;
         }

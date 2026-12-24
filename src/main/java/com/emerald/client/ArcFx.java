@@ -209,6 +209,89 @@ public final class ArcFx {
             case BURST -> burst(pen, fx, t, r);
             case BEAM -> beam(pen, fx, t, r);
             case MARK -> mark(pen, t, feet, follow, time);
+            case MUZZLE -> muzzle(pen, fx, t, r);
+            case GUN_HIT -> gunHit(pen, fx, t, r);
+            case GUN_BLAST -> gunBlast(pen, fx, t, r);
+        }
+    }
+
+    // ================================================================ le Morph Gun
+
+    /** L'eclair au canon : des langues de feu en etoile, couchees vers l'avant, et un coeur blanc ; cinq tiques. */
+    private static void muzzle(FxPen pen, Live fx, double t, Random r) {
+        double s = 0.42 * fx.scale;
+        double a = 1 - t * t;
+        Vec3 d = fx.dir.normalize();
+        Vec3[] b = FxPen.basis(d);
+        int hot = FxPen.mix(fx.colour, 0xFFFFFF, 0.65F);
+        for (int i = 0; i < 6; i++) {
+            Vec3 side = FxPen.rim(Vec3.ZERO, b, 0.55, i * Math.PI / 3 + r.nextDouble() * 0.6);
+            double far = s * (0.8 + 0.9 * r.nextDouble()) * (0.6 + 0.9 * FxPen.out(t));
+            pen.line(Sprite.STREAK, fx.at.add(d.add(side).scale(far)), fx.at, 0.01, 0.17 * s, i % 2 == 0 ? fx.colour : hot, a);
+        }
+        pen.line(Sprite.STREAK, fx.at.add(d.scale(s * 2.8 * (1 - 0.4 * t))), fx.at, 0.01, 0.22 * s, hot, a);
+        pen.facing(Sprite.FLARE, fx.at.add(d.scale(0.15 * s)), s * (0.9 - 0.5 * t), r.nextDouble() * 6, hot, a);
+        pen.facing(Sprite.GLOW, fx.at, s * 1.8 * (1 - 0.5 * t), 0, fx.colour, 0.8 * a);
+    }
+
+    /** L'impact : une gerbe dans le sens d'ou venait le tir, des eclats solides, un eclat bref. Aucun cercle. */
+    private static void gunHit(FxPen pen, Live fx, double t, Random r) {
+        double s = fx.scale;
+        double go = FxPen.out(t);
+        Vec3 d = fx.dir.normalize();
+        Vec3[] b = FxPen.basis(d);
+        for (int i = 0; i < 7; i++) {
+            Vec3 way = d.scale(0.5 + 0.6 * r.nextDouble()).add(FxPen.rim(Vec3.ZERO, b, 0.9 * r.nextDouble() + 0.2, r.nextDouble() * 6.3)).normalize();
+            double far = s * (0.6 + 0.9 * r.nextDouble()) * go;
+            pen.dart(fx.at.add(way.scale(far)), fx.at.add(way.scale(far * 0.35 * t)), 0.05 * s, i % 3 == 0 ? 0xFFFFFF : fx.colour, 1 - t);
+        }
+        Vec3 near = pen.toward(fx.at, 0.25);
+        pen.facing(Sprite.GLOW, near, s * (1 - t), 0, fx.colour, 0.9 * (1 - t));
+        pen.facing(Sprite.FLARE, near, s * 0.7 * (1 - t), r.nextDouble() * 6, FxPen.mix(fx.colour, 0xFFFFFF, 0.6F), 1 - t);
+        gunShards(pen, fx, 5, 0.9 * s, 0.11 * s, t, r);
+    }
+
+    /** L'explosion : un coeur qui se dilate et refroidit, des dards dans tous les sens, le souffle au sol, des eclats qui retombent. */
+    private static void gunBlast(FxPen pen, Live fx, double t, Random r) {
+        double s = fx.scale;
+        double go = FxPen.out(t);
+        double a = 1 - t * t;
+        int hot = FxPen.mix(fx.colour, 0xFFFFFF, 0.6F);
+        int deep = FxPen.mix(fx.colour, 0x200818, 0.45F);
+        for (int i = 0; i < 22; i++) {
+            Vec3 d = new Vec3(r.nextGaussian(), r.nextGaussian() * 0.8 + 0.35, r.nextGaussian()).normalize();
+            double far = s * (0.8 + 0.8 * r.nextDouble()) * go;
+            pen.dart(fx.at.add(d.scale(far)), fx.at.add(d.scale(far * (0.1 + 0.6 * t))), 0.055 * s * (1 - 0.6 * t), i % 3 == 0 ? hot : fx.colour, a);
+        }
+        // des bouffees qui gonflent et virent au sombre : le volume de l'explosion
+        for (int i = 0; i < 12; i++) {
+            Vec3 d = new Vec3(r.nextGaussian(), r.nextGaussian() * 0.6 + 0.3, r.nextGaussian()).normalize();
+            Vec3 p = fx.at.add(d.scale(s * (0.25 + 0.55 * r.nextDouble()) * go));
+            pen.facing(Sprite.GLOW, p, s * (0.35 + 0.45 * go) * (0.7 + 0.5 * r.nextDouble()), 0, FxPen.mix(fx.colour, deep, (float) t), 0.65 * a);
+        }
+        // le souffle rase le sol, en langues inegales
+        for (int i = 0; i < 16; i++) {
+            double ang = i * Math.PI / 8 + r.nextDouble() * 0.3;
+            Vec3 d = new Vec3(Math.cos(ang), 0.03, Math.sin(ang));
+            double far = s * (1.2 + 0.7 * r.nextDouble()) * go;
+            pen.dart(fx.at.add(d.scale(far)), fx.at.add(d.scale(far * 0.45)), 0.075 * s, fx.colour, 0.8 * (1 - t));
+        }
+        if (t < 0.35) {
+            Vec3 near = pen.toward(fx.at, 0.5);
+            pen.facing(Sprite.FLARE, near, s * (1.3 - 2 * t), r.nextDouble() * 6, 0xFFFFFF, 1 - t / 0.35);
+            pen.facing(Sprite.FLARE, near, s * (1.6 - 2 * t), 0.4, hot, 1 - t / 0.35);
+        }
+        gunShards(pen, fx, 16, 1.5 * s, 0.14 * s, t, r);
+    }
+
+    private static void gunShards(FxPen pen, Live fx, int count, double reach, double size, double t, Random r) {
+        for (int i = 0; i < count; i++) {
+            Vec3 d = new Vec3(r.nextGaussian(), r.nextGaussian() * 0.7 + 0.5, r.nextGaussian()).normalize();
+            Vec3 p = fx.at.add(d.scale(reach * (0.4 + 0.6 * r.nextDouble()) * FxPen.out(t))).add(0, -0.8 * reach * t * t, 0);
+            double len = size * (0.6 + 0.8 * r.nextDouble()) * (1 - t * t);
+            if (len > 0.005) {
+                pen.crystal(p, d.add(0, 0.3 - t, 0), len, len * 0.35, r.nextDouble() * 6 + t * 9, i % 3 == 0 ? FxPen.mix(fx.colour, 0xFFFFFF, 0.5F) : fx.colour, 0.95);
+            }
         }
     }
 

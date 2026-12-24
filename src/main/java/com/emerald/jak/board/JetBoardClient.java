@@ -36,6 +36,29 @@ public final class JetBoardClient {
     private JetBoardClient() {
     }
 
+    private static int boardedAt;
+    private static JetBoardEntity last;
+
+    private static void hud(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null || !(mc.player.getVehicle() instanceof JetBoardEntity board)) {
+            return;
+        }
+        if (board != last) {
+            last = board;
+            boardedAt = mc.player.tickCount;
+        }
+        net.minecraft.world.phys.Vec3 v = board.getDeltaMovement();
+        net.minecraft.network.chat.Component side = net.minecraft.network.chat.Component.translatable(board.trickText() > 0
+                ? "hud.emeraldweapons.board.trick" : board.grinding() ? "hud.emeraldweapons.board.rail" : "hud.emeraldweapons.board.name");
+        com.emerald.client.RideHud.draw(graphics, (int) Math.round(Math.hypot(v.x, v.z) * 72.0), board.reserve(), board.boosting(),
+                board.trickText() > 0 || board.grinding(), side);
+        if (mc.screen == null && mc.player.tickCount - boardedAt < 200) {
+            com.emerald.client.RideHud.help(graphics, net.minecraft.network.chat.Component.translatable("hud.emeraldweapons.board.help",
+                    mc.options.keySprint.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage()));
+        }
+    }
+
     static final IClientItemExtensions EXTENSIONS = new IClientItemExtensions() {
         @Nullable
         private JetBoardItemRenderer renderer;
@@ -69,6 +92,12 @@ public final class JetBoardClient {
     @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Setup {
         private Setup() {
+        }
+
+        @SubscribeEvent
+        public static void onLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+            event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(EmeraldWeaponsMod.MODID, "jet_board"), JetBoardClient::hud);
         }
 
         @SubscribeEvent

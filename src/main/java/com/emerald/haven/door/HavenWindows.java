@@ -4,7 +4,6 @@ import com.emerald.block.HavenWindowBlock;
 import com.emerald.block.entity.HavenWindowBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -82,7 +81,7 @@ public final class HavenWindows {
         Window window = group(level, pos);
         long now = level.getGameTime();
         long elapsed = now - clicked.start();
-        long start = elapsed < DURATION ? now - (DURATION - elapsed) : now;
+        long start = elapsed >= 0 && elapsed < DURATION ? now - (DURATION - elapsed) : now;
         boolean closing = !clicked.closed();
         apply(level, window, closing, start);
         double cx = 0.0;
@@ -94,8 +93,8 @@ public final class HavenWindows {
             cz += pane.getZ() + 0.5;
         }
         int n = Math.max(1, window.panes().size());
-        level.playSound(null, cx / n, cy / n, cz / n, closing ? SoundEvents.PISTON_EXTEND : SoundEvents.PISTON_CONTRACT,
-                SoundSource.BLOCKS, Math.min(1.0F, 0.5F + 0.05F * n), 1.35F);
+        level.playSound(null, cx / n, cy / n, cz / n, com.emerald.init.ModSounds.IRIS.get(),
+                SoundSource.BLOCKS, Math.min(1.0F, 0.5F + 0.05F * n), closing ? 1.0F : 1.12F);
     }
 
     /** Toute la fenetre fermee (ou ouverte) tout de suite, sans course de l'iris : les quetes de l'appartement. */

@@ -133,6 +133,17 @@ public final class JakVehicleClient {
         PacketDistributor.sendToServer(new VehicleAttitudePayload(pitch, roll));
     }
 
+    /** Envoie ce que fait la monture que ce client conduit : turbo, glisse, figure (RideFxPayload). */
+    public static void sendFx(int fx) {
+        PacketDistributor.sendToServer(new com.emerald.network.RideFxPayload(fx));
+    }
+
+    /** La touche de course du jeu, tenue : c'est le turbo, au volant comme sur la planche. */
+    public static boolean turboHeld() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.screen == null && mc.options.keySprint.isDown();
+    }
+
     /**
      * Le rideau du bord de la ville scintille devant la voiture que le coussin retient
      * (VehiclePhysics.cushion) : on voit ce qui ralentit. {@code wallX} ou {@code wallZ}
@@ -183,16 +194,20 @@ public final class JakVehicleClient {
             case MOYEN -> 0xFFFFD75E;
             case MAL, DETRUIT -> 0xFFFF6A5A;
         };
-        Component hint = Component.translatable("hud.emeraldweapons.vehicle.hover_hint",
-                HOVER_KEY.getTranslatedKeyMessage(), zone).copy().append(" · ")
-                .append(Component.translatable("hud.emeraldweapons.vehicle.state." + state.id())
-                        .withStyle(style -> style.withColor(color & 0xFFFFFF)));
-        int width = mc.font.width(hint);
-        int x = (graphics.guiWidth() - width) / 2;
-        int y = graphics.guiHeight() - 80;
-        graphics.fill(x - 3, y - 2, x + width + 3, y + 10, 0x80000000);
-        graphics.drawString(mc.font, hint, x, y, 0xFFE8F4FF, true);
+        Vec3 motion = car.getDeltaMovement();
+        int kmh = (int) Math.round(Math.hypot(motion.x, motion.z) * 72.0);
+        Component side = zone.copy().append(" · ").append(Component.translatable("hud.emeraldweapons.vehicle.state." + state.id())
+                .withStyle(style -> style.withColor(color & 0xFFFFFF)));
+        com.emerald.client.RideHud.draw(graphics, kmh, (float) car.controls().reserve, car.controls().boosting(), car.controls().drifting(), side);
+        if (mc.player.tickCount - boardedAt < 200) {
+            com.emerald.client.RideHud.help(graphics, Component.translatable("hud.emeraldweapons.vehicle.help",
+                    mc.options.keySprint.getTranslatedKeyMessage(), mc.options.keyDown.getTranslatedKeyMessage(), HOVER_KEY.getTranslatedKeyMessage()));
+        }
     }
+
+    /** La tique ou l'on a pris le volant : l'aide ne reste que dix secondes. */
+    private static int boardedAt;
+    private static boolean wasDriving;
 
     @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID, value = Dist.CLIENT)
     public static final class Events {
@@ -202,10 +217,31 @@ public final class JakVehicleClient {
         @SubscribeEvent
         public static void onTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
+            boolean driving = driving(mc);
+            if (driving && !wasDriving) {
+                boardedAt = mc.player.tickCount;
+            }
+            wasDriving = driving;
             while (HOVER_KEY.consumeClick()) {
                 if (mc.screen == null && driving(mc)) {
                     PacketDistributor.sendToServer(VehicleModePayload.INSTANCE);
                 }
+            }
+        }
+
+        /** La vitesse se voit : le champ de vision s'ouvre avec elle, et d'un coup au turbo (selon le reglage du joueur). */
+        @SubscribeEvent
+        public static void onFov(net.neoforged.neoforge.client.event.ComputeFovModifierEvent event) {
+            float open = 0.0F;
+            if (event.getPlayer().getVehicle() instanceof JakVehicleEntity car) {
+                Vec3 v = event.getPlayer() == car.getControllingPassenger() ? car.getDeltaMovement() : car.position().subtract(car.xo, car.yo, car.zo);
+                open = 0.14F * (float) Math.min(1.0, Math.hypot(v.x, v.z) / car.spec().maxSpeed) + (car.boosting() ? 0.13F : 0.0F);
+            } else if (event.getPlayer().getVehicle() instanceof com.emerald.jak.board.JetBoardEntity board) {
+                Vec3 v = board.getDeltaMovement();
+                open = 0.14F * (float) Math.min(1.0, Math.hypot(v.x, v.z) / 1.75) + (board.boosting() ? 0.12F : 0.0F);
+            }
+            if (open > 0.0F) {
+                event.setNewFovModifier(event.getNewFovModifier() * (1.0F + open * Minecraft.getInstance().options.fovEffectScale().get().floatValue()));
             }
         }
 

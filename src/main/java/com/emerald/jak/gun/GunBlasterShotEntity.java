@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.init.Jak3Registry;
 import com.emerald.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
@@ -8,7 +9,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -179,7 +179,8 @@ public class GunBlasterShotEntity extends Projectile {
 
     private void impact(ServerLevel level, Vec3 at) {
         GunFire.sparks(level, at, true);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.SHULKER_BULLET_HIT, SoundSource.PLAYERS, 0.5F, 1.6F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.GUN_HIT.get(), SoundSource.PLAYERS, 0.7F, 1.0F);
+        GunFx.hit(level, at, this.getDeltaMovement().reverse(), GunForm.Family.YELLOW, 0.8F);
         this.discard();
     }
 

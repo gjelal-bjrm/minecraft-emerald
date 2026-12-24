@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.init.Jak3Registry;
 import com.emerald.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
@@ -146,7 +147,7 @@ public class GunNukeEntity extends Projectile {
             case FLYING -> fly(server, owner);
             case EMBEDDED -> {
                 if (this.stateTicks == 6 || this.stateTicks == 10) {
-                    server.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.NOTE_BLOCK_BIT.value(),
+                    server.playSound(null, this.getX(), this.getY(), this.getZ(), ModSounds.GUN_TICK.get(),
                             SoundSource.PLAYERS, 1.0F, 1.8F);
                 }
                 if (this.stateTicks >= GunSpec.NOVA_EMBEDDED_TICKS) {
@@ -213,7 +214,8 @@ public class GunNukeEntity extends Projectile {
                 com.emerald.jak.vehicle.VehicleImpacts.BLAST_NOVA);
         level.sendParticles(ModParticles.GUN_NOVA_BLAST.get(), at.x, at.y, at.z, 1, 0.0, 0.0, 0.0, 0.0);
         level.sendParticles(ModParticles.GUN_NOVA_MOTE.get(), at.x, at.y, at.z, 120, 2.5, 2.5, 2.5, 0.9);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 4.0F, 0.5F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.GUN_BLAST.get(), SoundSource.PLAYERS, 5.0F, 0.6F);
+        GunFx.blast(level, at, GunForm.Family.DARK, 6.0F);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3.0F, 0.6F);
         PacketDistributor.sendToPlayersNear(level, null, at.x, at.y, at.z, GunSpec.NOVA_FLASH_RANGE,
                 new GunNovaPayload(at.x, at.y, at.z));

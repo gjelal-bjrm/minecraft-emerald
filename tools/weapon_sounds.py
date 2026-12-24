@@ -115,8 +115,8 @@ class Mix:
             for i in range(k, self.n):
                 self.d[i] += self.d[i - k] * g * 0.6
 
-    def write(self, name, level):
-        fade = int(0.03 * SR)
+    def write(self, name, level, folder="weapon", fade=0.03):
+        fade = int(fade * SR)
         for i in range(fade):
             self.d[self.n - 1 - i] *= i / fade
         top = max(abs(v) for v in self.d)
@@ -128,7 +128,7 @@ class Mix:
             w.setsampwidth(2)
             w.setframerate(SR)
             w.writeframes(raw)
-        out = os.path.join(ROOT, "sounds/weapon", name + ".ogg")
+        out = os.path.join(ROOT, "sounds", folder, name + ".ogg")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", "5", out], check=True)
         os.remove(tmp)
 
@@ -294,6 +294,17 @@ def make(job):
     mix.write(f.__name__ + ("_%d" % seed if seed else ""), level)
 
 
+def register(table):
+    """Inscrit ces sons dans sounds.json, sans toucher aux autres."""
+    path = os.path.join(ROOT, "sounds.json")
+    with open(path, encoding="utf-8") as fh:
+        known = json.load(fh)
+    known.update(table)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(known, fh, indent=2)
+        fh.write("\n")
+
+
 def main():
     os.makedirs(os.path.join(ROOT, "sounds/weapon"), exist_ok=True)
     jobs = [(i, v) for i, f in enumerate(SOUNDS) for v in range(VARIANTS.get(f.__name__, 1))]
@@ -304,9 +315,7 @@ def main():
         name = f.__name__
         table["weapon." + name] = {"subtitle": "subtitles.emeraldweapons.weapon", "sounds": [
             "emeraldweapons:weapon/" + name + ("_%d" % v if v else "") for v in range(VARIANTS.get(name, 1))]}
-    with open(os.path.join(ROOT, "sounds.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(table, fh, indent=2)
-        fh.write("\n")
+    register(table)
     print("%d sons, %d fichiers" % (len(SOUNDS), len(jobs)))
 
 

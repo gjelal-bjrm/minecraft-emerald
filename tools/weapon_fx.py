@@ -129,8 +129,20 @@ def flare(x, y):
     return max(long, diag, 1.3 - r / 6.5)
 
 
+DUST = random.Random(129)                     # a part : les autres dessins gardent leur tirage
+WAVE = [(k, 0.05 / k ** 0.5, DUST.random() * 6.3) for k in (2, 3, 5, 7)]
+
+
 def glow(x, y):
-    return max(0, 1 - math.hypot(x - 32, y - 32) / 31) ** 1.8
+    """Une lueur sans contour : bord ondule, puis grains epars. En paliers et bien ronde, elle montrait des
+    anneaux nets autour des tirs (le shader jette tout ce qui est sous un dixieme d'opacite)."""
+    ang = math.atan2(y - 32, x - 32)
+    wide = 31 * (0.86 + sum(a * math.sin(k * ang + p) for k, a, p in WAVE))
+    v = max(0, 1 - math.hypot(x - 32, y - 32) / wide) ** 1.6
+    v *= 0.94 + 0.12 * DUST.random()
+    if v < 0.16:
+        return 0.16 if DUST.random() < (v / 0.16) ** 1.3 else 0
+    return min(1, v)
 
 
 RAY = [(rnd.random(), rnd.random()) for _ in range(64)]
@@ -188,7 +200,7 @@ draw(768, 0, 256, 256, fine(slash))
 draw(0, 256, 256, 256, fine(lambda x, y: slash(x, y, True)))
 draw(256, 256, 256, 256, fine(bolt))
 draw(512, 256, 64, 64, flare, 8)
-draw(576, 256, 64, 64, glow, 16)
+draw(576, 256, 64, 64, glow, 255)
 draw(640, 256, 64, 64, curtain)
 draw(704, 256, 64, 16, streak)
 draw(704, 272, 64, 48, petal)

@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.init.Jak3Registry;
 import com.emerald.jak.vehicle.JakVehicleEntity;
 import com.emerald.jak.vehicle.VehicleImpacts;
@@ -9,7 +10,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -218,7 +218,7 @@ public class GunGrenadeEntity extends Projectile {
         this.hasImpulse = true;
         if (normal > GunSpec.PLASMITE_BOUNCE_SOUND && this.tickCount - this.lastBounceSound >= GunSpec.PLASMITE_BOUNCE_GAP) {
             this.lastBounceSound = this.tickCount;
-            level.playSound(null, stop.x, stop.y, stop.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25F, 1.7F);
+            level.playSound(null, stop.x, stop.y, stop.z, ModSounds.GUN_TICK.get(), SoundSource.PLAYERS, 0.5F, 0.7F);
         }
         if (this.countdown < 0) {
             this.countdown = this.tickCount;
@@ -229,7 +229,7 @@ public class GunGrenadeEntity extends Projectile {
     private void beep(ServerLevel level, int elapsed) {
         this.beeps++;
         float pitch = 1.0F + (float) elapsed / GunSpec.PLASMITE_COUNTDOWN;
-        level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.NOTE_BLOCK_BIT.value(),
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), ModSounds.GUN_TICK.get(),
                 SoundSource.PLAYERS, 0.9F, pitch);
         level.sendParticles(ModParticles.GUN_PLASMITE_TRAIL.get(), this.getX(), this.getY() + 0.2, this.getZ(),
                 3, 0.05, 0.05, 0.05, 0.02);
@@ -290,7 +290,8 @@ public class GunGrenadeEntity extends Projectile {
         com.emerald.jak.vehicle.VehicleDamage.explosion(level, at, VehicleImpacts.BLAST_PLASMITE_RADIUS, com.emerald.jak.vehicle.VehicleDamage.PLASMITE, owner);
         level.sendParticles(ModParticles.GUN_PLASMITE_BLAST.get(), at.x, at.y, at.z, 1, 0.0, 0.0, 0.0, 0.0);
         level.sendParticles(ModParticles.GUN_PLASMITE_TRAIL.get(), at.x, at.y, at.z, 60, 1.2, 1.2, 1.2, 0.45);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.6F, 0.7F);
+        level.playSound(null, at.x, at.y, at.z, ModSounds.GUN_BLAST.get(), SoundSource.PLAYERS, 1.8F, 1.0F);
+        GunFx.blast(level, at, GunForm.Family.RED, 2.6F);
         GunEco.logExplosion(owner, at, broken, targets.size());
         this.discard();
     }

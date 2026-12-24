@@ -22,7 +22,9 @@ public final class WeaponFx {
         /** Glaive : le croissant de Rage, la Curee, la Ruee. */
         RAGE(10), CULL(20), DASH(16),
         /** Arc : la trainee d'une fleche, l'eclatement, le trait d'un eclat. */
-        ARROW(110), BURST(24), BEAM(11), MARK(34);
+        ARROW(110), BURST(24), BEAM(11), MARK(34),
+        /** Morph Gun : l'eclair au canon, l'impact, l'explosion ; « colour » y est une vraie couleur. */
+        MUZZLE(5), GUN_HIT(11), GUN_BLAST(26);
 
         public final int life;
 

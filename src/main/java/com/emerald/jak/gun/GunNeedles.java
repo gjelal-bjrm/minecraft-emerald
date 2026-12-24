@@ -1,10 +1,10 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.main.EmeraldWeaponsMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -331,7 +331,8 @@ public final class GunNeedles {
         trace.add(new float[]{(float) start.x, (float) start.y, (float) start.z, GunTracePayload.MISS});
         trace.add(new float[]{(float) stop.x, (float) stop.y, (float) stop.z, flag});
         if (flag == GunTracePayload.TARGET) {
-            level.playSound(null, stop.x, stop.y, stop.z, SoundEvents.AMETHYST_CLUSTER_HIT, SoundSource.PLAYERS, 0.4F, 2.0F);
+            level.playSound(null, stop.x, stop.y, stop.z, ModSounds.GUN_HIT.get(), SoundSource.PLAYERS, 0.4F, 1.4F);
+            GunFx.hit(level, stop, new Vec3(0.0, 1.0, 0.0), GunForm.Family.BLUE, 0.6F);
         }
     }
 

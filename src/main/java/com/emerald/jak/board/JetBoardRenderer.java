@@ -33,9 +33,10 @@ public class JetBoardRenderer extends EntityRenderer<JetBoardEntity> {
         if (model != null) {
             pose.pushPose();
             // le modele regarde +z, comme les vehicules : le lacet Minecraft y s'applique en -y
-            pose.mulPose(Axis.YP.rotationDegrees(-board.getViewYRot(partial)));
+            pose.mulPose(Axis.YP.rotationDegrees(-board.getViewYRot(partial) - board.spin(partial)));
             pose.mulPose(Axis.XP.rotationDegrees(board.pitch(partial)));
             pose.mulPose(Axis.ZP.rotationDegrees(board.roll(partial)));
+            pose.mulPose(Axis.ZP.rotationDegrees(board.flip(partial)));
             emit(model, pose.last(), buffers, light, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }

@@ -209,6 +209,22 @@ public class ModNetwork {
                     }
                 }));
 
+        // l'objectif du moment (cahier §126)
+        registrar.playToClient(com.emerald.guide.ObjectivePayload.TYPE, com.emerald.guide.ObjectivePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.emerald.client.guide.ObjectiveHud.accept(payload)));
+
+        // turbo, glisse, figure : ce que montre la monture d'un joueur (RideFxPayload)
+        registrar.playToServer(RideFxPayload.TYPE, RideFxPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player().getVehicle() instanceof com.emerald.jak.vehicle.JakVehicleEntity car
+                            && car.getControllingPassenger() == context.player()) {
+                        car.setFx(payload.fx() & 3);
+                    } else if (context.player().getVehicle() instanceof com.emerald.jak.board.JetBoardEntity board
+                            && board.getControllingPassenger() == context.player()) {
+                        board.setFx(payload.fx() & 0xFFF);
+                    }
+                }));
+
         // le choc de la voiture d'un joueur, entendu par son client : le serveur le joue pour
         // tous, seulement si l'expediteur la conduit (VehicleImpacts.reported)
         registrar.playToServer(com.emerald.jak.vehicle.VehicleCrashPayload.TYPE,

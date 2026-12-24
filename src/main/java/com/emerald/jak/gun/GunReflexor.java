@@ -1,11 +1,11 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.main.EmeraldWeaponsMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -237,7 +237,8 @@ public final class GunReflexor {
                 shot.bounces++;
                 deflect(shot, reflect(shot.direction, face), null);
                 remaining = Math.min(remaining, shot.speed);
-                level.playSound(null, stop.x, stop.y, stop.z, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.PLAYERS, 0.5F, 1.8F);
+                level.playSound(null, stop.x, stop.y, stop.z, ModSounds.GUN_HIT.get(), SoundSource.PLAYERS, 0.5F, 1.3F);
+                GunFx.hit(level, stop, new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), GunForm.Family.YELLOW, 0.7F);
             } else {
                 shot.position = to;
                 points.add(point(to, GunTracePayload.MISS));
@@ -256,7 +257,8 @@ public final class GunReflexor {
         shot.ignored.put(mob.getId(), now + GunSpec.REFLEXOR_IGNORE_TICKS);
         Vec3 at = shot.position;
         GunFire.sparks(shot.level, at, GunFire.Sparks.REFLEXOR);
-        shot.level.playSound(null, at.x, at.y, at.z, SoundEvents.SHULKER_BULLET_HIT, SoundSource.PLAYERS, 0.5F, 1.9F);
+        shot.level.playSound(null, at.x, at.y, at.z, ModSounds.GUN_HIT.get(), SoundSource.PLAYERS, 0.6F, 1.1F);
+        GunFx.hit(shot.level, at, shot.direction.reverse(), GunForm.Family.YELLOW, 0.9F);
         if (shot.enemies >= GunSpec.REFLEXOR_ENEMIES) {
             shot.dead = true;
             return;

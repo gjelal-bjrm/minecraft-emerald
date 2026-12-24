@@ -25,7 +25,67 @@ public final class VehicleParticles {
         event.registerSpriteSet(ModParticles.JAK_VEHICLE_SMOKE.get(),
                 sprites -> (type, level, x, y, z, dx, dy, dz) -> new Smoke(level, x, y, z, dx, dy, dz, sprites, false));
         event.registerSpriteSet(ModParticles.JAK_VEHICLE_FIRE.get(),
-                sprites -> (type, level, x, y, z, dx, dy, dz) -> new Smoke(level, x, y, z, dx, dy, dz, sprites, true));
+                sprites -> (thrust = sprites) == null ? null : (type, level, x, y, z, dx, dy, dz) -> new Smoke(level, x, y, z, dx, dy, dz, sprites, true));
+    }
+
+    /** Les images de la flamme, gardees pour celle des propulseurs. */
+    @javax.annotation.Nullable
+    private static SpriteSet thrust;
+
+    /** Une langue de feu d'un propulseur, a cette couleur, pour la planche et les vehicules (cahier §125). */
+    public static void flame(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, int color, float size) {
+        if (thrust != null) {
+            net.minecraft.client.Minecraft.getInstance().particleEngine.add(new Thrust(level, x, y, z, dx, dy, dz, thrust, color, size));
+        }
+    }
+
+    /** La flamme d'un propulseur : blanche a la sortie, puis sa couleur, puis rien ; six tiques. */
+    static final class Thrust extends TextureSheetParticle {
+        private final SpriteSet sprites;
+        private final int color;
+        private final float size0;
+
+        Thrust(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites, int color, float size) {
+            super(level, x, y, z);
+            this.sprites = sprites;
+            this.color = color;
+            this.size0 = size * (0.8F + 0.4F * level.random.nextFloat());
+            this.xd = dx;
+            this.yd = dy;
+            this.zd = dz;
+            this.friction = 0.88F;
+            this.hasPhysics = false;
+            this.lifetime = 5 + level.random.nextInt(4);
+            this.look();
+        }
+
+        private void look() {
+            float t = Math.min(1.0F, this.age / (float) this.lifetime);
+            float white = Math.max(0.0F, 0.75F - 2.2F * t);
+            this.setColor(Math.min(1.0F, (this.color >> 16 & 255) / 255.0F + white), Math.min(1.0F, (this.color >> 8 & 255) / 255.0F + white),
+                    Math.min(1.0F, (this.color & 255) / 255.0F + white));
+            this.quadSize = this.size0 * (1.0F - 0.75F * t);
+            this.alpha = 0.9F * (1.0F - t * t);
+            this.setSpriteFromAge(this.sprites);
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            if (!this.removed) {
+                this.look();
+            }
+        }
+
+        @Override
+        public int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
     }
 
     /**

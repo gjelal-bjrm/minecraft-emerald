@@ -146,6 +146,13 @@ final class FxPen {
         line(Sprite.SOLID, a, b, wa, wb, rgb, alpha);
     }
 
+    /** Une langue de lumiere : fine aux deux bouts, large au tiers arriere. Un trait simple finit coupe a plat. */
+    void dart(Vec3 tip, Vec3 tail, double wide, int rgb, double alpha) {
+        Vec3 belly = tail.lerp(tip, 0.34);
+        line(Sprite.SOFT, tip, belly, 0.004, wide, rgb, alpha);
+        line(Sprite.SOFT, belly, tail, wide, 0.004, rgb, alpha);
+    }
+
     void line(Sprite s, Vec3 a, Vec3 b, double wa, double wb, int rgb, double alpha) {
         Vec3 side = b.subtract(a).cross(this.eye.subtract(a.add(b).scale(0.5)));
         if (side.lengthSqr() < 1.0e-9) {

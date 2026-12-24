@@ -1,5 +1,6 @@
 package com.emerald.jak.gun;
 
+import com.emerald.init.ModSounds;
 import com.emerald.haven.Haven;
 import com.emerald.main.EmeraldWeaponsMod;
 import com.emerald.particles.ModParticles;
@@ -231,8 +232,9 @@ public final class GunFire {
                 Vec3 to = GunImpacts.center(target);
                 GunArcEntity.spawn(chain.level, chain.from, to);
                 GunImpacts.hurt(chain.shooter, null, target, GunSpec.PEACE_DAMAGE);
-                chain.level.playSound(null, to.x, to.y, to.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS,
-                        0.5F, 1.8F);
+                chain.level.playSound(null, to.x, to.y, to.z, ModSounds.GUN_ARC.get(), SoundSource.PLAYERS,
+                        0.8F, 0.8F);
+                GunFx.hit(chain.level, to, new Vec3(0.0, 1.0, 0.0), GunForm.Family.DARK, 0.9F);
                 chain.from = to;
             }
             chain.next = chain.level.getGameTime() + GunSpec.PEACE_CHAIN_TICKS;
@@ -514,8 +516,8 @@ public final class GunFire {
         if (spec == GunSpec.GYRO && s.saucer != null && !s.saucer.isRemoved() && s.saucer.busy()) {
             // une soucoupe a la fois : l'appui la reveille, ou ne fait qu'un clic pendant sa rafale
             if (s.saucer.activate()) {
-                level.playSound(null, s.saucer.getX(), s.saucer.getY(), s.saucer.getZ(), SoundEvents.BEACON_ACTIVATE,
-                        SoundSource.PLAYERS, 0.7F, 1.9F);
+                level.playSound(null, s.saucer.getX(), s.saucer.getY(), s.saucer.getZ(), ModSounds.GUN_GYRO.get(),
+                        SoundSource.PLAYERS, 0.7F, 1.3F);
             } else if (now - s.lastClick >= CLICK_TICKS) {
                 s.lastClick = now;
                 level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.DISPENSER_FAIL,
@@ -557,18 +559,20 @@ public final class GunFire {
                 s.arcOn = true;
                 s.arcDebt = 0.0;
                 s.arcGate.clear();
-                level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT,
-                        SoundSource.PLAYERS, 0.5F, 2.0F);
+                level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModSounds.GUN_ARC.get(),
+                        SoundSource.PLAYERS, 0.7F, 0.9F);
             }
             case NEEDLE -> {
                 GunNeedles.salvo(level, player);
-                level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE,
-                        SoundSource.PLAYERS, 0.7F, 1.9F);
+                level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModSounds.GUN_NEEDLE.get(),
+                        SoundSource.PLAYERS, 0.8F, pitch(player));
+                GunFx.muzzle(level, player, GunForm.Family.BLUE, 0.9F);
             }
             case INVERTER -> {
                 GunGravityFieldEntity.spawn(level, player);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE,
-                        SoundSource.PLAYERS, 1.0F, 0.5F);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.GUN_INVERTER.get(),
+                        SoundSource.PLAYERS, 1.0F, 1.0F);
+                GunFx.blast(level, player.position().add(0.0, 0.3, 0.0), GunForm.Family.DARK, 1.6F);
             }
             case NOVA -> shootNova(level, player);
         }
@@ -589,6 +593,11 @@ public final class GunFire {
             }
         }
         return null;
+    }
+
+    /** Jamais deux fois le meme coup : la hauteur bouge un peu a chaque tir. */
+    private static float pitch(ServerPlayer player) {
+        return 0.95F + player.getRandom().nextFloat() * 0.10F;
     }
 
     // ------------------------------------------------------------- Scatter Gun
@@ -614,7 +623,8 @@ public final class GunFire {
                     -90.0F, 90.0F);
             s.probes.add(Vec3.directionFromRotation(pitch, yaw));
         }
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 1.0F, 0.55F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_SCATTER.get(), SoundSource.PLAYERS, 1.0F, pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.RED, 1.5F);
         scatterBatch(level, player, s, now);
     }
 
@@ -653,7 +663,8 @@ public final class GunFire {
         shot.launch(new Vec3(eye.x + look.x * 0.3, eye.y - 0.1 + look.y * 0.3, eye.z + look.z * 0.3), look,
                 level.getGameTime());
         level.addFreshEntity(shot);
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.SHULKER_SHOOT, SoundSource.PLAYERS, 0.8F, 1.7F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_BLASTER.get(), SoundSource.PLAYERS, 0.8F, pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.YELLOW, 0.9F);
     }
 
     // ------------------------------------------------------------- Vulcan Fury
@@ -681,8 +692,12 @@ public final class GunFire {
         float[] ends = new float[4];
         put(ends, 0, ray);
         send(level, player, GunTracePayload.VULCAN, eye, ends);
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.45F,
-                1.8F + random.nextFloat() * 0.2F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_VULCAN.get(), SoundSource.PLAYERS, 0.6F,
+                pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.BLUE, 0.6F);
+        if (ray.target() != null || ray.block() != null) {
+            GunFx.hit(level, ray.end(), look.reverse(), GunForm.Family.BLUE, 0.35F);
+        }
     }
 
     // ------------------------------------------------------------- Peace Maker
@@ -691,8 +706,8 @@ public final class GunFire {
         GunPeaceBallEntity ball = new GunPeaceBallEntity(level, player);
         level.addFreshEntity(ball);
         s.charge = ball;
-        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT,
-                SoundSource.PLAYERS, 0.6F, 1.5F);
+        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModSounds.GUN_PEACE_CHARGE.get(),
+                SoundSource.PLAYERS, 0.8F, 1.0F);
     }
 
     /** La foudre de proche en proche apres l'impact : une cible toutes les {@value GunSpec#PEACE_CHAIN_TICKS} tiques. */
@@ -710,8 +725,8 @@ public final class GunFire {
         s.waveStart = now;
         s.waveTicks = 0;
         s.wavePaid = 0;
-        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.RESPAWN_ANCHOR_CHARGE,
-                SoundSource.PLAYERS, 0.7F, 0.8F);
+        level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModSounds.GUN_WAVE_CHARGE.get(),
+                SoundSource.PLAYERS, 0.8F, 1.0F);
         return data.withTrigger(now, Math.min(data.triggerEnd(), now - 1L));
     }
 
@@ -742,8 +757,9 @@ public final class GunFire {
         if (s.wavePaid > 0) {
             double strength = Math.min(1.0, s.waveTicks / (double) GunSpec.WAVE_CHARGE_FULL);
             GunShockwaveEntity wave = GunShockwaveEntity.spawn(level, player, strength);
-            level.playSound(null, wave.getX(), wave.getY(), wave.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS,
-                    0.9F, 1.3F - 0.4F * (float) strength);
+            level.playSound(null, wave.getX(), wave.getY(), wave.getZ(), ModSounds.GUN_WAVE.get(), SoundSource.PLAYERS,
+                    1.0F, 1.2F - 0.3F * (float) strength);
+            GunFx.blast(level, player.position().add(0.0, 0.4, 0.0), GunForm.Family.RED, 1.0F + 1.2F * (float) strength);
             if (s.waves.size() < LOG_MAX) {
                 s.waves.add(new long[]{now, s.waveTicks, s.wavePaid, Math.round(wave.maxRadius() * 100.0)});
             }
@@ -762,7 +778,8 @@ public final class GunFire {
         GunGrenadeEntity grenade = new GunGrenadeEntity(level, player);
         grenade.launch(new Vec3(eye.x + direction.x * 0.6, eye.y - 0.15 + direction.y * 0.6, eye.z + direction.z * 0.6), direction);
         level.addFreshEntity(grenade);
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 0.7F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_PLASMITE.get(), SoundSource.PLAYERS, 1.0F, pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.RED, 1.3F);
     }
 
     // ------------------------------------------------------------- Beam Reflexor
@@ -771,7 +788,8 @@ public final class GunFire {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         GunReflexor.launch(level, player, new Vec3(eye.x + look.x * 0.3, eye.y - 0.1 + look.y * 0.3, eye.z + look.z * 0.3), look);
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.SHULKER_SHOOT, SoundSource.PLAYERS, 0.8F, 1.35F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_REFLEXOR.get(), SoundSource.PLAYERS, 0.8F, pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.YELLOW, 1.0F);
     }
 
     // ------------------------------------------------------------- Gyro Burster
@@ -783,7 +801,8 @@ public final class GunFire {
         saucer.launch(new Vec3(eye.x + look.x * 0.8, eye.y - 0.1, eye.z + look.z * 0.8), look);
         level.addFreshEntity(saucer);
         s.saucer = saucer;
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.9F, 1.5F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_GYRO.get(), SoundSource.PLAYERS, 0.9F, pitch(player));
+        GunFx.muzzle(level, player, GunForm.Family.YELLOW, 1.2F);
     }
 
     // ------------------------------------------------------------- Arc Wielder
@@ -805,8 +824,9 @@ public final class GunFire {
             s.arcs.add(result);
         }
         if (now % 3L == 0L) {
-            level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT,
-                    SoundSource.PLAYERS, 0.12F, 2.0F);
+            level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), ModSounds.GUN_ARC.get(),
+                    SoundSource.PLAYERS, 0.45F, pitch(player));
+            GunFx.muzzle(level, player, GunForm.Family.BLUE, 0.6F);
         }
         return next;
     }
@@ -825,7 +845,8 @@ public final class GunFire {
         GunNukeEntity nuke = new GunNukeEntity(level, player);
         nuke.launch(new Vec3(eye.x + look.x * 0.8, eye.y - 0.2 + look.y * 0.8, eye.z + look.z * 0.8), look);
         level.addFreshEntity(nuke);
-        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 0.9F, 0.6F);
+        level.playSound(null, eye.x, eye.y, eye.z, ModSounds.GUN_NOVA.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+        GunFx.muzzle(level, player, GunForm.Family.DARK, 2.0F);
     }
 
     // ------------------------------------------------------------- traces

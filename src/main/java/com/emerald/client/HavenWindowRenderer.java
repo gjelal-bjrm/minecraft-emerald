@@ -1,5 +1,6 @@
 package com.emerald.client;
 
+import net.minecraft.util.Mth;
 import com.emerald.block.HavenWindowBlock;
 import com.emerald.block.entity.HavenWindowBlockEntity;
 import com.emerald.main.EmeraldWeaponsMod;
@@ -74,29 +75,52 @@ public class HavenWindowRenderer implements BlockEntityRenderer<HavenWindowBlock
             // une ligne : des suites de pixels d'acier, lisere a part
             int runStart = -1;
             boolean runRim = false;
+            int runShade = 0;
             for (int col = 0; col <= 16; col++) {
                 boolean iris = false;
                 boolean rim = false;
+                int shade = 0;
                 if (col < 16) {
                     float u = bu + (col + 0.5F) * PIXEL;
                     if (u > left && u < right && !glass(u, v, cu, cv, a, b)) {
                         iris = true;
                         rim = glass(u - PIXEL, v, cu, cv, a, b) || glass(u + PIXEL, v, cu, cv, a, b)
                                 || glass(u, v - PIXEL, cu, cv, a, b) || glass(u, v + PIXEL, cu, cv, a, b);
+                        shade = rim ? 255 : blade(u - cu, v - cv, Math.max(right - left, top - bottom), openness);
                     }
                 }
-                if (runStart >= 0 && (!iris || rim != runRim)) {
+                if (runStart >= 0 && (!iris || rim != runRim || shade != runShade)) {
                     for (float depth : DEPTHS) {
-                        quad(vc, last, alongX, depth, runStart * PIXEL, col * PIXEL, row, runRim, nx, nz, light);
+                        quad(vc, last, alongX, depth, runStart * PIXEL, col * PIXEL, row, runRim, nx, nz, light, runShade);
                     }
                     runStart = -1;
                 }
                 if (iris && runStart < 0) {
                     runStart = col;
                     runRim = rim;
+                    runShade = shade;
                 }
             }
         }
+    }
+
+    /** Les lames de l'iris. */
+    private static final int BLADES = 8;
+
+    /**
+     * L'ombre d'une lame en ce point, de 0 a 255. Fermee, la fenetre n'etait qu'une plaque grise : on y voit maintenant huit
+     * lames courbes, qui partent du centre, passent l'une sous l'autre et tournent d'un quart de tour en se fermant. Quatre
+     * tons seulement, et un joint sombre : des pixels, comme le reste.
+     */
+    private static int blade(float du, float dv, float size, float openness) {
+        float r = Mth.sqrt(du * du + dv * dv);
+        double turn = Mth.atan2(dv, du) / (Math.PI * 2.0) + 0.30 * r / size + 0.25 * openness + 1.0;
+        double at = turn * BLADES;
+        double in = at - Math.floor(at);
+        if (in * r * (Math.PI * 2.0) / BLADES < PIXEL * 1.1) {
+            return 84;                                    // le joint, un pixel de large quel que soit le rayon
+        }
+        return 255 - 30 * (int) (in * 4.0);               // sous la lame voisine, elle s'assombrit
     }
 
     /** Ce point du plan est-il dans l'ouverture ? */
@@ -111,21 +135,21 @@ public class HavenWindowRenderer implements BlockEntityRenderer<HavenWindowBlock
 
     /** Une suite de pixels d'une ligne, a cette profondeur, de s0 a s1 le long de la vitre. */
     private static void quad(VertexConsumer vc, PoseStack.Pose last, boolean alongX, float depth, float s0, float s1,
-                             int row, boolean rim, float nx, float nz, int light) {
+                             int row, boolean rim, float nx, float nz, int light, int shade) {
         float y0 = row * PIXEL;
         float y1 = y0 + PIXEL;
         float tv0 = (15 - row) / 32.0F + (rim ? 0.5F : 0.0F);
         float tv1 = tv0 + 1.0F / 32.0F;
-        vertex(vc, last, alongX, depth, s0, y0, s0, tv1, nx, nz, light);
-        vertex(vc, last, alongX, depth, s1, y0, s1, tv1, nx, nz, light);
-        vertex(vc, last, alongX, depth, s1, y1, s1, tv0, nx, nz, light);
-        vertex(vc, last, alongX, depth, s0, y1, s0, tv0, nx, nz, light);
+        vertex(vc, last, alongX, depth, s0, y0, s0, tv1, nx, nz, light, shade);
+        vertex(vc, last, alongX, depth, s1, y0, s1, tv1, nx, nz, light, shade);
+        vertex(vc, last, alongX, depth, s1, y1, s1, tv0, nx, nz, light, shade);
+        vertex(vc, last, alongX, depth, s0, y1, s0, tv0, nx, nz, light, shade);
     }
 
     private static void vertex(VertexConsumer vc, PoseStack.Pose last, boolean alongX, float depth, float s, float y,
-                               float tu, float tv, float nx, float nz, int light) {
+                               float tu, float tv, float nx, float nz, int light, int shade) {
         vc.addVertex(last, alongX ? s : depth, y, alongX ? depth : s)
-                .setColor(255, 255, 255, 255)
+                .setColor(shade, shade, shade, 255)
                 .setUv(tu, tv)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light)
