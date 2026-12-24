@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 LA MATIERE VIVANTE DES AILES (cahier §123) : la planche des formes que WingAura fait bouger -- flammes, soie,
-eclairs, flocons, feuilles -- et les couleurs du papillon.
+eclairs, flocons, feuilles -- et les couleurs du papillon. JAMAIS d'etre vivant.
 
     python tools/wing_aura.py            la planche (textures/wings/aura.png)
     python tools/wing_aura.py papillon   recolore la peinture du papillon (une seule fois)
@@ -217,10 +217,9 @@ def main():
     if "papillon" in sys.argv:
         recolour()
     rng = random.Random(7)
-    paint = Image.open(os.path.join(ROOT, "papillon.png")).convert("RGBA").resize((T, T), Image.LANCZOS)
     tiles = [field(silk), field(flame(True)), field(flame(False)), field(dot),
              field(star), drawn(flake([(.18, .10), (.30, .08)], 34)), drawn(flake([(.10, .07), (.17, .13), (.25, .15), (.33, .09), (.39, .05)], 20), 4), field(band),
-             field(smoke(rng)), drawn(leaf, 0), paint, field(ray),
+             field(smoke(rng)), drawn(leaf, 0), field(dot), field(ray),
              field(bolt), field(eclipse), drawn(flower, 0), field(facet)]
     sheet = Image.new("RGBA", (T * 4, T * 4), (0, 0, 0, 0))
     for i, t in enumerate(tiles):

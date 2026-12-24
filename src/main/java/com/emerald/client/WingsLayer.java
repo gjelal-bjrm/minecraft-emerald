@@ -161,12 +161,13 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         Shape[] shapes = motion.shapes;
         if (motion.shapesAt != ageInTicks) {
             motion.shapesAt = ageInTicks;
+            posture(getParentModel().body.xRot, getParentModel().head.xRot, getParentModel().head.yRot - getParentModel().body.yRot);
             for (Shape shape : shapes) {
                 shape.billow = parts == null ? null : parts.billow;
                 shape.update(motion, ageInTicks);
                 if (parts != null) {
                     int k = shape.side < 0 ? 0 : 1;
-                    parts.update(motion.meshes[k], motion, shape.side, size, ageInTicks);
+                    parts.update(motion.meshes[k], motion, shape, size, ageInTicks);
                     motion.auras[k].begin(size, ageInTicks);
                     motion.auras[k].wing(skin, motion.meshes[k], shape.side, level >= Specialization.MAX);
                 }
@@ -260,7 +261,10 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
     /** Une aile en morceaux : la matiere, sa lumiere, puis le lisere des +20 ; un tampon a la fois. */
     private static void drawPieces(PoseStack pose, MultiBufferSource buffer, WingPieces parts, WingMotion motion, WingSkin skin,
                                    Shape[] sides, int light, int glowAlpha, int level, float time) {
-        for (int pass = 0; pass < 3; pass++) {
+        for (int pass = 0; pass < 4; pass++) {
+            if (pass == 3 && (skin != WingSkin.PAPILLON || level < Specialization.MAX)) {
+                continue;
+            }
             if (pass == 1 && (!skin.emissive || glowAlpha == 0) || pass == 2 && level < Specialization.MAX) {
                 continue;
             }
@@ -269,7 +273,9 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
             for (int k = 0; k < 2; k++) {
                 pose.pushPose();
                 wingFrame(pose, sides[k]);
-                if (pass == 2) {
+                if (pass == 3) {
+                    parts.drawStained(pose.last(), vc, motion.meshes[k], sizeFor(level), time);
+                } else if (pass == 2) {
                     parts.drawRim(pose.last(), vc, motion.meshes[k], time);
                 } else {
                     WingPieces.draw(pose.last(), vc, motion.meshes[k], pass == 0 ? light : LightTexture.FULL_BRIGHT, skin.tint, glowAlpha, pass == 1);
@@ -287,6 +293,23 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         pose.mulPose(Axis.ZP.rotationDegrees(-shape.side * (6.0F + shape.lift)));   // les pointes montent
     }
 
+    // ------------------------------------------------------------------ le degagement
+
+    /** Ou s'arrete le crane derriere le cou, le corps penche, a cette image. */
+    private static float headBack;
+    private static float lean;
+
+    private static void posture(float body, float pitch, float yaw) {
+        // tete tournee, son coin recule ; tete levee, son sommet recule ; corps penche (accroupi), l'aile bascule vers elle
+        headBack = 0.31F + 0.10F * Math.abs(Mth.sin(2 * yaw)) + 0.24F * Math.max(0, -Mth.sin(Mth.clamp(pitch, -Mth.HALF_PI, 0)));
+        lean = (float) Math.tan(Mth.clamp(body, 0, 0.9F));
+    }
+
+    private static float step(float from, float to, float v) {
+        float t = Mth.clamp((v - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
     static float along(float[] table, float r) {
         float f = Mth.clamp(r / REACH, 0, 0.9999F) * STEPS;
         int k = (int) f;
@@ -300,7 +323,7 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
      * pointe en retard. Toutes les passes lisent la meme.
      */
     static final class Shape {
-        private final int side;
+        final int side;
         private final WingPaints.Paint paint;
         private final float size;
         private final Rank rank;
@@ -314,6 +337,7 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         private float[][] billow;
         private float flap;
         private float lift;
+        private float cosTurn, sinTurn, cosLift, sinLift;
 
         Shape(int side, WingPaints.Paint paint, float size, Rank rank, boolean astral) {
             this.side = side;
@@ -332,6 +356,11 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
             float reach = (astral ? 1.4F : 1.0F) * Mth.lerp(effort, 5.5F, 17.0F);
             this.flap = Mth.lerp(fly, reach * m.stroke(rank.lag) - m.back() + side * m.drag(), -17.0F + 2.5F * m.stroke(rank.lag));
             this.lift = Mth.lerp(fly, m.raise() + 3.0F * m.stroke(rank.lag - 1.2F), 3.0F + 1.5F * m.stroke(-1.0F));
+            float turn = side * (-24.0F - flap) * Mth.DEG_TO_RAD, tip = -side * (6.0F + lift) * Mth.DEG_TO_RAD;
+            this.cosTurn = Mth.cos(turn);
+            this.sinTurn = Mth.sin(turn);
+            this.cosLift = Mth.cos(tip);
+            this.sinLift = Mth.sin(tip);
             // la cambrure le long de l'envergure : l'angle a chaque distance, puis sa somme
             float wave = Mth.lerp(fly, Mth.lerp(effort, 0.09F, 0.30F), 0.06F);
             for (int k = 1; k <= STEPS; k++) {
@@ -372,10 +401,37 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
                         p[at] = side * px * size;
                         p[at + 1] = -y * size;
                         p[at + 2] = (pz + (face == 0 ? body : -body)) * size;
+                        clear(p, at);
                     }
                 }
             }
             shade();
+        }
+
+        /**
+         * JAMAIS D'AILE DANS LE CORPS. Le joueur : « les ailes sont a l'interieur de la tete du personnage ». La racine n'avait
+         * pas bouge, mais le bombe et le battement ramenaient le haut de l'aile vers l'avant, dans le crane, dont l'arriere
+         * depasse le dos de deux pixels. Chaque point est donc regarde dans le repere du CORPS (les transformations de wingFrame),
+         * et celui qui passerait devant l'arriere de la tete, du cou ou du dos est repousse derriere. En douceur : les couches
+         * gardent leur ordre et un quart de leur ecart, et l'effet s'eteint avant les cotes.
+         */
+        void clear(float[] p, int at) {
+            float x = p[at], y = p[at + 1], z = p[at + 2];
+            float x1 = x * cosLift - y * sinLift;
+            float bodyY = 0.17F + x * sinLift + y * cosLift;
+            float bodyX = side * 0.14F + x1 * cosTurn + z * sinTurn;
+            float near = (1 - step(0.27F, 0.80F, Math.abs(bodyX))) * (1 - step(0.75F, 1.0F, bodyY)) * step(-1.5F, -0.75F, bodyY);
+            if (near <= 0) {
+                return;
+            }
+            float bodyZ = 0.15F - x1 * sinTurn + z * cosTurn;
+            float head = 1 - step(-0.04F, 0.14F, bodyY);
+            float limit = Mth.lerp(head, 0.19F, headBack + 0.05F + lean * Mth.clamp(-bodyY, 0, 0.6F));
+            float over = (limit - bodyZ) / 0.04F;
+            float push = 0.75F * near * 0.04F * (over > 20 ? over : (float) Math.log1p(Math.exp(over)));
+            p[at] = x - push * sinTurn * cosLift;
+            p[at + 1] = y + push * sinTurn * sinLift;
+            p[at + 2] = z + push * cosTurn;
         }
 
         /** Le sommet voisin s'il sert, sinon celui-ci. */

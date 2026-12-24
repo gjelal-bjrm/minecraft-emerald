@@ -21,7 +21,7 @@ import java.util.Arrays;
  *   Prismatique une couronne de cristaux et ses rayons     Emeraude     lianes, feuilles et fleurs qui s'ouvrent
  *   Rubis       un coeur qui bat et lance ses eclats       Obscures     un soleil noir et ses flammes d'ombre
  *   Aurore      des draperies de lumiere vers le ciel      Givre        un flocon geant et sa couronne de glace
- *   Pierres     sept gemmes en orbite                      Papillon     une nuee de papillons
+ *   Pierres     sept gemmes en orbite                      Papillon     un vitrail que la lumiere traverse
  *   Souverain   une sphere armillaire et ses astres
  *
  * Trois tampons par joueur : l'aile gauche, la droite (dans leur repere), et le dos (celui du torse).
@@ -29,9 +29,9 @@ import java.util.Arrays;
 final class WingAura {
 
     static final int SILK = 0, FIRE = 1, FLAME = 2, DOT = 3, STAR = 4, FLAKE = 5, MANDALA = 6, BAND = 7, SMOKE = 8,
-            LEAF = 9, BUTTERFLY = 10, RAY = 11, BOLT = 12, ECLIPSE = 13, FLOWER = 14, FACET = 15;
-    /** Les formes pleines : un cristal, une feuille, un papillon sont de la matiere, pas de la lumiere. */
-    private static final int SOLID = 1 << LEAF | 1 << BUTTERFLY | 1 << FLOWER | 1 << FACET | 1 << BAND;
+            LEAF = 9, SPARE = 10, RAY = 11, BOLT = 12, ECLIPSE = 13, FLOWER = 14, FACET = 15;
+    /** Les formes pleines : un cristal, une feuille sont de la matiere, pas de la lumiere. */
+    private static final int SOLID = 1 << LEAF | 1 << FLOWER | 1 << FACET | 1 << BAND;
     /**
      * Les deux a la fois : une flamme qui n'etait que lumiere blanchissait devant un ciel de jour (les
      * shaders AJOUTENT ce qui luit). Son coeur est donc decoupe dans la matiere, et sa lueur passe par-dessus.
@@ -550,17 +550,24 @@ final class WingAura {
                 }
             }
             case PAPILLON -> {
-                // LA NUEE : des papillons se detachent des ecailles du bord, tournent autour de l'aile et s'y reposent
-                for (int k = 0; k < 8; k++) {
-                    float t = frac(time * (0.0045F + 0.002F * rnd(k, 1)) + rnd(k, 2));
-                    float away = Mth.square(Mth.sin(Mth.PI * t));
-                    float u = frac(rnd(k, 3) + 0.35F * t);
-                    around(m, n, u, 0.02F + 0.22F * away);
-                    float x = AT[0], y = AT[1] + 0.03F * s * Mth.sin(time * 0.11F + k) * away, z = AT[2] + (0.05F + 0.16F * away * Mth.sin(k * 1.9F + t * 6)) * s;
-                    around(m, n, Math.min(1, u + 0.02F), 0.02F + 0.22F * away);
-                    float fx = AT[0] - x, fy = AT[1] - y;
-                    float l = Math.max(1.0e-4F, Mth.sqrt(fx * fx + fy * fy));
-                    butterfly(x, y, z, fx / l, fy / l, (0.030F + 0.016F * rnd(k, 4)) * s, away, k);
+                // LE VITRAIL (WingPieces.drawStained) : chaque carreau allume rayonne de sa couleur, et jette un reflet
+                for (int k = 0; WingPieces.cell(m, k, AT); k++) {
+                    float r = Mth.sqrt(AT[0] * AT[0] + AT[1] * AT[1]) / s;
+                    float lit = r < 0.12F ? 0 : WingPieces.stained(r, time);
+                    if (lit > 0.05F) {
+                        card(AT[0], AT[1], AT[2] + 0.02F * s, 0.085F * s, 0, DOT, hue(0.95F - 0.50F * r, 0.65F), 0.34F * lit);
+                        if (rnd(k, 3) > 0.55F) {
+                            float spark = (float) Math.pow(lit, 6);
+                            card(AT[0], AT[1], AT[2] + 0.03F * s, 0.045F * s * spark, 0.5F * r, STAR, 0xFFFFFF, spark);
+                        }
+                    }
+                }
+                // LES PERLES DU LISERE : la lumiere court de l'une a l'autre, tout le tour du bord noir
+                for (int k = 0; k < 26; k++) {
+                    float u = (k + 0.5F) / 26;
+                    around(m, n, u, -0.05F);
+                    float lit = (float) Math.pow(0.5F + 0.5F * Mth.sin(time * 0.07F - k * 0.55F), 5);
+                    card(AT[0], AT[1], AT[2] + 0.03F * s, (0.018F + 0.034F * lit) * s, 0.4F * lit, STAR, hue(0.45F + 0.5F * u, 0.45F), 0.25F + 0.75F * lit);
                 }
             }
             case SOUVERAIN_ASTRAL -> {
@@ -598,17 +605,6 @@ final class WingAura {
     private void plume(float x, float y, float z, float angle, float half, int rgb, float a) {
         float c = Mth.cos(angle) * half, d = Mth.sin(angle) * half;
         card(x, y, z, c, d, 0, -d * 0.34F, c * 0.34F, half * 0.15F, FIRE, rgb, a);
-    }
-
-    /** Un papillon : la peinture d'une aile de chaque cote du corps ; pose, il replie lentement. */
-    private void butterfly(float x, float y, float z, float fx, float fy, float half, float away, int k) {
-        float flap = Mth.lerp(away, 0.55F + 0.45F * Mth.sin(time * 0.06F + k), 0.25F + 1.0F * Mth.square(Mth.sin(time * 0.33F + k * 1.3F)));
-        for (int s = -1; s <= 1; s += 2) {
-            float ox = -fy * s * Mth.cos(flap), oy = fx * s * Mth.cos(flap), oz = Mth.sin(flap);
-            card(x + (ox * 0.62F + fx * 0.4F) * half, y + (oy * 0.62F + fy * 0.4F) * half, z + oz * 0.62F * half, ox * half, oy * half, oz * half, -fx * half, -fy * half, 0,
-                    BUTTERFLY, mix(0xFFFFFF, hue(k * 0.13F, 0.6F), 0.35F), 1);
-        }
-        card(x, y, z, half * 1.5F, 0, DOT, hue(k * 0.13F, 0.6F), 0.35F * away);
     }
 
     // ------------------------------------------------------------------ les details

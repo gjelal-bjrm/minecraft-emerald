@@ -434,16 +434,19 @@ public final class ArcFx {
                 pen.facing(Sprite.FLARE, head, (1.1 - 0.4 * t) * a, 0.78 - age * 0.07, 0xFFC92E, a);
                 pen.facing(Sprite.GLOW, head, 1.3, 0, 0xFFC93A, 0.9 * a);
             }
-            case 6 -> {                                          // rose, le poison : deux serpents qui s'enroulent
-                for (int i = 0; i < 2; i++) {
-                    pen.helix(feet, new Vec3(0, h * 1.15 * FxPen.out(t * 2), 0), w * 1.2, w * 0.4, 1.7, age * 0.14 + i * Math.PI, 0.10,
-                            i == 0 ? 0xF25AC0 : 0xB04CFF, a, 24);
+            case 6 -> {                                          // rose, le poison : le venin coule le long du corps et fume
+                for (int i = 0; i < 14; i++) {
+                    double ang = r.nextDouble() * 6.3, u = (t * 1.6 + r.nextDouble()) % 1.0;
+                    double y = h * (1.05 - u * u);
+                    Vec3 p = feet.add(Math.cos(ang) * w * 0.85, y, Math.sin(ang) * w * 0.85);
+                    int rgb = i % 2 == 0 ? 0xF25AC0 : 0xB04CFF;
+                    pen.line(Sprite.STREAK, p.add(0, h * 0.20 * (0.4 + u), 0), p, 0.02, 0.07, rgb, a * Math.min(1, 6 * (1 - u)));
+                    pen.facing(Sprite.GLOW, p, 0.10, 0, rgb, a * (1 - u));
                 }
-                for (int i = 0; i < 9; i++) {
-                    double u = (t * 1.4 + r.nextDouble()) % 1.0;
-                    double ang = r.nextDouble() * 6.3 + age * 0.05;
-                    Vec3 p = feet.add(Math.cos(ang) * w * 0.9, h * u, Math.sin(ang) * w * 0.9);
-                    pen.facing(Sprite.GLOW, p, 0.16 + 0.10 * r.nextDouble(), 0, 0xFF7AD0, a * Math.sin(Math.PI * u));
+                for (int i = 0; i < 8; i++) {
+                    double ang = i * 0.785 + r.nextDouble();
+                    Vec3 p = feet.add(Math.cos(ang) * w * (0.8 + t), 0.12 + 0.35 * t * r.nextDouble(), Math.sin(ang) * w * (0.8 + t));
+                    pen.facing(Sprite.GLOW, p, 0.30 + 0.30 * t, 0, 0xC050E0, 0.35 * a);
                 }
                 pen.flat(Sprite.STAR, feet.add(0, 0.06, 0), FxPen.UP, w * 1.7, -age * 0.06, 0xF25AC0, 0.8 * a);
             }

@@ -193,7 +193,8 @@ final class WingPieces {
     }
 
     /** Pose tous les morceaux d'une aile ; les tables de cambrure (WingsLayer.bend) viennent d'etre remplies. */
-    void update(Mesh mesh, WingMotion m, int side, float size, float time) {
+    void update(Mesh mesh, WingMotion m, WingsLayer.Shape shape, float size, float time) {
+        int side = shape.side;
         float effort = m.effort();
         float fly = m.flight();
         float wind = 1 + 1.1F * effort + 1.4F * fly;
@@ -229,10 +230,11 @@ final class WingPieces {
                 }
                 lift = 0.02F * Mth.sin(time * 0.05F + p.phase);
             } else if (matter == Matter.LOBE) {
-                // deux ailes par cote : l'arriere suit l'avant, comme un vrai papillon ; puis elles se posent
+                // deux ailes par cote : l'arriere suit l'avant ; puis elles se posent
                 float rest = 0.55F + 0.45F * Mth.sin(time * 0.021F);
                 float beat = Mth.sin(time * (0.13F + 0.32F * effort) - (p.reach > 0.75F ? 0 : 1.1F));
-                slope = p.kind == 0 ? 0 : 0.10F + (0.20F * rest + 0.22F * effort) * beat * (1 - 0.6F * fly);
+                // toujours vers l'arriere : a mi-battement, l'aile passait devant l'epaule
+                slope = p.kind == 0 ? 0 : 0.05F + (0.20F * rest + 0.22F * effort) * (0.5F + 0.5F * beat) * (1 - 0.6F * fly);
                 turn = p.kind == 0 ? 0 : 0.035F * Mth.sin(time * 0.06F - (p.reach > 0.75F ? 0 : 1.4F));
             } else if (feather) {
                 // une risee court de l'omoplate a la pointe ; chaque plume y repond a sa facon, et le second plumage a
@@ -306,6 +308,7 @@ final class WingPieces {
                         o[0] = side * (rx <= 0 ? rx : WingsLayer.along(WingsLayer.BX, rx)) * size;
                         o[1] = -ry * size;
                         o[2] = z * size;
+                        shape.clear(o, 0);
                     }
                 }
             }
@@ -433,6 +436,41 @@ final class WingPieces {
             int a = glow ? Math.min(255, (int) (alpha * (0.70F + 0.9F * d[i + 9]))) : 255;
             put(pose, vc, d, i, push, light, c, c, c, a);
         }
+    }
+
+    /**
+     * LE VITRAIL S'ALLUME (le +20 du Papillon) : une vague de lumiere passe de l'omoplate au bord, et la peinture ELLE-MEME
+     * s'eclaire a son passage, carreau apres carreau, comme un vitrail quand le soleil le traverse. Rien n'est pose dessus.
+     */
+    void drawStained(PoseStack.Pose pose, VertexConsumer vc, Mesh mesh, float size, float time) {
+        float[] d = mesh.data;
+        for (int i = 0; i < d.length; i += STRIDE) {
+            float lit = stained(Mth.sqrt(d[i] * d[i] + d[i + 1] * d[i + 1]) / size, time);
+            if (lit > 0.02F) {
+                put(pose, vc, d, i, 0.004F, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, 255, 255, 255, (int) (235 * lit));
+            } else {
+                put(pose, vc, d, i, 0.004F, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, 255, 255, 255, 0);
+            }
+        }
+    }
+
+    /** La vague a cette distance de l'omoplate (en envergures), de 0 a 1. */
+    static float stained(float r, float time) {
+        float t = time * 0.0105F - 0.75F * r;
+        t -= Mth.floor(t);
+        return t < 0.42F ? Mth.square(Mth.sin(Mth.PI * t / 0.42F)) : 0;
+    }
+
+    /** Le milieu du carreau numero k ; faux s'il n'y en a plus. */
+    static boolean cell(Mesh mesh, int k, float[] out) {
+        int i = k * 4 * STRIDE;
+        if (i >= mesh.data.length) {
+            return false;
+        }
+        for (int c = 0; c < 3; c++) {
+            out[c] = (mesh.data[i + c] + mesh.data[i + STRIDE + c] + mesh.data[i + 2 * STRIDE + c] + mesh.data[i + 3 * STRIDE + c]) / 4;
+        }
+        return true;
     }
 
     /** Le lisere des +20, dans la lumiere de l'aile : une onde le parcourt, de l'omoplate a la pointe. */
