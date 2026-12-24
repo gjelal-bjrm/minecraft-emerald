@@ -1653,6 +1653,7 @@ public final class PhotoAutomaton {
             java.util.Map.entry("horizon", new double[]{-1300, 40, 900, 0, 200, 0}),
             java.util.Map.entry("danger", new double[]{0, 4.2, 38, 0, 1.5, 10}),
             java.util.Map.entry("fin", new double[]{-175, 70, 185, 0, 105, 0}),
+            java.util.Map.entry("finsol", new double[]{0, 2.6, 34, 0, 34, 0}),
             java.util.Map.entry("tailles", new double[]{0, 5, 44, 0, 4, 18}),
             java.util.Map.entry("geants", new double[]{0, 8, 50, 0, 7, 18}));
     /**
@@ -1703,11 +1704,6 @@ public final class PhotoAutomaton {
         }
         if (!arenaSettling) {
             arenaSettling = true;
-            // EMERALDWEAPONS_PHOTOS_COMMANDE : une commande une fois l'arene posee (une meteo, pour voir son voile)
-            String order = Objects.requireNonNullElse(System.getenv(VARIABLE + "_COMMANDE"), "").trim();
-            if (!order.isEmpty()) {
-                run(level.getServer(), order);
-            }
             player.setGameMode(GameType.SPECTATOR);
             player.teleportTo(level, arenaCentre.getX() + 0.5, arenaCentre.getY() + 60, arenaCentre.getZ() + 50.5,
                     180.0F, 45.0F);
@@ -1717,13 +1713,26 @@ public final class PhotoAutomaton {
         return --arenaWait <= 0;
     }
 
+    private static String arenaWeather = "";
+
     /** La camera dans l'arene : d'en haut, sur le sol face au boss, dans les gradins, pres d'une rigole. */
     private static boolean placeArena(ServerLevel level, ServerPlayer player, Shot shot) {
         if (shot.biome().getPath().startsWith("combat")) {
             return placeCombat(level, player, shot);
         }
-        // « village_vide » : le ciel d'un autre boss sur la meme arene
         String arenaView = shot.biome().getPath();
+        // « village/orage » : la meme vue sous une autre meteo, a qui il faut le temps de monter
+        int cut = arenaView.indexOf('/');
+        if (cut > 0) {
+            String weather = arenaView.substring(cut + 1);
+            arenaView = arenaView.substring(0, cut);
+            if (!weather.equals(arenaWeather)) {
+                arenaWeather = weather;
+                run(level.getServer(), "arcencium weather " + weather);
+                pendingSettle = SETTLE + 240;
+            }
+        }
+        // « village_vide » : le ciel d'un autre boss sur la meme arene
         int sky = -1;
         for (com.emerald.game.ArenaTheme theme : com.emerald.game.ArenaTheme.values()) {
             if (arenaView.endsWith("_" + theme.id())) {
@@ -1745,8 +1754,9 @@ public final class PhotoAutomaton {
                 }
             };
         }
-        if ("fin".equals(arenaView)) {
+        if (arenaView.startsWith("fin")) {
             // LA CHUTE (en rafale, en dernier : la partie repart ensuite) : le boss vaincu, son ciel s'effondre
+            pendingGui = "finsol".equals(arenaView);              // du sable, avec le titre qui vient apres l'eclat
             boolean[] won = {false};
             burstStarted = false;
             effectStep = w -> {

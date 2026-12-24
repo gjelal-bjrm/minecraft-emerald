@@ -1,5 +1,7 @@
 package com.emerald.client.arena;
 
+import com.emerald.game.ArenaPaths;
+
 import static com.emerald.client.arena.Canvas.clamp;
 import static com.emerald.client.arena.Canvas.frac;
 import static com.emerald.client.arena.Canvas.hash;
@@ -18,7 +20,7 @@ import static com.emerald.client.arena.Canvas.wave;
 public final class Abyss implements Phenomenon {
 
     /** A quel moment de sa chute le trou noir, a force de se refermer, eclate. */
-    public static final double END = 0.62;
+    private static final double END = ArenaPaths.VOID_BREAK;
     /** La hauteur du trou, le rayon du trou lui-meme (son ombre en parait 2,6 fois plus large), le disque. */
     private static final double HIGH = 186;
     private static final double RS = 13.5;

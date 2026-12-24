@@ -328,6 +328,7 @@ public final class Stage {
         glUniform3f(p.at("uCloud"), m.clouds, m.speed, m.stars);
         glUniform4f(p.at("uTone"), m.exposure, m.saturation, m.contrast, m.vignette);
         glUniform3f(p.at("uTint"), m.tint[0], m.tint[1], m.tint[2]);
+        glUniform3f(p.at("uShade"), m.shade[0], m.shade[1], m.shade[2]);
         glUniform3f(p.at("uFlash"), m.flash[0], m.flash[1], m.flash[2]);
         glUniform1i(p.at("uLamps"), c.lampCount);
         for (int i = 0; i < c.lampCount; i++) {

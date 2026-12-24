@@ -72,6 +72,11 @@ public enum ArenaTheme {
         return this.id;
     }
 
+    /** A quel moment de la chute, de 0 a 1, le ciel eclate. */
+    public double breaks() {
+        return this == VIDE ? ArenaPaths.VOID_BREAK : ArenaPaths.BREAK;
+    }
+
     /** Le theme d'un boss ; un boss hors de la liste (le Wither, la commande) prend le Vide. */
     public static ArenaTheme of(String bossId) {
         for (ArenaTheme theme : values()) {

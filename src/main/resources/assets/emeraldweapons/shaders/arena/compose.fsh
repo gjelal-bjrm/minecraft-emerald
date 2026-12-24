@@ -23,6 +23,7 @@ uniform vec3 uLit;
 uniform vec3 uCloud;        // part des nuages, allure, etoiles
 uniform vec4 uTone;         // clarte, saturation, contraste, ombre des bords
 uniform vec3 uTint;
+uniform vec3 uShade;        // la teinte des ombres
 uniform vec3 uFlash;
 uniform int uLamps;
 uniform vec4 uLampAt[8];
@@ -145,7 +146,7 @@ void main() {
         float keep = smoothstep(0.45, 0.80, vivid) * smoothstep(0.55, 0.90, max(c.r, c.b));
         vec3 t = mix(vec3(g), c, mix(uTone.y, 1.0, keep));
         t = max(vec3(0.0), (t - 0.35) * uTone.z + 0.35);
-        t *= mix(uTone.x, 1.0, keep) * mix(uTint, vec3(1.0), keep);
+        t *= mix(uTone.x, 1.0, keep) * mix(uTint * mix(uShade, vec3(1.0), smoothstep(0.30, 0.78, g)), vec3(1.0), keep);
         c = mix(c, t, uInside);
         c += c * uFlash * 3.0 * uInside + uFlash * 0.05 * uInside;
 

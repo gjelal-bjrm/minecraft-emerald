@@ -19,6 +19,10 @@ public final class ArenaPaths {
     /** L'entree en scene du boss : une onde, sans degats. */
     public static final int ARRIVAL = 4;
 
+    /** A quel moment de la chute (de 0 a 1) le ciel du boss eclate ; le trou noir, lui, se referme d'abord. */
+    public static final double BREAK = 0.14;
+    public static final double VOID_BREAK = 0.62;
+
     /** Combien de temps chaque danger s'annonce avant de frapper. */
     public static final int BOMB_WARN = 38;
     public static final int GEYSER_WARN = 44;

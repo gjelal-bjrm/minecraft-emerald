@@ -86,16 +86,19 @@ public final class Cyclone implements Phenomenon {
         m.clouds = 0.95F;
         m.speed = 9;
         Mood.set(m.fog, 0.70 * g, 0.495 * g, 0.27 * g);
-        m.thick = (float) (0.0066 + 0.003 * rage);
+        // l'air est clair jusqu'au boss : un squelette couleur de sable s'y perdait. Le sable file au ras du sol, et au loin
+        m.thick = (float) (0.0030 + 0.002 * rage);
         Mood.set(m.mist, 0.88 * g, 0.65 * g, 0.375 * g);
-        m.mistK = 0.78F;
-        m.mistTop = 4.6F;
+        m.mistK = 0.66F;
+        m.mistTop = 1.7F;
         m.exposure = (float) lerp(m.sunlit, 1.45, 0.80);
-        // l'ombre bleue du ciel passait au turquoise sous l'air orange : moins de couleur au depart, plus de chaleur ensuite
+        // l'ombre bleue du ciel passait au turquoise sous l'air orange : moins de couleur au depart, plus de chaleur ensuite,
+        // et encore un peu plus dans les ombres
         m.saturation = 0.62F;
-        m.contrast = 1.05F;
+        m.contrast = 1.16F;
         m.vignette = 0.32F;
         Mood.set(m.tint, 1.20, 0.95, 0.69);
+        Mood.set(m.shade, 1.14, 0.92, 0.76);
         double bolt = 0;
         for (double[] f : this.flashes) {
             if (f[3] > 0) {

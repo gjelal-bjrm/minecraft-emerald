@@ -1,5 +1,7 @@
 package com.emerald.client.arena;
 
+import com.emerald.game.ArenaPaths;
+
 import static com.emerald.client.arena.Canvas.clamp;
 import static com.emerald.client.arena.Canvas.hash;
 import static com.emerald.client.arena.Canvas.smooth;
@@ -12,7 +14,7 @@ import static com.emerald.client.arena.Canvas.smooth;
 public final class Blast {
 
     /** A quel moment de la chute le ciel eclate (elle en dure huit secondes et demie). */
-    public static final double START = 0.14;
+    private static final double START = ArenaPaths.BREAK;
 
     private double high;
     private double front;

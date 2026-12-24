@@ -10865,6 +10865,10 @@ l'arene en trois secondes. Les chaines de la forge s'abattent autour des rochers
 noir, lui, se referme cinq secondes avant d'eclater. La premiere version s'eteignait en fondu : la plus belle seconde du
 combat passait inapercue.
 
+LA FETE VIENT APRES (`Finale.cheer`). Le titre « VICTOIRE », la fanfare et trois fusees tombaient a l'instant de la mort, au
+nez du joueur, par-dessus ce ciel. Ils attendent maintenant une seconde et demie apres l'eclat, et les feux partent du bord
+du sable, en quatre salves aux couleurs du boss, pour s'ouvrir au-dessus des gradins.
+
 ### B. Un moteur d'images a nous
 
 `client/arena` : `Canvas` (la toile), `Stage` (OpenGL et ses programmes, `assets/.../shaders/arena`), une classe par ciel,
@@ -10875,16 +10879,25 @@ pouvait s'y dessiner, d'ou des effets pales de jour. Les nuees sont calculees un
 de la lumiere qui traverse une vraie bouffee en volume), jamais en jeu. Cout mesure en 2560 x 1440 : 0,1 a 2 ms de calcul et
 0,3 a 1,6 ms de carte graphique par image.
 
+Sans shader, les nuages plats passaient devant le ciel du boss. Ils s'effacent tant qu'il est la et reviennent dans l'eclat de
+sa chute : ceux du jeu par `LevelRendererMixin`, ceux de Distant Horizons par sa valeur d'emprunt (`ArenaFar.clouds`), qui ne
+touche pas aux reglages du joueur. Avec un shader, c'est lui qui peint les nuages, et ils restent derriere.
+
 ### C. Le banc d'images
 
 `tools/arena_bench.sh` rejoue le moteur dans une fenetre cachee, sur de vraies images du jeu et leur profondeur
 (`EMERALDWEAPONS_ARENE_RELEVE=1` pour les relever), en dix secondes au lieu de cinq minutes de jeu :
 `bash tools/arena_bench.sh sortie.png 3 860 "f_sol_j@eruption+bombe~0.3"`. Le dernier nombre
 est la chute : `"f_loin_j@forge@60@1@0.9@0.22"` (heure, naissance, colere, chute). Prises du vrai jeu : vues `arene:boss`,
-`arene:danger`, `arene:carte`, `arene:vrai` (un joueur en survie, les coups comptes) et `arene:fin` (la chute, en dernier).
+`arene:danger`, `arene:carte`, `arene:vrai` (un joueur en survie, les coups comptes) et `arene:fin` ou `arene:finsol` (la
+chute, du dehors ou du sable, en dernier). `arene:village_vide/orage` : le ciel d'un autre boss, sous une meteo du mode.
 
 ### D. Lecons
 
+- Le boss doit se detacher de son arene, a trente blocs comme a dix. Le Vestige Ancien, un squelette couleur de sable, se perdait
+  dans un air de sable : l'air est clair jusqu'a lui, le sable file au ras du sol et ferme le fond. Les ombres du jeu sont
+  bleues ; sous un air orange elles viraient a l'olive, d'ou une teinte a part pour elles (`Mood.shade`).
+- Les photos se prennent en spectateur : sans joueur a combattre, la meteo reste. En combat elle s'arrete (banc `partie`).
 - Une lumiere ajoutee a de la lave deja claire la fait virer au vert si chaque couleur est coupee a part : on ajoute en gardant
   la teinte, et ce qui brille deja n'en prend pas.
 - Au coeur d'une explosion, l'image entiere etait blanche un tiers de seconde. L'oeil se ferme maintenant a mesure que la

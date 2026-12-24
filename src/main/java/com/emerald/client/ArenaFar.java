@@ -48,6 +48,39 @@ final class ArenaFar {
         return texture != null && far != null;
     }
 
+    private static boolean hidden;
+
+    /**
+     * Ses nuages plats, qui passaient devant le ciel du boss des qu'aucun shader n'est pose. C'est une valeur d'emprunt : il
+     * ne l'ecrit pas dans les reglages du joueur, et la notre s'efface en la rendant.
+     */
+    static void clouds(boolean hide) {
+        if (hide == hidden) {
+            return;
+        }
+        hidden = hide;
+        if (!ModList.get().isLoaded("distanthorizons")) {
+            return;
+        }
+        try {
+            Field start = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed").getField("configs");
+            Object at = start.get(null);
+            Class<?> type = start.getType();
+            for (String step : new String[]{"graphics", "genericRendering", "cloudRenderingEnabled"}) {
+                Method next = type.getMethod(step);
+                at = next.invoke(at);
+                type = next.getReturnType();
+            }
+            if (hide) {
+                type.getMethod("setValue", Object.class).invoke(at, Boolean.FALSE);
+            } else {
+                type.getMethod("clearValue").invoke(at);
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            LogUtils.getLogger().warn("arene : les nuages de Distant Horizons ne repondent pas ({})", e.toString());
+        }
+    }
+
     /** La texture, ou 0. */
     static int depth() {
         try {

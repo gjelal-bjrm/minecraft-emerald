@@ -549,7 +549,8 @@ Il y en a quatre, un par boss, et l'arène change avec lui.
 
 **Tout s'annonce avant de frapper.** Un coup prend entre 7 et 16 % de ta vie
 maximale et ne te tue jamais à lui seul. Plus le boss perd de vie, plus le lieu
-s'emballe. La météo se calme pendant le combat.
+s'emballe. La météo se calme pendant le combat. Et quand le boss tombe, son ciel
+éclate, une onde chasse la fumée, et le jour revient.
 
 L'arène est celle de Spargus, dans Jak 3 : un sol rond entouré de gradins et
 fermé au nord par un grand rocher. Elle se pose en une quinzaine de secondes. Le

@@ -1,7 +1,5 @@
 package com.emerald.client;
 
-import com.emerald.client.arena.Abyss;
-import com.emerald.client.arena.Blast;
 import com.emerald.client.arena.Strikes;
 import com.emerald.game.ArenaPaths;
 import com.emerald.game.ArenaTheme;
@@ -56,6 +54,7 @@ public final class ArenaClient {
         rage = 0.0F;
         STRIKES.clear();
         COMING.clear();
+        ArenaFar.clouds(false);
     }
 
     public static void accept(ArenaFxPayload p) {
@@ -143,6 +142,14 @@ public final class ArenaClient {
         return 1.0 - Mth.smoothstep(Mth.clamp((away(at) - 76.0) / 110.0, 0.0, 1.0));
     }
 
+    /**
+     * Les nuages plats du jeu s'effacent sur tout le pays d'ou l'on voit le phenomene, et reviennent dans l'eclat de la fin
+     * (LevelRendererMixin, et ArenaFar pour ceux de Distant Horizons).
+     */
+    public static boolean clearsClouds(double x, double z) {
+        return active() && grow(0.0F) > 0.06 && fall(0.0F) < theme().breaks() + 0.02 && away(new Vec3(x, 0.0, z)) < 1500.0;
+    }
+
     static void tick() {
         float goal = now.life() < 0 ? 0.0F : 1.0F - now.life() / 100.0F;
         rage += Mth.clamp(goal - rage, -0.01F, 0.01F);
@@ -151,9 +158,10 @@ public final class ArenaClient {
         if (player == null || mc.level == null) {
             return;
         }
+        ArenaFar.clouds(clearsClouds(player.getX(), player.getZ()));
         if (!won()) {
             burst = false;
-        } else if (!burst && active() && fall(0.0F) >= (theme() == ArenaTheme.VIDE ? Abyss.END : Blast.START)) {
+        } else if (!burst && active() && fall(0.0F) >= theme().breaks()) {
             burst = true;
             ArenaAmbience.burst(mc, theme(), away(player.position()));
         }

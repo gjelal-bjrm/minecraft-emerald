@@ -1,5 +1,6 @@
 package com.emerald.game;
 
+import net.minecraft.world.phys.Vec3;
 import com.emerald.main.EmeraldWeaponsMod;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.ChatFormatting;
@@ -141,6 +142,9 @@ public final class Finale {
     private static long hintAt = -1L;
     /** En monde ouvert : quand relancer le cycle, une fois la victoire savouree. */
     private static long cycleAt = -1L;
+    /** Quand feter la victoire : le ciel de l'arene eclate d'abord, seul, sans rien devant. */
+    private static long cheerAt = -1L;
+    private static final int CHEER_EVERY = 11;
     /** Le temps qu'on laisse au joueur entre le boss abattu et les trois suivants. */
     private static final int CYCLE_DELAY = 20 * 20;
 
@@ -627,6 +631,9 @@ public final class Finale {
             cycleAt = -1L;
             GameManager.raiseNextCycle(level);
         }
+        if (cheerAt >= 0L && level.getGameTime() >= cheerAt) {
+            cheer(level, (int) (level.getGameTime() - cheerAt));
+        }
         if (hintAt >= 0L && level.getGameTime() >= hintAt) {
             hintAt = -1L;
             for (ServerPlayer player : level.players()) {
@@ -679,7 +686,7 @@ public final class Finale {
     }
 
     /**
-     * Le boss est tombe : titre, feux d'artifice, les gardes se dissipent.
+     * Le boss est tombe : les gardes se dissipent, le ciel eclate, puis viennent le titre et les feux ({@link #cheer}).
      *
      * @param where la ou il est tombe : la porte de retour a Haven s'y ouvre ; null a la commande
      */
@@ -687,7 +694,7 @@ public final class Finale {
         GameState state = GameState.get(level);
         // EN MONDE OUVERT, LA VICTOIRE N'EST PAS UNE FIN.
         //
-        // On garde tout ce qui la rend bonne -- le titre, les feux -- et on retire
+        // On garde tout ce qui la rend bonne -- le ciel qui eclate, le titre, les feux -- et on retire
         // la seule chose qui n'a pas de sens ici : l'ecran de fin. La partie ne se
         // ferme pas, elle repart. (La Plume d'ailes est la recompense du Defi.)
         boolean endless = !state.timed();
@@ -699,20 +706,13 @@ public final class Finale {
         }
         state.finaleFallen(level.getGameTime());
         tell(level);
-        GameManager.announce(level,
-                endless ? "game.emeraldweapons.cycle.won" : "game.emeraldweapons.won",
-                endless ? "game.emeraldweapons.cycle.won.sub" : "game.emeraldweapons.won.sub",
-                0xFFD36B, END_TITLE_STAY);
-        for (ServerPlayer player : level.players()) {
-            player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1.0F, 1.0F);
-            if (!state.finale().equals(BlockPos.ZERO)) {
-                // un coup de tonnerre, le silence, puis le ciel de l'arene eclate (client/arena/Blast) : son fracas vient alors
+        cheerAt = level.getGameTime();
+        if (!state.finale().equals(BlockPos.ZERO)) {
+            // un coup de tonnerre, le silence, puis le ciel de l'arene eclate (client/arena/Blast) : son fracas vient alors
+            cheerAt += Math.round(ArenaTheme.FALL * ArenaTheme.of(state.finaleBoss()).breaks()) + 34;
+            for (ServerPlayer player : level.players()) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.emerald.network.WeatherPulsePayload(0xFFF1D0, 85, 220));
                 player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 1.0F, 0.4F);
-            }
-            for (int i = 0; i < 3; i++) {
-                fireworks(level, player.getX() + (level.random.nextDouble() - 0.5) * 6.0,
-                        player.getY() + 1.0, player.getZ() + (level.random.nextDouble() - 0.5) * 6.0);
             }
         }
         if (!endless) {
@@ -720,7 +720,7 @@ public final class Finale {
         }
         dissolveGuards(level);
         boolean haven = !endless && com.emerald.haven.journey.HavenReturn.onVictory(level, where);
-        hintAt = endless || haven ? -1L : level.getGameTime() + 100L;
+        hintAt = endless || haven ? -1L : cheerAt + 100L;
         cycleAt = endless ? level.getGameTime() + CYCLE_DELAY : -1L;
     }
 
@@ -767,6 +767,7 @@ public final class Finale {
         }
         hintAt = -1L;
         cycleAt = -1L;
+        cheerAt = -1L;
         bossNow = null;
         ArenaHazards.clear();
     }
@@ -789,13 +790,46 @@ public final class Finale {
         }
     }
 
-    private static void fireworks(ServerLevel level, double x, double y, double z) {
-        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-        rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(new FireworkExplosion(
-                FireworkExplosion.Shape.LARGE_BALL,
-                IntList.of(0xFF6B6B, 0xFFD36B, 0x78E8AE, 0x9CE8FF, 0xB98CFF),
-                IntList.of(0xFFFFFF), true, true))));
-        level.addFreshEntity(new FireworkRocketEntity(level, x, y, z, rocket));
+    /**
+     * LA FETE : le titre et la fanfare, puis quatre salves qui partent du bord du sable et s'ouvrent au-dessus des gradins, aux
+     * couleurs du boss. Trois fusees partaient au nez du joueur a l'instant meme de la mort : leurs etincelles, de pres,
+     * cachaient le ciel qui eclatait.
+     *
+     * @param since les tiques ecoulees depuis qu'elle a commence
+     */
+    private static void cheer(ServerLevel level, int since) {
+        GameState state = GameState.get(level);
+        if (since == 0) {
+            String key = state.timed() ? "game.emeraldweapons.won" : "game.emeraldweapons.cycle.won";
+            GameManager.announce(level, key, key + ".sub", 0xFFD36B, END_TITLE_STAY);
+            for (ServerPlayer player : level.players()) {
+                player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1.0F, 1.0F);
+            }
+        }
+        if (since % CHEER_EVERY == 0) {
+            int volley = since / CHEER_EVERY;
+            BlockPos center = state.finale();
+            if (!center.equals(BlockPos.ZERO)) {
+                volley(level, Vec3.atBottomCenterOf(center), 27.0, volley, ArenaTheme.of(state.finaleBoss()).color);
+            } else {
+                for (ServerPlayer player : level.players()) {
+                    volley(level, player.position(), 9.0, volley, 0x9CE8FF);
+                }
+            }
+        }
+        if (since >= CHEER_EVERY * 3) {
+            cheerAt = -1L;
+        }
+    }
+
+    private static void volley(ServerLevel level, Vec3 at, double radius, int volley, int color) {
+        for (int i = 0; i < 5; i++) {
+            double angle = (i + volley * 0.5) * Math.PI * 2.0 / 5.0;
+            ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+            rocket.set(DataComponents.FIREWORKS, new Fireworks(2 + volley % 2, List.of(new FireworkExplosion(
+                    FireworkExplosion.Shape.LARGE_BALL, IntList.of(color, 0xFFD36B), IntList.of(color), true, volley % 2 == 1))));
+            level.addFreshEntity(new FireworkRocketEntity(level, at.x + Math.cos(angle) * radius, at.y + 1.0, at.z + Math.sin(angle) * radius, rocket));
+        }
     }
 
     /** Direction cardinale, dans la convention de la boussole du jeu (sud = 0). */

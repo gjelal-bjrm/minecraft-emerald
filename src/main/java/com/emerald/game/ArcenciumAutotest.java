@@ -895,6 +895,13 @@ public final class ArcenciumAutotest {
             }
             check(theme.id() + " : le lieu ne tue jamais, et n'abime pas le boss", player.isAlive() && player.getHealth() >= 1.0F && boss != null
                     && Math.abs(boss.getHealth() - boss.getMaxHealth() * 0.2F) < 0.1F, "reste " + player.getHealth());
+            if (theme == ArenaTheme.FOURNAISE) {
+                // le ciel est au boss : un orage en cours cede la place a la tique suivante
+                com.emerald.weather.WeatherManager.force(level, com.emerald.weather.Weather.ORAGE, 2400);
+                com.emerald.weather.WeatherManager.onLevelTick(new net.neoforged.neoforge.event.tick.LevelTickEvent.Post(() -> true, level));
+                check("une meteo en cours cede le ciel au boss qu'on affronte",
+                        ArenaHazards.fighting() && !com.emerald.weather.WeatherManager.current().real(), com.emerald.weather.WeatherManager.current().id());
+            }
             // le boss tombe : plus rien ne s'ouvre
             for (long end = now + 200; now < end; now++) {
                 ArenaHazards.step(level, at, theme, () -> null, List.of(player), now);

@@ -12,6 +12,7 @@
     "CameraMixin",
     "HumanoidModelMixin",
     "ItemRendererMixin",
+    "LevelRendererMixin",
     "MobEffectInstanceMixin"
   ],
   "injectors": {

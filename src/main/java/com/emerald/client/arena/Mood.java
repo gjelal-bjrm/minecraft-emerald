@@ -38,6 +38,8 @@ public final class Mood {
     public float contrast = 1;
     public float vignette;
     public final float[] tint = {1, 1, 1};
+    /** En plus, dans les ombres seulement : celles du jeu sont bleues, et sous un air orange elles viraient au vert. */
+    public final float[] shade = {1, 1, 1};
     /** Un eclair : ce qu'il ajoute a tout. */
     public final float[] flash = new float[3];
 
@@ -54,6 +56,7 @@ public final class Mood {
         this.contrast = 1;
         this.vignette = 0;
         set(this.tint, 1, 1, 1);
+        set(this.shade, 1, 1, 1);
         set(this.fog, 0, 0, 0);
         set(this.mist, 0, 0, 0);
         set(this.low, 0, 0, 0);
