@@ -35,30 +35,33 @@ public final class Foundry implements Phenomenon {
     }
 
     private final Drift drift = new Drift();
+    private final Blast blast = new Blast();
 
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
-        double life = 1 - fall;
-        double up = smooth(0, 0.55, grow) * (1 - smooth(0.15, 1, fall));
+        this.blast.set(fall, DECK - 46);
+        double life = this.blast.alive();
+        double up = smooth(0, 0.55, grow);
         double blow = ring(time) * smooth(0.5, 0.8, grow) * life;
-        double in = c.mood.inside * smooth(0.10, 0.70, up) * smooth(0, 0.75, life);
+        double in = c.mood.inside * smooth(0.10, 0.70, up) * this.blast.gloom();
         c.under(in, 0.12, 0.135, 0.165, 0.215);
-        dark(c, time, up);
+        dark(c, time, up * this.blast.gloom());
         this.drift.sparks(c, time, in, blow, rage);
         lightning(c, time, grow, rage, life);
         air(c, time, up, blow, rage, life);
         deck(c, time, up, blow, rage, fall);
-        eye(c, time, up, blow, rage);
+        eye(c, time, up * life, blow, rage);
         for (int k = 0; k < 4; k++) {
-            chain(c, k, time, smooth(0.35, 0.95, grow), rage, fall);
+            chain(c, k, time, smooth(0.35, 0.95, grow), rage);
         }
         sparks(c, time, smooth(0.5, 0.8, grow) * life, rage);
+        this.blast.draw(c, 0.95F, 0.80F, 1.05F);
     }
 
     /** L'air d'une forge sans feu : de l'acier froid, un plafond d'orage ; et a chaque coup, tout rougit d'un seul eclair. */
     private void air(Canvas c, double time, double up, double blow, double rage, double life) {
         Mood m = c.mood;
-        double k = smooth(0.10, 0.70, up) * smooth(0, 0.75, life);
+        double k = smooth(0.10, 0.70, up) * this.blast.gloom();
         m.inside *= k;
         double bolt = 0;
         for (double[] f : this.flashes) {
@@ -84,8 +87,10 @@ public final class Foundry implements Phenomenon {
         m.contrast = 1.13F;
         m.vignette = 0.42F;
         Mood.set(m.tint, 0.92, 0.98, 1.07);
-        Mood.set(m.flash, 0.12 * bolt + 0.17 * blow, 0.16 * bolt + 0.06 * blow, 0.24 * bolt + 0.01 * blow);
-        c.lamp(0, 140, 0, 120, (float) (0.34 * k), (float) (0.74 * k), (float) (1.10 * k));
+        double end = this.blast.flash();
+        Mood.set(m.flash, 0.12 * bolt + 0.17 * blow + 0.72 * end, 0.16 * bolt + 0.06 * blow + 0.74 * end, 0.24 * bolt + 0.01 * blow + 0.90 * end);
+        double heart = k * life + 2.6 * end + 0.8 * this.blast.hold();
+        c.lamp(0, 140, 0, 120 + 80 * end, (float) (0.34 * heart), (float) (0.74 * heart), (float) (1.10 * heart));
         c.lamp(0, 120, 0, 130, (float) (1.5 * blow), (float) (0.52 * blow), (float) (0.12 * blow));
         // le coup se voit dans l'air : une onde part de l'oeil et passe sur l'arene
         if (t < 1.5 && blow > 0) {
@@ -114,7 +119,7 @@ public final class Foundry implements Phenomenon {
             for (int i = 0; i < count; i++, id++) {
                 double a = Math.PI * 2 * (i + 0.7 * hash(id, 91)) / count + time * tier[4] * (1 + 0.7 * rage);
                 // ils se rassemblent en venant du large ; ils s'y dispersent, le boss vaincu
-                double r = tier[0] * (1 + 0.30 * (hash(id, 92) - 0.5)) * (1 + 1.4 * (1 - up)) * (1 + 0.8 * fall);
+                double r = tier[0] * (1 + 0.30 * (hash(id, 92) - 0.5)) * (1 + 1.4 * (1 - up));
                 double nx = Math.cos(a);
                 double nz = Math.sin(a);
                 double x = nx * r;
@@ -143,8 +148,11 @@ public final class Foundry implements Phenomenon {
                         b0 += 1.15F * k;
                     }
                 }
-                float alpha = (float) (up * (1 - 0.35 * smooth(200, 290, tier[0])));
-                c.puff(i % 3 == 0 ? Canvas.STORM : Canvas.ASH, id, x, y, z, size * (i % 3 == 0 ? 1.35 : 1), 0.62, (hash(id, 96) - 0.5) * 0.5, r0, g0, b0, alpha);
+                this.blast.push(x, y, z);
+                float lit = this.blast.lit;
+                float alpha = (float) (up * (1 - 0.35 * smooth(200, 290, tier[0])) * this.blast.left);
+                c.puff(i % 3 == 0 ? Canvas.STORM : Canvas.ASH, id, this.blast.x, this.blast.y, this.blast.z, size * (i % 3 == 0 ? 1.35 : 1) * this.blast.fat,
+                        0.62, (hash(id, 96) - 0.5) * 0.5, r0 + 0.95F * lit, g0 + 0.85F * lit, b0 + 1.10F * lit, alpha);
             }
         }
     }
@@ -186,10 +194,13 @@ public final class Foundry implements Phenomenon {
     }
 
     /** Un point d'une chaine : de l'orage (s = 0) aux rochers (s = 1). Le coup y fait courir une vague. */
-    private void line(int k, double s, double time, double fall, double[] out) {
+    private void line(int k, double s, double time, double[] out) {
         double a = Math.PI / 4 + k * Math.PI / 2;
         double r = lerp(s, 176, 58);
-        double y = lerp(s, DECK + 6, 52) - 20 * Math.sin(Math.PI * s) - 240 * fall * fall * (1 - 0.35 * s);
+        double y = lerp(s, DECK + 6, 52) - 20 * Math.sin(Math.PI * s);
+        // l'orage eclate, plus rien ne les tient en haut : elles s'abattent, encore accrochees aux rochers
+        double broken = Math.max(0, this.blast.since(Eruption.FALL) - 0.10 - 0.22 * hash(k, 97));
+        y = Math.max(Math.min(y, lerp(smooth(0.45, 0.96, s), 5, 52)), y - 15 * broken * broken * (1 - s * s * s));
         double t = frac(time / BLOW) * BLOW;
         double wave = 5.5 * Math.exp(-t * 0.8) * Math.sin((s * 3.2 - t * 1.6) * Math.PI * 2) * Math.sin(Math.PI * s) * smooth(0, 0.3, t);
         double sway = 1.6 * Math.sin(time * 0.6 + k * 1.7) * Math.sin(Math.PI * s);
@@ -199,17 +210,23 @@ public final class Foundry implements Phenomenon {
     }
 
     /** Une chaine : des maillons de vingt blocs, faits de quatre barres d'acier, un sur deux tourne d'un quart. */
-    private void chain(Canvas c, int k, double time, double down, double rage, double fall) {
+    private void chain(Canvas c, int k, double time, double down, double rage) {
         double t = frac(time / BLOW) * BLOW;
+        double since = this.blast.since(Eruption.FALL);
         for (int i = 0; i < LINKS; i++) {
             double s = (i + 0.5) / LINKS;
+            // a terre, elles se consument maillon par maillon ; transparentes, on en voyait l'interieur
+            double burn = smooth(3.4 + 1.6 * hash(k * 20L + i, 98), 5.0 + 1.6 * hash(k * 20L + i, 98), since);
+            if (burn >= 1) {
+                continue;
+            }
             // elles tombent de l'orage et s'ancrent
             double drop = clamp(down * 1.25 - 0.25 * (1 - s));
             if (s > drop + 0.02 && down < 1) {
                 continue;
             }
-            line(k, s - 0.5 / LINKS, time, fall, this.here);
-            line(k, s + 0.5 / LINKS, time, fall, this.next);
+            line(k, s - 0.5 / LINKS, time, this.here);
+            line(k, s + 0.5 / LINKS, time, this.next);
             double ax = this.next[0] - this.here[0];
             double ay = this.next[1] - this.here[1];
             double az = this.next[2] - this.here[2];
@@ -241,19 +258,20 @@ public final class Foundry implements Phenomenon {
             // la chaleur du coup descend la chaine, puis le metal refroidit
             double front = t * 0.62;
             double heat = s < front ? Math.exp(-(front - s) * 3.4) * Math.exp(-t * 0.16) : Math.exp(-(s - front) * 26);
-            heat = clamp(heat * (0.95 + 0.3 * rage)) * smooth(0.98, 1, down) * (1 - fall);
+            heat = clamp(heat * (0.95 + 0.3 * rage)) * smooth(0.98, 1, down) * this.blast.alive();
+            heat = Math.max(heat, Math.max(smooth(0, 0.35, burn), this.blast.flash()));
             float hr = (float) (2.1 * Math.min(1, 1.3 * heat));
             float hg = (float) (1.05 * Math.pow(heat, 1.5));
             float hb = (float) (0.36 * heat * heat * heat);
-            float dead = (float) (1 - smooth(0.45, 0.95, fall));
             float iron = (float) (0.50 * (1 - 0.94 * Math.min(1, 1.6 * heat)));
-            float cold = (float) (0.42 * Math.exp(-Math.abs(s - 0.35) * 1.6) * (1 - fall) * (1 - heat));    // la lueur de l'oeil sur le metal froid
+            float cold = (float) (0.42 * Math.exp(-Math.abs(s - 0.35) * 1.6) * this.blast.alive() * (1 - heat));    // la lueur de l'oeil sur le metal froid
             double mx = (this.here[0] + this.next[0]) / 2;
             double my = (this.here[1] + this.next[1]) / 2;
             double mz = (this.here[2] + this.next[2]) / 2;
-            double half = len * 0.70;
-            double wide = 6.4;
-            double bar = 2.05;
+            double keep = 1 - burn;
+            double half = len * 0.70 * keep;
+            double wide = 6.4 * keep;
+            double bar = 2.05 * keep;
             this.m[0] = ax;
             this.m[1] = ay;
             this.m[2] = az;
@@ -265,9 +283,9 @@ public final class Foundry implements Phenomenon {
             this.m[8] = cz;
             for (int side = -1; side <= 1; side += 2) {
                 c.box(Canvas.STEEL, mx + bx * wide * side, my + by * wide * side, mz + bz * wide * side, this.m, half, bar, bar * 1.15, 20,
-                        iron, iron * 1.03F, iron * 1.14F, dead, hr + cold * 0.10F, hg + cold * 0.36F, hb + cold * 0.60F, 0.75);
+                        iron, iron * 1.03F, iron * 1.14F, 1, hr + cold * 0.10F, hg + cold * 0.36F, hb + cold * 0.60F, 0.75);
                 c.box(Canvas.STEEL, mx + ax * (half - bar) * side, my + ay * (half - bar) * side, mz + az * (half - bar) * side, this.m, bar, wide - bar, bar * 1.15, 20,
-                        iron * 0.88F, iron * 0.92F, iron * 1.04F, dead, hr + cold * 0.10F, hg + cold * 0.36F, hb + cold * 0.60F, 0.75);
+                        iron * 0.88F, iron * 0.92F, iron * 1.04F, 1, hr + cold * 0.10F, hg + cold * 0.36F, hb + cold * 0.60F, 0.75);
             }
             if (heat > 0.08) {
                 c.glow(Canvas.FRONT, mx, my, mz, 19, 1.2F, 0.38F, 0.08F, (float) (0.30 * heat));

@@ -10858,6 +10858,13 @@ L'entree en scene : une onde de la couleur du boss, son cri, puis une carte (deu
 traits et son signe) pendant cinq secondes, une seule fois. Les barres de vie et d'objets restent par-dessus. Le panneau
 des objectifs porte le meme signe -- flamme, trou noir, marteau, cyclone -- devant la direction et la distance.
 
+La chute (`client/arena/Blast`, huit secondes et demie). Le boss tombe : un coup de tonnerre, le silence ; son ciel se crispe
+un peu plus d'une seconde, puis ECLATE. Une onde part du coeur et chasse la fumee, l'orage ou le sable, une bande de lumiere
+court dedans avec elle ; un anneau de vapeur file a l'horizontale jusqu'au-dessus du village ; le vrai jour revient dans
+l'arene en trois secondes. Les chaines de la forge s'abattent autour des rochers et se consument maillon par maillon. Le trou
+noir, lui, se referme cinq secondes avant d'eclater. La premiere version s'eteignait en fondu : la plus belle seconde du
+combat passait inapercue.
+
 ### B. Un moteur d'images a nous
 
 `client/arena` : `Canvas` (la toile), `Stage` (OpenGL et ses programmes, `assets/.../shaders/arena`), une classe par ciel,
@@ -10872,8 +10879,9 @@ de la lumiere qui traverse une vraie bouffee en volume), jamais en jeu. Cout mes
 
 `tools/arena_bench.sh` rejoue le moteur dans une fenetre cachee, sur de vraies images du jeu et leur profondeur
 (`EMERALDWEAPONS_ARENE_RELEVE=1` pour les relever), en dix secondes au lieu de cinq minutes de jeu :
-`bash tools/arena_bench.sh sortie.png 3 860 "f_sol_j@eruption+bombe~0.3"`. Prises du vrai jeu : vues `arene:danger`,
-`arene:carte`, `arene:vrai` (un joueur en survie, les coups comptes).
+`bash tools/arena_bench.sh sortie.png 3 860 "f_sol_j@eruption+bombe~0.3"`. Le dernier nombre
+est la chute : `"f_loin_j@forge@60@1@0.9@0.22"` (heure, naissance, colere, chute). Prises du vrai jeu : vues `arene:boss`,
+`arene:danger`, `arene:carte`, `arene:vrai` (un joueur en survie, les coups comptes) et `arene:fin` (la chute, en dernier).
 
 ### D. Lecons
 
@@ -10881,6 +10889,8 @@ de la lumiere qui traverse une vraie bouffee en volume), jamais en jeu. Cout mes
   la teinte, et ce qui brille deja n'en prend pas.
 - Au coeur d'une explosion, l'image entiere etait blanche un tiers de seconde. L'oeil se ferme maintenant a mesure que la
   lumiere remplit la vue : ebloui, jamais aveugle.
+- Un anneau de lumiere egal tout autour du trou noir se lisait comme un cercle trace au compas : c'est un croissant, vif du
+  cote ou le disque vient vers nous, eteint de l'autre.
 - La fumee noire et pleine cachait le combat : elle est brune, transparente, et partie en une seconde et demie.
 - Une lueur additive ne se voit pas de jour. Ce qui se voit de loin et de jour est PLEIN et plus SOMBRE que le ciel.
 - Les lianes de la jungle restaient suspendues au-dessus de l'arene : la hauteur du sol les ignore. On nettoie jusqu'a la

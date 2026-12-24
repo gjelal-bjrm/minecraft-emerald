@@ -17,6 +17,8 @@ import static com.emerald.client.arena.Canvas.wave;
  */
 public final class Abyss implements Phenomenon {
 
+    /** A quel moment de sa chute le trou noir, a force de se refermer, eclate. */
+    public static final double END = 0.62;
     /** La hauteur du trou, le rayon du trou lui-meme (son ombre en parait 2,6 fois plus large), le disque. */
     private static final double HIGH = 186;
     private static final double RS = 13.5;
@@ -52,7 +54,8 @@ public final class Abyss implements Phenomenon {
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         double born = smooth(0.10, 0.75, grow);
-        double size = RS * born * (1 + 0.06 * rage) * (1 - fall * fall);
+        // il se referme de plus en plus vite, et il n'en reste rien quand il eclate
+        double size = RS * born * (1 + 0.06 * rage) * (1 - fall * fall) * (1 - smooth(END - 0.12, END + 0.03, fall));
         double light = smooth(0.18, 0.95, grow) * (1 - smooth(0.0, 0.8, fall));
         double cx = -c.ex;
         double cy = HIGH - c.ey;
@@ -75,7 +78,7 @@ public final class Abyss implements Phenomenon {
             stars(c, time, size, light, ox, oy, oz);
         }
         streams(c, time, size, light, rage);
-        rocks(c, time, born * (1 - fall), rage);
+        rocks(c, time, born, Math.max(0, fall - END) * Eruption.FALL);
     }
 
     /** Le meme trou, en petit, a cette place : un danger de l'arene (Strikes). */
@@ -172,7 +175,7 @@ public final class Abyss implements Phenomenon {
         if (q > 0 && q < 1) {
             c.ripple(0, HIGH, 0, 620, q, 0.12, 2.6 * (1 - q));
         }
-        q = clamp((fall - 0.62) / 0.30);
+        q = clamp((fall - END) / 0.30);
         if (q > 0 && q < 1) {
             c.ripple(0, HIGH, 0, 760, q, 0.14, 3.4 * (1 - q));
         }
@@ -201,16 +204,18 @@ public final class Abyss implements Phenomenon {
         if (end > 0) {
             flare(c, end, 1.7);
         }
-        wave(c, clamp((fall - 0.62) / 0.38), 1300, 1);
+        wave(c, clamp((fall - END) / (1 - END)), 1300, 1);
     }
 
     /** Un eclat d'objectif de cinema : une ligne de lumiere, pas une etoile a quatre branches. */
     private static void flare(Canvas c, double k, double big) {
         float a = (float) k;
+        // d'en dessous, la ligne barrait le ciel comme un trait : elle ne se voit que de loin
+        float far = (float) smooth(90, 240, Math.hypot(c.ex, c.ez));
         c.glow(Canvas.FRONT, 0, HIGH, 0, 120 * big * (0.6 + 0.4 * k), 0.75F, 0.40F, 1.35F, a);
         c.glow(Canvas.FRONT, 0, HIGH, 0, 38 * big, 1.6F, 1.4F, 1.8F, a);
-        c.light(Canvas.FRONT, Canvas.STREAK, 0, HIGH, 0, 420 * big * k, 9 * big, 0, 1.0F, 0.75F, 1.7F, a);
-        c.light(Canvas.FRONT, Canvas.STREAK, 0, HIGH, 0, 190 * big * k, 20 * big, 0, 0.7F, 0.35F, 1.5F, a * 0.7F);
+        c.light(Canvas.FRONT, Canvas.STREAK, 0, HIGH, 0, 420 * big * k, 9 * big, 0, 1.0F, 0.75F, 1.7F, a * far);
+        c.light(Canvas.FRONT, Canvas.STREAK, 0, HIGH, 0, 190 * big * k, 20 * big, 0, 0.7F, 0.35F, 1.5F, a * 0.7F * far);
     }
 
     /** L'onde court a l'horizontale, au-dessus des rochers. */
@@ -309,25 +314,29 @@ public final class Abyss implements Phenomenon {
                 c.patch(Canvas.FRONT, this.corners, (float) lerp(u0, s.u0(), s.u1()), v1, (float) lerp(u1, s.u0(), s.u1()), v0, this.tints);
             }
         }
-        // l'anneau des photons, au bord de l'ombre ; plus clair du cote qui vient
+        // la lumiere prise au piege, au bord de l'ombre : un croissant du cote qui vient, rien de l'autre -- egale partout, elle
+        // devenait un cercle trace au compas
         for (int i = 0; i < this.sectors; i++) {
-            float g0 = (float) (light * (0.55 + 0.45 * this.toward[i]));
-            float g1 = (float) (light * (0.55 + 0.45 * this.toward[i + 1]));
-            ring(c, i, size * 2.50, size * 2.98, g0, g1, Canvas.STREAK);
+            ring(c, i, size * 2.50, size * 2.98, crescent(i) * light, crescent(i + 1) * light, Canvas.STREAK);
         }
     }
 
-    private void ring(Canvas c, int i, double b0, double b1, float g0, float g1, Canvas.Cell cell) {
+    private double crescent(int i) {
+        return 0.03 + 0.97 * Math.pow(clamp(0.5 + 0.55 * this.toward[i]), 2.4);
+    }
+
+    private void ring(Canvas c, int i, double b0, double b1, double g0, double g1, Canvas.Cell cell) {
         put(0, i, b0);
         put(1, i + 1, b0);
         put(2, i + 1, b1);
         put(3, i, b1);
         for (int k = 0; k < 4; k++) {
-            float g = k == 0 || k == 3 ? g0 : g1;
-            this.tints[k * 4] = 1.25F;
-            this.tints[k * 4 + 1] = 1.05F;
-            this.tints[k * 4 + 2] = 1.45F;
-            this.tints[k * 4 + 3] = g;
+            double g = k == 0 || k == 3 ? g0 : g1;
+            // blanc la ou elle brule, violette la ou elle meurt
+            this.tints[k * 4] = (float) lerp(g, 0.70, 1.30);
+            this.tints[k * 4 + 1] = (float) lerp(g, 0.28, 1.08);
+            this.tints[k * 4 + 2] = (float) lerp(g, 1.20, 1.48);
+            this.tints[k * 4 + 3] = (float) g;
         }
         float mid = (cell.u0() + cell.u1()) / 2;
         c.patch(Canvas.FRONT, this.corners, mid - 0.004F, cell.v0(), mid + 0.004F, cell.v1(), this.tints);
@@ -444,18 +453,25 @@ public final class Abyss implements Phenomenon {
     }
 
     /** Les blocs arraches : ils montent lentement, puis la spirale les prend. */
-    private void rocks(Canvas c, double time, double k, double rage) {
+    /** @param freed les secondes depuis que plus rien ne les tire : ils retombent */
+    private void rocks(Canvas c, double time, double k, double freed) {
         if (k <= 0) {
             return;
         }
         for (int i = 0; i < ROCKS; i++) {
             double span = 17 + 9 * hash(i, 71);
             double t = frac(time / span + hash(i, 72));
+            if (t * span < freed) {
+                continue;
+            }
             double s = Math.pow(t, 1.7);
             path(s, hash(i, 73) * Math.PI * 2 + time * 0.02, RS * k, this.here);
             double off = (1 - s) * 16;
             double x = this.here[0] + (hash(i, 74) - 0.5) * off * 2;
-            double y = this.here[1] + (hash(i, 75) - 0.5) * off * 1.4 - (1 - smooth(0, 0.12, t)) * 14;
+            double y = this.here[1] + (hash(i, 75) - 0.5) * off * 1.4 - (1 - smooth(0, 0.12, t)) * 14 - 16 * freed * freed;
+            if (y < -8) {
+                continue;
+            }
             double z = this.here[2] + (hash(i, 76) - 0.5) * off * 2;
             double big = (0.8 + 2.9 * Math.pow(hash(i, 77), 2.2)) * (1 - 0.65 * smooth(0.6, 1, s));
             float a = (float) (smooth(0, 0.10, t) * smooth(1, 0.93, t) * k);

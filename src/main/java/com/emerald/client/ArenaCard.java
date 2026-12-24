@@ -78,6 +78,10 @@ public final class ArenaCard {
         WeatherAtmosphere.shakeLocal(1.1F);
     }
 
+    static void leave() {
+        age = -1;
+    }
+
     /** Pour les prises d'images : la carte, a cet age. */
     public static void pose(int at) {
         age = at;

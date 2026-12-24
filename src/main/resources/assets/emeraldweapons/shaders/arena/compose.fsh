@@ -171,6 +171,9 @@ void main() {
         } else {
             c = mix(c, air + air * uFlash * 2.0 + uFlash * 0.10, uInside);
         }
+        // un eclair trop clair blanchit en gardant sa teinte : coupe couleur par couleur, le sable virait au citron
+        float peak = max(c.r, max(c.g, c.b));
+        if (peak > 0.96) c = mix(c * (0.96 / peak), vec3(0.96), 0.40 * smoothstep(0.96, 2.4, peak));
     }
 
     vec4 layer = texture(uLayer, vUv);

@@ -1,5 +1,7 @@
 package com.emerald.client;
 
+import com.emerald.client.arena.Abyss;
+import com.emerald.client.arena.Blast;
 import com.emerald.client.arena.Strikes;
 import com.emerald.game.ArenaPaths;
 import com.emerald.game.ArenaTheme;
@@ -30,6 +32,8 @@ public final class ArenaClient {
     private static ArenaSyncPayload now = new ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1, "");
     /** La colere du boss, lissee : 0 a pleine vie, 1 a l'agonie. */
     private static float rage;
+    /** Le boss vaincu, son ciel a-t-il deja eclate ? */
+    private static boolean burst;
     /** Ce qui s'annonce, ce qui frappe : a dessiner. */
     private static final Strikes STRIKES = new Strikes();
     /** Ce qui n'a pas encore frappe : a sentir. */
@@ -44,6 +48,14 @@ public final class ArenaClient {
             COMING.clear();
         }
         now = payload;
+    }
+
+    /** D'un monde a l'autre, rien ne suit : ni l'arene, ni ses dangers, ni sa colere. */
+    static void leave() {
+        now = new ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1, "");
+        rage = 0.0F;
+        STRIKES.clear();
+        COMING.clear();
     }
 
     public static void accept(ArenaFxPayload p) {
@@ -136,7 +148,16 @@ public final class ArenaClient {
         rage += Mth.clamp(goal - rage, -0.01F, 0.01F);
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.level == null || COMING.isEmpty()) {
+        if (player == null || mc.level == null) {
+            return;
+        }
+        if (!won()) {
+            burst = false;
+        } else if (!burst && active() && fall(0.0F) >= (theme() == ArenaTheme.VIDE ? Abyss.END : Blast.START)) {
+            burst = true;
+            ArenaAmbience.burst(mc, theme(), away(player.position()));
+        }
+        if (COMING.isEmpty()) {
             return;
         }
         long time = mc.level.getGameTime();

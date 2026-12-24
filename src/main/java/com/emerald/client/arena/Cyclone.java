@@ -46,27 +46,30 @@ public final class Cyclone implements Phenomenon {
     }
 
     private final Drift drift = new Drift();
+    private final Blast blast = new Blast();
 
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
-        double life = Math.pow(1 - fall, 0.8);
-        double front = TOP * smooth(0, 0.80, grow) * (1 - 0.55 * fall);
-        double tight = 1 + 0.55 * (1 - smooth(0, 0.7, grow)) + 0.75 * fall * fall;
+        this.blast.set(fall, 70);
+        double life = this.blast.alive();
+        double front = TOP * smooth(0, 0.80, grow);
+        double tight = 1 + 0.55 * (1 - smooth(0, 0.7, grow));
         // la lumiere doree de l'oeil : discrete en plein jour, une lanterne la nuit
         this.lamp = (0.20 + 0.52 * (1 - c.day) + 0.12 * rage) * life * smooth(0.3, 0.9, grow);
-        haze(c, time, smooth(0, 0.5, grow) * life);
+        haze(c, time, smooth(0, 0.5, grow) * this.blast.gloom());
         lightning(c, time, grow, rage, life);
-        double in = smooth(0.15, 0.75, grow) * smooth(0, 0.7, life);
+        double in = smooth(0.15, 0.75, grow) * this.blast.gloom();
         this.drift.sand(c, time, in * c.mood.inside, lerp(c.day, 0.34, 0.92), rage);
         air(c, time, in, rage);
         eye(c, time, smooth(0.4, 1, grow) * life, rage);
         double spin = 1 + 0.45 * rage;
         for (int s = 0; s < SHELLS.length; s++) {
-            shell(c, s, time * spin, time, front, tight, life);
+            shell(c, s, time * spin, time, front, tight);
         }
-        puffs(c, time * spin, time, front, tight, life);
-        cap(c, time, smooth(0.45, 1, grow) * (1 - smooth(0, 0.8, fall)), rage);
-        blocks(c, time * spin, time, front, tight, life);
+        puffs(c, time * spin, time, front, tight);
+        cap(c, time, smooth(0.45, 1, grow), rage);
+        blocks(c, time * spin, time, front, tight);
+        this.blast.draw(c, 1.20F, 0.82F, 0.36F);
     }
 
     /** Du sable dans l'air : tout se dore, le ciel n'est plus qu'une poussiere, et le sol file sous les pieds. */
@@ -100,7 +103,8 @@ public final class Cyclone implements Phenomenon {
                 c.lamp(f[0], f[1], f[2], 150, (float) (1.1 * f[3]), (float) (0.85 * f[3]), (float) (0.45 * f[3]));
             }
         }
-        Mood.set(m.flash, 0.36 * bolt, 0.28 * bolt, 0.14 * bolt);
+        double end = this.blast.flash();
+        Mood.set(m.flash, 0.36 * bolt + 0.90 * end, 0.28 * bolt + 0.72 * end, 0.14 * bolt + 0.42 * end);
         c.lamp(26, 130, -12, 120, (float) (1.7 * this.lamp), (float) (1.10 * this.lamp), (float) (0.42 * this.lamp));
     }
 
@@ -141,7 +145,7 @@ public final class Cyclone implements Phenomenon {
 
     // ---------------------------------------------------------------- le mur
 
-    private void shell(Canvas c, int s, double spun, double time, double front, double tight, double life) {
+    private void shell(Canvas c, int s, double spun, double time, double front, double tight) {
         double[] shell = SHELLS[s];
         Canvas.Cell sheet = Canvas.SHEET;
         int per = SECTORS / (int) shell[2];
@@ -160,10 +164,10 @@ public final class Cyclone implements Phenomenon {
                 float u0 = (float) lerp((double) (i % per) / per, sheet.u0(), sheet.u1());
                 float u1 = (float) lerp((double) (i % per + 1) / per, sheet.u0(), sheet.u1());
                 // l'image penche : le sable monte en vrille
-                corner(c, 0, i, h0, shell, spun, time, front, tight, life);
-                corner(c, 1, i + 1, h0, shell, spun, time, front, tight, life);
-                corner(c, 2, i + 1, h1, shell, spun, time, front, tight, life);
-                corner(c, 3, i, h1, shell, spun, time, front, tight, life);
+                corner(c, 0, i, h0, shell, spun, time, front, tight);
+                corner(c, 1, i + 1, h0, shell, spun, time, front, tight);
+                corner(c, 2, i + 1, h1, shell, spun, time, front, tight);
+                corner(c, 3, i, h1, shell, spun, time, front, tight);
                 if (this.tints[3] + this.tints[7] + this.tints[11] + this.tints[15] > 0.01F) {
                     c.patch(Canvas.MASS, this.corners, u0, v1, u1, v0, this.tints);
                 }
@@ -176,24 +180,26 @@ public final class Cyclone implements Phenomenon {
         return -6 + (TOP + 6) * (0.55 * k + 0.45 * k * k);
     }
 
-    private void corner(Canvas c, int k, int i, double h, double[] shell, double spun, double time, double front, double tight, double life) {
+    private void corner(Canvas c, int k, int i, double h, double[] shell, double spun, double time, double front, double tight) {
         double a = -Math.PI * 2 * i / SECTORS - spun * shell[1] - 1.5 * h / TOP;
         double r = girth(h) * shell[0] * tight * (1 + 0.07 * Math.sin(a * 3 + h * 0.021 + time * 0.5) + 0.04 * Math.sin(a * 5 - h * 0.034 - time * 0.8));
         double x = bendX(h, time) + Math.cos(a) * r;
         double z = bendZ(h, time) + Math.sin(a) * r;
-        this.corners[k * 3] = x;
-        this.corners[k * 3 + 1] = h;
-        this.corners[k * 3 + 2] = z;
+        this.blast.push(x, h, z);
+        this.corners[k * 3] = this.blast.x;
+        this.corners[k * 3 + 1] = this.blast.y;
+        this.corners[k * 3 + 2] = this.blast.z;
         float[] l = shade(c, x, h, z, Math.cos(a), Math.sin(a), 0.86);
-        this.tints[k * 4] = l[0];
-        this.tints[k * 4 + 1] = l[1];
-        this.tints[k * 4 + 2] = l[2];
+        float lit = this.blast.lit;
+        this.tints[k * 4] = l[0] + 1.10F * lit;
+        this.tints[k * 4 + 1] = l[1] + 0.80F * lit;
+        this.tints[k * 4 + 2] = l[2] + 0.42F * lit;
         double edge = smooth(front + 4, front - 34, h) * smooth(TOP + 2, TOP - 70, h) * smooth(-7, 6, h);
         // vue par la tranche, une nappe montrait son bord comme un voile de tissu : la, seules les volutes restent
         double vx = x - c.ex;
         double vz = z - c.ez;
         double face = Math.abs(Math.cos(a) * vx + Math.sin(a) * vz) / Math.max(1, Math.hypot(vx, vz));
-        this.tints[k * 4 + 3] = (float) (shell[3] * edge * life * smooth(0.10, 0.52, face) * c.near(x, h, z, 20, 80));
+        this.tints[k * 4 + 3] = (float) (shell[3] * edge * this.blast.left * smooth(0.10, 0.52, face) * c.near(this.blast.x, this.blast.y, this.blast.z, 20, 80));
     }
 
     private final float[] tone = new float[3];
@@ -226,7 +232,15 @@ public final class Cyclone implements Phenomenon {
 
     // ---------------------------------------------------------------- les nuages de sable
 
-    private void puffs(Canvas c, double spun, double time, double front, double tight, double life) {
+    /** Une volute, la ou l'onde l'a poussee. */
+    private void sand(Canvas c, int shape, double x, double y, double z, double size, double flat, double roll, float[] l, double alpha) {
+        this.blast.push(x, y, z);
+        float lit = this.blast.lit;
+        c.puff(Canvas.SAND, shape, this.blast.x, this.blast.y, this.blast.z, size * this.blast.fat, flat, roll,
+                l[0] + 1.10F * lit, l[1] + 0.80F * lit, l[2] + 0.42F * lit, (float) (alpha * this.blast.left));
+    }
+
+    private void puffs(Canvas c, double spun, double time, double front, double tight) {
         // le pied : des rouleaux de poussiere qui roulent dehors
         for (int i = 0; i < FOOT; i++) {
             double a = -Math.PI * 2 * (i + hash(i, 131)) / FOOT - spun * 0.17;
@@ -234,7 +248,7 @@ public final class Cyclone implements Phenomenon {
             double y = 4 + 20 * hash(i, 133) * hash(i, 134) + 3 * Math.sin(time * 0.8 + i);
             double size = 17 + 15 * hash(i, 135);
             float[] l = shade(c, Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a), Math.sin(a), 0.95);
-            c.puff(Canvas.SAND, i, Math.cos(a) * r, y, Math.sin(a) * r, size, 0.72, (hash(i, 136) - 0.5) * 0.7, l[0], l[1], l[2], (float) (life * smooth(4, 40, front)));
+            sand(c, i, Math.cos(a) * r, y, Math.sin(a) * r, size, 0.72, (hash(i, 136) - 0.5) * 0.7, l, smooth(4, 40, front));
         }
         // le mur : des volutes qui montent en vrille
         for (int i = 0; i < WALL; i++) {
@@ -246,8 +260,7 @@ public final class Cyclone implements Phenomenon {
             double z = bendZ(h, time) + Math.sin(a) * r;
             double size = (17 + 17 * hash(i, 144)) * (0.8 + 0.7 * u);
             float[] l = shade(c, x, h, z, Math.cos(a), Math.sin(a), 0.92);
-            c.puff(Canvas.SAND, i + 3, x, h, z, size, 0.62, 0.35 + (hash(i, 145) - 0.5) * 0.5, l[0], l[1], l[2],
-                    (float) (0.88 * life * smooth(0, 0.08, u) * smooth(1, 0.86, u) * smooth(front + 6, front - 24, h)));
+            sand(c, i + 3, x, h, z, size, 0.62, 0.35 + (hash(i, 145) - 0.5) * 0.5, l, 0.88 * smooth(0, 0.08, u) * smooth(1, 0.86, u) * smooth(front + 6, front - 24, h));
         }
     }
 
@@ -265,20 +278,27 @@ public final class Cyclone implements Phenomenon {
             double z = bendZ(TOP, time) + Math.sin(a) * r;
             double size = (30 + 22 * hash(i, 154)) * (0.85 + 0.35 * q);
             float[] l = shade(c, x, y, z, Math.cos(a) * 0.6, Math.sin(a) * 0.6, hash(i, 155) > 0.5 ? 1.0 : 0.80);
-            c.puff(Canvas.SAND, i, x, y, z, size * 1.12, 0.66, (hash(i, 156) - 0.5) * 0.6, l[0], l[1], l[2], (float) (k * (1 - 0.55 * smooth(0.7, 1, q))));
+            sand(c, i, x, y, z, size * 1.12, 0.66, (hash(i, 156) - 0.5) * 0.6, l, k * (1 - 0.55 * smooth(0.7, 1, q)));
         }
     }
 
     /** Des blocs de gres pris dans le vent. */
-    private void blocks(Canvas c, double spun, double time, double front, double tight, double life) {
+    private void blocks(Canvas c, double spun, double time, double front, double tight) {
+        double fallen = this.blast.since(Eruption.FALL);
         for (int i = 0; i < BLOCKS; i++) {
             double h = 12 + 190 * Math.pow(hash(i, 161), 1.4) + 9 * Math.sin(time * 0.4 + i);
             double a = -hash(i, 162) * Math.PI * 2 - spun * (0.34 + 0.16 * hash(i, 163));
             double r = girth(h) * (0.74 + 0.46 * hash(i, 164)) * tight;
             double big = 0.8 + 2.6 * Math.pow(hash(i, 165), 2.4);
             float gold = (float) (this.lamp * 0.35);
-            c.cube(Canvas.ROCKS[3], bendX(h, time) + Math.cos(a) * r, h, bendZ(h, time) + Math.sin(a) * r, big, time * (0.8 + hash(i, 166)) + i, time * 0.7 * hash(i, 167) + i,
-                    0.86F, 0.80F, 0.72F, (float) (life * smooth(front + 4, front - 12, h)), gold, gold * 0.6F, gold * 0.22F);
+            this.blast.push(bendX(h, time) + Math.cos(a) * r, h, bendZ(h, time) + Math.sin(a) * r);
+            // le vent tombe d'un coup : ils retombent
+            double y = this.blast.y - 9 * fallen * fallen;
+            if (y < -8) {
+                continue;
+            }
+            c.cube(Canvas.ROCKS[3], this.blast.x, y, this.blast.z, big, time * (0.8 + hash(i, 166)) + i, time * 0.7 * hash(i, 167) + i,
+                    0.86F, 0.80F, 0.72F, (float) smooth(front + 4, front - 12, h), gold, gold * 0.6F, gold * 0.22F);
         }
     }
 

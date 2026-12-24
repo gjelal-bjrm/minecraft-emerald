@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
@@ -102,6 +103,13 @@ public final class ArenaSky {
             ArenaAmbience.tick(mc);
             ArenaCard.tick(mc);
         }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ArenaClient.leave();
+        ArenaAmbience.leave();
+        ArenaCard.leave();
     }
 
     /** Pas d'etiquette au-dessus du geant quand on le vise : sa barre et sa carte disent deja son nom. */

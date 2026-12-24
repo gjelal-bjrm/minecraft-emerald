@@ -140,6 +140,23 @@ public final class ArenaAmbience {
         }
     }
 
+    /** Le boss vaincu, le ciel de son arene eclate : tout le pays l'entend, et on le sent dans le sol. */
+    static void burst(Minecraft mc, ArenaTheme theme, double away) {
+        float k = (float) Mth.clamp(1.0 - away / 1800.0, 0.25, 1.0);
+        play(mc, "minecraft:entity.generic.explode", 1.0F * k, 0.34F);
+        play(mc, "minecraft:entity.generic.explode", 0.8F * k, 0.55F);
+        play(mc, "minecraft:entity.lightning_bolt.thunder", 0.9F * k, 0.45F);
+        WeatherAtmosphere.flashLocal(theme.color, 0.40F * k);
+        WeatherAtmosphere.shakeLocal(1.8F * k);
+    }
+
+    /** L'heure d'un monde ne vaut rien dans un autre : gardee, les bruits se taisaient des heures. */
+    static void leave() {
+        inside = 0.0F;
+        nextNear = 0L;
+        nextFar = 0L;
+    }
+
     static void play(Minecraft mc, String id, float volume, float pitch) {
         mc.getSoundManager().play(new SimpleSoundInstance(ResourceLocation.parse(id), SoundSource.HOSTILE, volume, pitch,
                 SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0.0, 0.0, 0.0, true));

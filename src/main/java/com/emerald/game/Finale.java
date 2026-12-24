@@ -706,9 +706,8 @@ public final class Finale {
         for (ServerPlayer player : level.players()) {
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1.0F, 1.0F);
             if (!state.finale().equals(BlockPos.ZERO)) {
-                // le ciel de l'arene s'effondre sur lui-meme : un dernier coup, puis le silence
+                // un coup de tonnerre, le silence, puis le ciel de l'arene eclate (client/arena/Blast) : son fracas vient alors
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.emerald.network.WeatherPulsePayload(0xFFF1D0, 85, 220));
-                player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.MASTER, 1.0F, 0.32F);
                 player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 1.0F, 0.4F);
             }
             for (int i = 0; i < 3; i++) {

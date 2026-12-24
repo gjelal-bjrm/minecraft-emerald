@@ -17,6 +17,8 @@ public final class Eruption implements Phenomenon {
     private static final int COLUMN = 250;
     private static final int CROWN = 250;
     private static final int BOMBS = 54;
+    /** La chute du boss, en secondes (ArenaTheme.FALL). */
+    static final double FALL = 8.5;
     private double windX;
     private double windZ;
 
@@ -24,27 +26,30 @@ public final class Eruption implements Phenomenon {
     private final double[][] flashes = new double[3][5];
 
     private final Drift drift = new Drift();
+    private final Blast blast = new Blast();
 
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
-        double life = 1 - fall;
+        this.blast.set(fall, 92);
+        double life = this.blast.alive();
         this.windX = c.windX;
         this.windZ = c.windZ;
-        double in = c.mood.inside * smooth(0.10, 0.60, grow) * smooth(0, 0.75, life);
+        double in = c.mood.inside * smooth(0.10, 0.60, grow) * this.blast.gloom();
         c.under(in, 0.10, 0.155, 0.085, 0.066);
         storm(c, time, grow, rage, life);
         air(c, time, grow, rage, life);
         this.drift.embers(c, time, in, rage);
         crater(c, time, grow, rage, life);
-        column(c, time, grow, rage, life);
-        crown(c, time, grow, life);
+        column(c, time, grow, rage, fall);
+        crown(c, time, grow);
         bombs(c, time, grow, rage, life);
+        this.blast.draw(c, 1.25F, 0.52F, 0.14F);
     }
 
     /** Un plafond de fumee que la lave eclaire par-dessous, une brume rousse, et la colonne qui rougit les rochers. */
     private void air(Canvas c, double time, double grow, double rage, double life) {
         Mood m = c.mood;
-        double k = smooth(0.10, 0.60, grow) * smooth(0, 0.75, life);
+        double k = smooth(0.10, 0.60, grow) * this.blast.gloom();
         m.inside *= k;
         double beat = 0.86 + 0.14 * Math.sin(time * 1.7) + 0.10 * wave(time * 3.1, 7);
         double hot = beat * (1 + 0.35 * rage);
@@ -64,7 +69,8 @@ public final class Eruption implements Phenomenon {
         m.contrast = 1.10F;
         m.vignette = 0.38F;
         Mood.set(m.tint, 1.08, 0.94, 0.84);
-        c.lamp(0, 78, 0, 62, (float) (2.0 * hot * k), (float) (0.74 * hot * k), (float) (0.20 * hot * k));
+        double heart = k * life + 2.2 * this.blast.flash() + 0.6 * this.blast.hold();
+        c.lamp(0, 78, 0, 62 + 90 * this.blast.flash(), (float) (2.0 * hot * heart), (float) (0.74 * hot * heart), (float) (0.20 * hot * heart));
         double bolt = 0;
         for (double[] f : this.flashes) {
             if (f[4] > 0) {
@@ -72,8 +78,9 @@ public final class Eruption implements Phenomenon {
                 c.lamp(f[0], f[1], f[2], 130, (float) (0.92 * f[4]), (float) (0.70 * f[4]), (float) (0.58 * f[4]));
             }
         }
-        Mood.set(m.flash, 0.33 * bolt, 0.25 * bolt, 0.20 * bolt);
-        c.heat(0, 40, 0, 46, 95, 0.55 * k);
+        double end = this.blast.flash();
+        Mood.set(m.flash, 0.33 * bolt + 0.95 * end, 0.25 * bolt + 0.62 * end, 0.20 * bolt + 0.36 * end);
+        c.heat(0, 40, 0, 46, 95, 0.55 * k * life);
         double born = clamp(grow / 0.35);
         if (born < 1) {
             c.ripple(0, 60, 0, 420, 0.05 + 0.85 * born, 0.10, 2.4 * (1 - born));
@@ -95,7 +102,7 @@ public final class Eruption implements Phenomenon {
         return 20 + 0.10 * h + 26 * smooth(0.72, 1.0, h / TOP) + 5 * Math.sin(h * 0.045 + 1);
     }
 
-    private void column(Canvas c, double time, double grow, double rage, double life) {
+    private void column(Canvas c, double time, double grow, double rage, double fall) {
         // sous la colonne, dans l'arene, la meme braise remplit la vue : on la baisse
         double out = smooth(50, 150, Math.hypot(c.ex, c.ez) + Math.max(0, c.ey - 40));
         double bright = lerp(out, 0.62, 1.0);
@@ -103,8 +110,12 @@ public final class Eruption implements Phenomenon {
         float amber = (float) lerp(out, 0.46, 1.0);
         float deep = (float) lerp(out, 0.16, 1.0);
         double front = 40 + (TOP - 20) * Math.pow(clamp(grow * 1.15), 0.8);
+        double since = this.blast.since(FALL);
         for (int i = 0; i < COLUMN; i++) {
             double u = frac(time / 44 + hash(i, 11));
+            if (u * 44 < since) {
+                continue;                                    // la gueule est eteinte : rien n'en sort plus
+            }
             // rapide a la gueule, lente en haut : la matiere s'y accumule
             double h = 44 + (TOP - 44) * (1 - Math.pow(1 - u, 1.55));
             if (h > front + 12) {
@@ -121,7 +132,14 @@ public final class Eruption implements Phenomenon {
             size *= 0.55 + 0.45 * smooth(0, 0.06, u);
             // le front de la colonne nait petit et plein, pas grand et transparent : le ciel y ferait des taches bleues
             size *= 0.30 + 0.70 * smooth(front + 14, front - 34, h);
-            double alpha = smooth(0, 0.03, u) * smooth(1, 0.90, u) * smooth(front + 14, front + 4, h) * life;
+            double alpha = smooth(0, 0.03, u) * smooth(1, 0.90, u) * smooth(front + 14, front + 4, h);
+            if (fall > 0) {
+                this.blast.push(x, h, z);
+                x = this.blast.x;
+                z = this.blast.z;
+                size *= this.blast.fat;
+                alpha *= this.blast.left;
+            }
             // dehors, la matiere est neuve ; dedans, elle brule encore : la chaleur decroit avec la hauteur
             double heat = Math.exp(-(h - 44) / (46 + 26 * rage)) * (0.75 + 0.5 * wave(time * 0.7 + i, 15));
             float[] ash = c.lit(0.43F, 0.385F, 0.36F, nx * 0.82, 0.30, nz * 0.82);
@@ -142,15 +160,22 @@ public final class Eruption implements Phenomenon {
                     b += 1.05F * k;
                 }
             }
+            double y = h;
+            if (fall > 0) {
+                y = this.blast.y;
+                r += 1.30F * this.blast.lit;
+                g += 0.62F * this.blast.lit;
+                b += 0.22F * this.blast.lit;
+            }
             double roll = (hash(i, 16) - 0.5) * 1.1 + (hash(i, 17) - 0.5) * u * 1.6;
             double ember = clamp(heat * 1.7 - 0.12);
             if (ember > 0.03) {
                 float e = (float) ((0.70 + 1.35 * heat) * bright);
                 // la braise se fond dans la cendre : pleine jusqu'au bord, elle la cernait d'un trait jaune
-                c.puff(Canvas.HOT, i, x, h, z, size * 0.97, 1, roll, e, e * amber, e * deep, (float) (alpha * smooth(0.03, 0.42, ember)));
+                c.puff(Canvas.HOT, i, x, y, z, size * 0.97, 1, roll, e, e * amber, e * deep, (float) (alpha * smooth(0.03, 0.42, ember)));
                 alpha *= clamp(1.35 - ember * 1.45);
             }
-            c.puff(Canvas.ASH, i, x, h, z, size, 1, roll, r, g, b, (float) alpha);
+            c.puff(Canvas.ASH, i, x, y, z, size, 1, roll, r, g, b, (float) alpha);
         }
     }
 
@@ -158,7 +183,7 @@ public final class Eruption implements Phenomenon {
      * Le panache : la colonne bute contre le haut du ciel, s'etale, et le vent l'emporte en une longue trainee qui
      * s'eclaircit. Rond et ferme, il faisait un champignon de bombe.
      */
-    private void crown(Canvas c, double time, double grow, double life) {
+    private void crown(Canvas c, double time, double grow) {
         double out = smooth(0.60, 1.0, grow);
         if (out <= 0) {
             return;
@@ -198,8 +223,11 @@ public final class Eruption implements Phenomenon {
                     b += 0.95F * k;
                 }
             }
-            float alpha = (float) (smooth(0, 0.06, u) * Math.pow(smooth(1, 0.30, u), 1.25) * mine * life);
-            c.puff(Canvas.ASH, i + 5, x, y, z, size, 0.70, (hash(i, 25) - 0.5) * 0.8, r, g, b, alpha);
+            this.blast.push(x, y, z);
+            float lit = this.blast.lit;
+            float alpha = (float) (smooth(0, 0.06, u) * Math.pow(smooth(1, 0.30, u), 1.25) * mine * this.blast.left);
+            c.puff(Canvas.ASH, i + 5, this.blast.x, this.blast.y, this.blast.z, size * this.blast.fat, 0.70, (hash(i, 25) - 0.5) * 0.8,
+                    r + 1.30F * lit, g + 0.62F * lit, b + 0.22F * lit, alpha);
         }
     }
 
