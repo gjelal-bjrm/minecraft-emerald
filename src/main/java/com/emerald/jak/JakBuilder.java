@@ -247,6 +247,11 @@ public final class JakBuilder {
 
     // ------------------------------------------------------------- le plan
 
+    /** Une matiere choisie cellule par cellule : le meme volume, habille autrement (l'arene du boss, cahier §133). */
+    public interface Skin {
+        BlockState at(int block, int x, int y, int z);
+    }
+
     /** Ce qu'on demande a une pose : ou, quoi, et ce qu'on fait de la boite avant. */
     public static final class Plan {
         private final ServerLevel level;
@@ -264,6 +269,8 @@ public final class JakBuilder {
         @Nullable
         private Consumer<Report> onDone;
         private String label = "quartier";
+        @Nullable
+        private Skin skin;
 
         public Plan(ServerLevel level, JakVolume volume, BlockPos origin) {
             this.level = level;
@@ -316,6 +323,12 @@ public final class JakBuilder {
         /** Appele a la fin, avant que les tickets soient rendus. */
         public Plan onDone(@Nullable Consumer<Report> onDone) {
             this.onDone = onDone;
+            return this;
+        }
+
+        /** L'habit du volume ; null : ses propres blocs. */
+        public Plan skin(@Nullable Skin skin) {
+            this.skin = skin;
             return this;
         }
 
@@ -701,9 +714,10 @@ public final class JakBuilder {
                     if (y < this.level.getMinBuildHeight() || y >= this.level.getMaxBuildHeight()) {
                         continue;
                     }
-                    int x = this.origin.getX() + (int) (index % w);
-                    int z = this.origin.getZ() + (int) ((index / w) % d);
-                    this.level.setBlock(pos.set(x, y, z), state, FLAGS);
+                    int cx = (int) (index % w);
+                    int cz = (int) ((index / w) % d);
+                    this.level.setBlock(pos.set(this.origin.getX() + cx, y, this.origin.getZ() + cz), this.plan.skin == null
+                            ? state : this.plan.skin.at(block, cx, y - this.origin.getY(), cz), FLAGS);
                 }
                 this.cursor += take;
                 this.placed += take;

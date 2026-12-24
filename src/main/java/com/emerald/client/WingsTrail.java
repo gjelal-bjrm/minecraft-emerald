@@ -116,7 +116,7 @@ public final class WingsTrail {
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(true);
         Vec3 cam = event.getCamera().getPosition();
         Matrix4f matrix = event.getPoseStack().last().pose();
-        RenderType type = ModRenderTypes.beam();
+        RenderType type = ModRenderTypes.trail();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         VertexConsumer vc = buffers.getBuffer(type);
         Iterator<Map.Entry<UUID, Deque<Point>>> entries = TRAILS.entrySet().iterator();

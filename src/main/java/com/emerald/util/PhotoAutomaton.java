@@ -1634,13 +1634,12 @@ public final class PhotoAutomaton {
             java.util.Map.entry("gradins", new double[]{-50, 12, 30, 0, 2, 0}),
             java.util.Map.entry("lave", new double[]{31, 5.5, 38, 22, 0, 22}),
             java.util.Map.entry("dehors", new double[]{-150, 32, 125, 0, 12, 0}),
-            // le Faisceau (cahier §93) : a son pied dans l'arene, du bord, a huit cents, seize cents et
-            // deux mille cinq cents blocs
-            java.util.Map.entry("faisceau_pied", new double[]{0, 3, 40, 0, 160, 0}),
-            java.util.Map.entry("faisceau_bord", new double[]{-160, 40, 220, 0, 200, 0}),
-            java.util.Map.entry("faisceau_loin", new double[]{-700, 45, 500, 0, 250, 0}),
-            java.util.Map.entry("faisceau_horizon", new double[]{-1300, 40, 900, 0, 300, 0}),
-            java.util.Map.entry("faisceau_tres_loin", new double[]{-2100, 40, 1400, 0, 300, 0}),
+            // le phenomene du ciel (cahier §133) : sous lui, au pied des rochers, du village, puis de tres loin
+            java.util.Map.entry("ciel", new double[]{4, 2.6, 22, 0, 50, 0}),
+            java.util.Map.entry("pied", new double[]{-118, 5, 128, 0, 110, 0}),
+            java.util.Map.entry("village", new double[]{-215, 6, 210, 0, 105, 0}),
+            java.util.Map.entry("loin", new double[]{-700, 45, 500, 0, 150, 0}),
+            java.util.Map.entry("horizon", new double[]{-1300, 40, 900, 0, 200, 0}),
             java.util.Map.entry("tailles", new double[]{0, 5, 44, 0, 4, 18}),
             java.util.Map.entry("geants", new double[]{0, 8, 50, 0, 7, 18}));
     /**
@@ -1674,7 +1673,8 @@ public final class PhotoAutomaton {
                     (x, z) -> SANCTUARIES.values().stream().allMatch(s -> Math.hypot(s.getX() - x, s.getZ() - z)
                             >= com.emerald.game.Finale.KEEP_FROM_ANCHORS));
             BlockPos site = new BlockPos(flat.x(), 0, flat.z());
-            arenaCentre = com.emerald.game.Finale.begin(level, site, "cataclysm:ignis");
+            String boss = System.getenv("EMERALDWEAPONS_PHOTOS_BOSS");
+            arenaCentre = com.emerald.game.Finale.begin(level, site, boss == null || boss.isBlank() ? "cataclysm:ignis" : boss);
             if (arenaCentre == null) {
                 arenaCentre = BlockPos.ZERO;
             }
@@ -1700,7 +1700,17 @@ public final class PhotoAutomaton {
         if (shot.biome().getPath().startsWith("combat")) {
             return placeCombat(level, player, shot);
         }
-        double[] view = ARENA_VIEWS.get(shot.biome().getPath());
+        // « village_vide » : le ciel d'un autre boss sur la meme arene
+        String arenaView = shot.biome().getPath();
+        int sky = -1;
+        for (com.emerald.game.ArenaTheme theme : com.emerald.game.ArenaTheme.values()) {
+            if (arenaView.endsWith("_" + theme.id())) {
+                sky = theme.ordinal();
+                arenaView = arenaView.substring(0, arenaView.length() - theme.id().length() - 1);
+            }
+        }
+        com.emerald.client.ArenaClient.forced = sky;
+        double[] view = ARENA_VIEWS.get(arenaView);
         if (arenaCentre == null || arenaCentre.equals(BlockPos.ZERO) || view == null) {
             LOGGER.warn("photos : pas d'arene, ou vue inconnue {}", shot.biome().getPath());
             return false;

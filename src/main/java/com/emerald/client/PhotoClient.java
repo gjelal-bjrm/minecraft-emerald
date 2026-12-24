@@ -212,6 +212,9 @@ public final class PhotoClient {
                 return;
             }
             Screenshot.grab(mc.gameDirectory, wanted + ".png", mc.getMainRenderTarget(), message -> { });
+            if (ArenaDump.ON) {
+                ArenaDump.wanted = wanted;
+            }
             PhotoAutomaton.taken(wanted);
             if (wantsScreen && mc.screen != null) {
                 mc.setScreen(null);                       // la prise suivante part sans ecran

@@ -168,6 +168,8 @@ public class GameState extends SavedData {
     /** Le contrat en cours et le compte des contrats remplis (Contracts, cahier §131). */
     private CompoundTag contract = new CompoundTag();
     private long finaleTick;
+    /** Quand le boss est tombe, ou 0 : son phenomene s'effondre depuis (cahier §133). */
+    private long finaleWon;
 
     public static GameState get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
@@ -197,6 +199,7 @@ public class GameState extends SavedData {
         state.finale = BlockPos.of(tag.getLong("Finale"));
         state.finaleBoss = tag.getString("FinaleBoss");
         state.finaleTick = tag.getLong("FinaleTick");
+        state.finaleWon = tag.getLong("FinaleWon");
         state.attempts = tag.getInt("Attempts");
         state.defiRank = Math.max(1, Math.min(MAX_RANK, tag.getInt("DefiRank")));
         state.bestTicks = tag.getLong("BestTicks");
@@ -250,6 +253,7 @@ public class GameState extends SavedData {
         tag.putLong("Finale", this.finale.asLong());
         tag.putString("FinaleBoss", this.finaleBoss);
         tag.putLong("FinaleTick", this.finaleTick);
+        tag.putLong("FinaleWon", this.finaleWon);
         tag.putInt("Attempts", this.attempts);
         tag.putInt("DefiRank", this.defiRank);
         tag.putLong("BestTicks", this.bestTicks);
@@ -445,6 +449,7 @@ public class GameState extends SavedData {
         this.finale = BlockPos.ZERO;
         this.finaleBoss = "";
         this.finaleTick = 0L;
+        this.finaleWon = 0L;
         setDirty();
     }
 
@@ -492,7 +497,20 @@ public class GameState extends SavedData {
         this.finale = pos;
         this.finaleBoss = boss;
         this.finaleTick = tick;
+        this.finaleWon = 0L;
         setDirty();
+    }
+
+    public long finaleWon() {
+        return this.finaleWon;
+    }
+
+    /** Le boss est tombe : une seule fois, la premiere compte. */
+    public void finaleFallen(long tick) {
+        if (this.finaleWon == 0L && !this.finale.equals(BlockPos.ZERO)) {
+            this.finaleWon = Math.max(1L, tick);
+            setDirty();
+        }
     }
 
     public List<BlockPos> anchors() {
@@ -677,6 +695,7 @@ public class GameState extends SavedData {
         this.finale = BlockPos.ZERO;
         this.finaleBoss = "";
         this.finaleTick = 0L;
+        this.finaleWon = 0L;
         setDirty();
     }
 
@@ -786,6 +805,7 @@ public class GameState extends SavedData {
         this.finale = BlockPos.ZERO;
         this.finaleBoss = "";
         this.finaleTick = 0L;
+        this.finaleWon = 0L;
         setDirty();
     }
 }

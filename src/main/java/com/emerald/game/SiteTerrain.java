@@ -486,7 +486,9 @@ public final class SiteTerrain {
         }
 
         private void clearAbove(int x, int z, int from) {
-            int top = this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 2;
+            // WORLD_SURFACE, et pas MOTION_BLOCKING : une liane n'arrete pas la marche, et le second ne la voyait
+            // pas. Les arbres partis, leurs lianes restaient pendues dans le vide de l'arene (24 dec.)
+            int top = this.level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 2;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int y = from + 1; y <= Math.min(top, from + 200); y++) {
                 BlockState existing = this.level.getBlockState(pos.set(x, y, z));

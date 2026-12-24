@@ -202,6 +202,7 @@ public final class Finale {
                 site != null ? 0 : 48, (x, z) -> farEnough(state, x, z));
         BlockPos center = new BlockPos(flat.x(), flat.y() + 1, flat.z());
         state.beginFinale(center, EntityType.getKey(bossType).toString(), level.getGameTime());
+        tell(level);
 
         GameManager.announce(level, "game.emeraldweapons.rainbow",
                 "game.emeraldweapons.rainbow.sub", 0xB98CFF, END_TITLE_STAY);
@@ -314,7 +315,10 @@ public final class Finale {
         }
         arenaGround = new SiteTerrain.Blend(level, origin.getX() - talus, origin.getZ() - talus, w, d, inside,
                 floorY - 1, talus, origin.getY() - 1);
+        ArenaTheme theme = ArenaTheme.of(EntityType.getKey(bossType).toString());
+        ArenaSkin skin = ArenaSkin.of(theme, volume, origin.asLong());
         arenaPlan = new com.emerald.jak.JakBuilder.Plan(level, volume, origin)
+                .skin(skin)
                 .clear(false)
                 .awaitEntities(true)
                 .beforePlace(world -> clearBox(world, origin, volume))
@@ -322,12 +326,70 @@ public final class Finale {
                 .label("arene du boss")
                 .onDone(report -> {
                     arenaJob = null;
-                    LOGGER.info("Arene de Spargus posee en {} s ; boss en {}", report.seconds(),
-                            perch.toShortString());
+                    int falls = theme.falls ? pour(level, volume, origin, marks.floor()) : 0;
+                    LOGGER.info("Arene de Spargus posee en {} s ({}, {} cellules de coulees, {} colonnes de lave) ; boss en {}",
+                            report.seconds(), theme.id(), skin.veinCount(), falls, perch.toShortString());
                     spawnBoss(level, perch, bossType);
                     spawnGuardsAt(level, posts, GUARDS_AT_START);
                 });
         return true;
+    }
+
+    /** Les chutes de lave : une source prise dans le plafond, la colonne deja formee dessous, sans tique a jouer. */
+    private static int pour(ServerLevel level, com.emerald.jak.JakVolume volume, BlockPos origin, int floor) {
+        List<ArenaSkin.Fall> falls = ArenaSkin.falls(volume, floor);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (ArenaSkin.Fall fall : falls) {
+            for (int y = fall.top(); y >= fall.bottom(); y--) {
+                pos.set(origin.getX() + fall.x(), origin.getY() + y, origin.getZ() + fall.z());
+                level.setBlock(pos, ArenaSkin.falling(y == fall.top()), com.emerald.jak.JakBuilder.FLAGS);
+            }
+        }
+        return falls.size();
+    }
+
+    /** Ce que les joueurs doivent savoir de l'arene, une fois par seconde (GameTicker) et aux moments qui comptent. */
+    static com.emerald.network.ArenaSyncPayload sync(ServerLevel level) {
+        GameState state = GameState.get(level);
+        BlockPos at = state.finale();
+        if (at.equals(BlockPos.ZERO)) {
+            return new com.emerald.network.ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1);
+        }
+        LivingEntity boss = boss(level);
+        int life = boss == null ? -1 : Math.max(0, Math.round(100.0F * boss.getHealth() / boss.getMaxHealth()));
+        BlockPos village = state.village();
+        double dx = at.getX() - village.getX();
+        double dz = at.getZ() - village.getZ();
+        return new com.emerald.network.ArenaSyncPayload(at.asLong(), ArenaTheme.of(state.finaleBoss()).ordinal(),
+                state.finaleTick(), state.finaleWon(), (float) (Math.atan2(dz, dx) + Math.PI / 2), life);
+    }
+
+    /** Tout de suite, sans attendre la seconde suivante. */
+    private static void tell(ServerLevel level) {
+        com.emerald.network.ArenaSyncPayload payload = sync(level);
+        for (ServerPlayer player : level.players()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+        }
+    }
+
+    /** Le boss de l'arene, s'il est charge et vivant ; on ne le cherche que la ou il peut etre. */
+    @Nullable
+    private static LivingEntity bossNow;
+
+    @Nullable
+    static LivingEntity boss(ServerLevel level) {
+        if (bossNow != null && bossNow.isAlive() && bossNow.level() == level && bossNow.getTags().contains(TAG_BOSS)) {
+            return bossNow;
+        }
+        bossNow = null;
+        BlockPos at = GameState.get(level).finale();
+        if (!at.equals(BlockPos.ZERO) && level.isLoaded(at)) {
+            for (LivingEntity found : level.getEntitiesOfClass(LivingEntity.class,
+                    new net.minecraft.world.phys.AABB(at).inflate(110.0), e -> e.isAlive() && e.getTags().contains(TAG_BOSS))) {
+                bossNow = found;
+            }
+        }
+        return bossNow;
     }
 
     /** Le terrain de l'arene par bouchees, puis sa pose. */
@@ -619,6 +681,8 @@ public final class Finale {
         if (state.status() == GameState.Status.RUNNING && !endless) {
             state.finish(true);
         }
+        state.finaleFallen(level.getGameTime());
+        tell(level);
         GameManager.announce(level,
                 endless ? "game.emeraldweapons.cycle.won" : "game.emeraldweapons.won",
                 endless ? "game.emeraldweapons.cycle.won.sub" : "game.emeraldweapons.won.sub",
@@ -682,6 +746,7 @@ public final class Finale {
         }
         hintAt = -1L;
         cycleAt = -1L;
+        bossNow = null;
     }
 
     private static void dissolveGuards(ServerLevel level) {

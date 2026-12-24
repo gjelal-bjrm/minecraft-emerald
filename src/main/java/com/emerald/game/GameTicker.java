@@ -62,8 +62,10 @@ public class GameTicker {
                 state.finale().equals(net.minecraft.core.BlockPos.ZERO)
                         ? 0L : state.finale().asLong(),
                 state.mode().ordinal(), state.cycle(), state.paused());
+        com.emerald.network.ArenaSyncPayload arena = Finale.sync(level);
         for (ServerPlayer player : level.players()) {
             PacketDistributor.sendToPlayer(player, payload);
+            PacketDistributor.sendToPlayer(player, arena);
         }
     }
 }
