@@ -104,6 +104,8 @@ public final class Canvas {
     public double windZ = 0.714;
     /** Rien de ce qui cache ne vient plus pres de l'oeil que cela : le combat reste visible. */
     public double clear = 14;
+    /** La hauteur du sol ou se tient l'oeil : une nappe de brume dort plus bas que lui, jamais sur lui. */
+    public double ground = 100;
     /** Sur combien de blocs, au-dela, elle revient. Les dangers du sol, eux, se voient de tout pres (Strikes). */
     public double fade = 22;
 
@@ -120,6 +122,17 @@ public final class Canvas {
     public final float[] lamps = new float[LAMPS * 8];
     public int lampCount;
 
+    /** Les failles du sol (cahier §134) : place par rapport a l'oeil, sorte, trou, fissures, age, graine, taille, eclat. */
+    public static final int GATES = 8;
+    public static final int GATE = 10;
+    public final float[] gates = new float[GATES * GATE];
+    /** Ce qu'on voit au travers de chacune ; null : une lumiere. Et sous quel ciel : sa lumiere, son horizon, son zenith. */
+    public final Sight[] sights = new Sight[GATES];
+    public final float[] placeLight = {0.62F, 0.56F, 0.80F};
+    public final float[] placeAir = {0.44F, 0.25F, 0.60F};
+    public final float[] placeTop = {0.10F, 0.05F, 0.22F};
+    public int gateCount;
+
     private final float[][] data = new float[5][STRIDE * 256];
     private final int[] count = new int[5];
     private long[] order = new long[256];
@@ -132,8 +145,38 @@ public final class Canvas {
         this.soft = 2;
         this.solid = 0.6F * this.day;
         this.lampCount = 0;
+        this.gateCount = 0;
         this.mood.clear();
         this.mood.sunlit = this.day;
+    }
+
+    /**
+     * Une faille dans l'air, son pied pose en (x, y, z). A donner de la plus lointaine a la plus proche.
+     *
+     * @param kind  0 un lieu utile, 1 un repaire, 2 le ciel, 3 le retour
+     * @param open  le trou, de 0 a 1 ; « crack » les fissures ; « flash » l'instant ou elle cede
+     * @param age   depuis combien de secondes elle est ouverte
+     * @param tall  1 : quatre blocs et demi de haut
+     * @param sight ce qu'on voit au travers, ou null
+     */
+    public void gate(int kind, double x, double y, double z, double open, double crack, double flash, double age, double seed, double tall,
+                     Sight sight) {
+        if (this.gateCount >= GATES || open < 0.004 && crack < 0.004) {
+            return;
+        }
+        this.sights[this.gateCount] = sight;
+        int i = this.gateCount++ * GATE;
+        float[] d = this.gates;
+        d[i] = (float) (x - this.ex);
+        d[i + 1] = (float) (y + 2.12 * tall - this.ey);
+        d[i + 2] = (float) (z - this.ez);
+        d[i + 3] = kind;
+        d[i + 4] = (float) open;
+        d[i + 5] = (float) crack;
+        d[i + 6] = (float) age;
+        d[i + 7] = (float) seed;
+        d[i + 8] = (float) tall;
+        d[i + 9] = (float) flash;
     }
 
     /** Une lumiere qui eclaire vraiment la roche, les murs et les creatures autour d'elle. */

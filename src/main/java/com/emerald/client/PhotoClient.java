@@ -36,6 +36,24 @@ public final class PhotoClient {
     private PhotoClient() {
     }
 
+    /**
+     * SANS FENETRE. Les prises s'ouvraient par-dessus ce que le joueur faisait sur son ordinateur ; l'image se dessine aussi
+     * bien dans une fenetre cachee.
+     */
+    @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    static final class Hidden {
+
+        private Hidden() {
+        }
+
+        @SubscribeEvent
+        public static void onSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+            if (PhotoAutomaton.enabled()) {
+                event.enqueueWork(() -> GLFW.glfwHideWindow(Minecraft.getInstance().getWindow().getWindow()));
+            }
+        }
+    }
+
     /** Les ailes +20 et leur effet tiennent dans l'image : la camera recule. */
     @SubscribeEvent
     public static void onDistance(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
@@ -190,6 +208,10 @@ public final class PhotoClient {
         }
         if (burst >= 0) {
             // LA RAFALE (« _rafale ») : une image toutes les deux tiques, pour voir bouger les ailes
+            if (burstTicks % 4 == 0 && wanted.startsWith("p")) {
+                LOGGER.info("photos : image {}, le joueur en {}, elan {}, vol {}, sans poids {}", burst, mc.player.position(),
+                        mc.player.getDeltaMovement(), mc.player.getAbilities().flying, mc.player.isNoGravity());
+            }
             if (++burstTicks % PhotoAutomaton.burstStep() == 0) {
                 Screenshot.grab(mc.gameDirectory, String.format(java.util.Locale.ROOT, "%s_%02d.png", wanted, burst),
                         mc.getMainRenderTarget(), message -> { });

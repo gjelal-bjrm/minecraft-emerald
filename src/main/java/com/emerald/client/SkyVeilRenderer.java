@@ -77,7 +77,7 @@ public final class SkyVeilRenderer {
             // quadrille au loin. Son noir est l'Obscurite, dosee par EclipseClient.darkness.
             return;
         }
-        float[] veil = WeatherClient.veilFor(w, mc.level.getGameTime() + partial);
+        float[] veil = WeatherSky.paints(w) ? null : WeatherClient.veilFor(w, mc.level.getGameTime() + partial);
         if (veil == null) {
             return;
         }

@@ -19,6 +19,9 @@ import static org.lwjgl.opengl.GL33C.*;
  * Cinq temps : ou est chaque chose ; ce qui courbe l'image ; le phenomene, dans une image a part qui depasse le blanc ;
  * son halo ; et tout compose sur l'image du jeu.
  *
+ * LES METEOS (cahier §134) y ajoutent un ciel PEINT par la carte graphique, point par point : des nuages en volume, une
+ * dechirure, une aurore. Il se calcule a mi-taille puis se lisse, et se pose derriere le decor.
+ *
  * AUCUNE CLASSE DE MINECRAFT : le banc d'essai (tools/ArenaBench.java) fait tourner ce moteur-ci, hors du jeu, sur des images
  * relevees dans le jeu. Ce que le jeu garde en memoire (textures, melange) passe par « Host ».
  */
@@ -31,6 +34,9 @@ public final class Stage {
 
         /** Lie une texture a une unite, en tenant a jour les notes du jeu. */
         void texture(int unit, int id);
+
+        /** Lie une image en volume a une unite, sans toucher a l'image plate qu'elle porte. */
+        void volume(int unit, int id);
 
         /** Le melange : (un, un moins l'opacite), (un, un), ou aucun. */
         void blend(boolean over, boolean add);
@@ -53,9 +59,12 @@ public final class Stage {
         public float veil = 1.0e9F;
         /** Du monde (par rapport a l'oeil) a l'ecran, en colonnes. */
         public final float[] see = new float[16];
-        /** Les deux planches. */
+        /** Les deux planches, et celle des blocs du jeu. */
         public int mass;
         public int light;
+        public int blocks;
+        /** La planche des coffres, pour celui qu'on voit au fond d'une salle. */
+        public int chests;
     }
 
     private static final class Program {
@@ -139,6 +148,21 @@ public final class Stage {
     private Program down;
     private Program up;
     private Program compose;
+    private Program noise;
+    private Program blur;
+    private Program sparkle;
+    private Program shafts;
+    private Program rain;
+    /** Les failles du sol : leur dessin, et de combien elles decalent le paysage. */
+    private Program portal;
+    private Program bend;
+    /** Le passage d'une faille : la derniere image d'avant, en eclats. */
+    private Program brise;
+    private final Target before = new Target(GL_RGBA8, true);
+    /** Les ciels peints, compiles une fois : « dechirure », « dechirure+ » sa seconde passe ; null : refuse. */
+    private final Map<String, Program> paints = new HashMap<>();
+    /** Le grain des nuages, un cube de 128. */
+    private int grain;
     private int vao;
     private int screenVao;
     private int vertices;
@@ -150,6 +174,12 @@ public final class Stage {
     private final Target bent;
     private final Target layer;
     private final Target[] bloom = new Target[BLOOMS];
+    /** Le ciel peint : a mi-taille, lisse, puis ses aretes a pleine taille ; et les rayons qui en tombent. */
+    private final Target rough;
+    private final Target heaven;
+    private final Target crisp;
+    private final Target rays;
+    private final Target beams;
 
     /** La taille de l'image du phenomene, en part de l'ecran. */
     public float scale = 1;
@@ -163,6 +193,11 @@ public final class Stage {
         for (int i = 0; i < BLOOMS; i++) {
             this.bloom[i] = new Target(GL_R11F_G11F_B10F, true);
         }
+        this.rough = new Target(GL_RGBA16F, true);
+        this.heaven = new Target(GL_RGBA16F, true);
+        this.crisp = new Target(GL_RGBA16F, true);
+        this.rays = new Target(GL_R11F_G11F_B10F, true);
+        this.beams = new Target(GL_R11F_G11F_B10F, true);
     }
 
     // ---------------------------------------------------------------- les programmes
@@ -175,6 +210,15 @@ public final class Stage {
         this.down = link("screen.vsh", "down.fsh");
         this.up = link("screen.vsh", "up.fsh");
         this.compose = link("compose.vsh", "compose.fsh");
+        this.noise = link("screen.vsh", "noise.fsh");
+        this.blur = link("screen.vsh", "blur.fsh");
+        this.sparkle = link("screen.vsh", "sparkle.fsh");
+        this.shafts = link("screen.vsh", "shafts.fsh");
+        this.rain = link("screen.vsh", "rain.fsh");
+        this.portal = link("portal.vsh", "portal.fsh");
+        this.bend = join("portal.vsh", compile(GL_VERTEX_SHADER, "portal.vsh"), "portal.fsh BEND", source(GL_FRAGMENT_SHADER, "portal.fsh BEND",
+                this.host.text("portal.fsh").replaceFirst("#version 150 core", "#version 150 core\n#define BEND")));
+        this.brise = link("brise.vsh", "brise.fsh");
         this.vao = glGenVertexArrays();
         this.screenVao = glGenVertexArrays();
         this.vertices = glGenBuffers();
@@ -193,11 +237,74 @@ public final class Stage {
         glVertexAttribPointer(3, 3, GL_FLOAT, false, step, 36L);
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
+        seed();
+    }
+
+    private static final int GRAIN = 128;
+
+    /** Le grain des nuages : 128 tranches dessinees une fois. */
+    private void seed() {
+        this.grain = glGenTextures();
+        this.host.volume(6, this.grain);
+        glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, GRAIN, GRAIN, GRAIN, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAX_LEVEL, 0);
+        this.host.volume(6, 0);
+        int frame = glGenFramebuffers();
+        glBindFramebuffer(GL_FRAMEBUFFER, frame);
+        glViewport(0, 0, GRAIN, GRAIN);
+        this.host.blend(false, false);
+        glBindVertexArray(this.screenVao);
+        glUseProgram(this.noise.id);
+        for (int i = 0; i < GRAIN; i++) {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, this.grain, 0, i);
+            glUniform1f(this.noise.at("uSlice"), (i + 0.5F) / GRAIN);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+        glDeleteFramebuffers(frame);
+        glBindVertexArray(0);
+        glUseProgram(0);
+    }
+
+    /**
+     * Prepare un ciel peint avant qu'on en ait besoin : la carte met parfois une demi-seconde a compiler un programme, et ce serait
+     * en plein milieu de la meteo.
+     */
+    public void warm(String paint, boolean fine) {
+        paint(paint, false);
+        if (fine) {
+            paint(paint, true);
+        }
+    }
+
+    private Program paint(String name, boolean fine) {
+        String key = fine ? name + "+" : name;
+        if (!this.paints.containsKey(key)) {
+            Program p = null;
+            try {
+                String head = this.host.text("sky.glsl");
+                if (fine) {
+                    head = head.replaceFirst("#version 150 core", "#version 150 core\n#define FINE");
+                }
+                p = join("screen.vsh", compile(GL_VERTEX_SHADER, "screen.vsh"), name, source(GL_FRAGMENT_SHADER, name, head + "\n#line 1\n" + this.host.text(name + ".fsh")));
+            } catch (IOException e) {
+                // un ciel refuse par la carte : les autres vivent, celui-ci garde le degrade simple
+                System.err.println("[emeraldweapons] ciel « " + key + " » : " + e.getMessage());
+            }
+            this.paints.put(key, p);
+        }
+        return this.paints.get(key);
     }
 
     private Program link(String vertex, String fragment) throws IOException {
-        int v = compile(GL_VERTEX_SHADER, vertex);
-        int f = compile(GL_FRAGMENT_SHADER, fragment);
+        return join(vertex, compile(GL_VERTEX_SHADER, vertex), fragment, compile(GL_FRAGMENT_SHADER, fragment));
+    }
+
+    private Program join(String vertex, int v, String fragment, int f) throws IOException {
         int id = glCreateProgram();
         glAttachShader(id, v);
         glAttachShader(id, f);
@@ -215,8 +322,12 @@ public final class Stage {
     }
 
     private int compile(int type, String name) throws IOException {
+        return source(type, name, this.host.text(name));
+    }
+
+    private int source(int type, String name, String text) throws IOException {
         int id = glCreateShader(type);
-        glShaderSource(id, this.host.text(name));
+        glShaderSource(id, text);
         glCompileShader(id);
         if (glGetShaderi(id, GL_COMPILE_STATUS) == GL_FALSE) {
             throw new IOException(name + " : " + glGetShaderInfoLog(id));
@@ -260,12 +371,14 @@ public final class Stage {
         glUniform2f(this.away.at("uSpread"), 1 / row(f.see, 0), 1 / row(f.see, 1));
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
+        Target air = heaven(c, f, seconds);
         load(c);
         int bends = c.count(Canvas.WARP);
         int images = c.count(Canvas.VEIL) + c.count(Canvas.BACK) + c.count(Canvas.MASS) + c.count(Canvas.FRONT);
 
         // ce qui courbe l'image
-        if (bends > 0) {
+        boolean bent1 = bends > 0 || c.gateCount > 0;
+        if (bent1) {
             this.bent.fit(f.width / 2, f.height / 2).open();
             glClearColor(0, 0, 0, 0);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -276,15 +389,19 @@ public final class Stage {
             sampler(this.warp, "uAway", 0, this.world.texture);
             glUniform2f(this.warp.at("uPixel"), 1F / this.bent.w, 1F / this.bent.h);
             glUniform1f(this.warp.at("uTime"), seconds);
-            glDrawElements(GL_TRIANGLES, bends * 6, GL_UNSIGNED_INT, (long) images * 24);
+            if (bends > 0) {
+                glDrawElements(GL_TRIANGLES, bends * 6, GL_UNSIGNED_INT, (long) images * 24);
+            }
+            gates(this.bend, c, f, this.bent, seconds);
         }
 
         // le phenomene
         this.layer.fit(Math.round(f.width * this.scale), Math.round(f.height * this.scale)).open();
         glClearColor(0, 0, 0, 0);
         glClear(GL_COLOR_BUFFER_BIT);
+        this.host.blend(true, false);
+        gates(this.portal, c, f, this.layer, seconds);
         if (images > 0) {
-            this.host.blend(true, false);
             glBindVertexArray(this.vao);
             glUseProgram(this.image.id);
             glUniformMatrix4fv(this.image.at("uSee"), false, f.see);
@@ -294,8 +411,12 @@ public final class Stage {
             glUniform2f(this.image.at("uPixel"), 1F / this.layer.w, 1F / this.layer.h);
             glDrawElements(GL_TRIANGLES, images * 6, GL_UNSIGNED_INT, 0L);
         }
+        if (c.mood.rain > 0.004F) {
+            shower(c, seconds);
+        }
 
-        halo(f);
+        halo(f, c.mood.inside > 0.004 ? air : null, c);
+        boolean beaming = air != null && beam(c, f, air);
 
         // le tout, sur l'image du jeu
         glBindFramebuffer(GL_FRAMEBUFFER, f.target);
@@ -308,16 +429,27 @@ public final class Stage {
         sampler(p, "uAway", 1, this.world.texture);
         sampler(p, "uLayer", 2, this.layer.texture);
         sampler(p, "uBloom", 3, this.bloom[0].texture);
-        sampler(p, "uWarp", 4, bends > 0 ? this.bent.texture : 0);
+        sampler(p, "uWarp", 4, bent1 ? this.bent.texture : 0);
         sampler(p, "uBroad", 5, this.bloom[BLOOMS - 1].texture);
-        glUniform1f(p.at("uHasWarp"), bends > 0 ? 1 : 0);
+        glUniform1f(p.at("uHasWarp"), bent1 ? 1 : 0);
         glUniformMatrix3fv(p.at("uBack"), false, this.back);
         glUniform3f(p.at("uEye"), (float) c.ex, (float) c.ey, (float) c.ez);
         glUniform2f(p.at("uPixel"), 1F / f.width, 1F / f.height);
         glUniform1f(p.at("uTime"), seconds);
         glUniform1f(p.at("uGlare"), 1);
         Mood m = c.mood;
+        sampler(p, "uHeaven", 6, air == null ? 0 : air.texture);
+        sampler(p, "uBeams", 7, beaming ? this.beams.texture : 0);
+        glUniform2f(p.at("uPainted"), air == null ? 0 : 1, beaming ? 1 : 0);
+        glUniform3f(p.at("uShaftIs"), m.shaft[0], m.shaft[1], m.shaft[2]);
+        glUniform3f(p.at("uHaze"), m.hazeFrom, m.skyFrom, m.skyTo);
+        glUniform3f(p.at("uShut"), m.shutFrom, m.shutTo, m.shut);
+        glUniform1f(p.at("uMistBase"), m.mistBase);
+        glUniform3f(p.at("uKeyAt"), m.keyAt[0], m.keyAt[1], m.keyAt[2]);
+        glUniform3f(p.at("uKeyIs"), m.key[0], m.key[1], m.key[2]);
+        glUniform1f(p.at("uLampReach"), m.lampReach);
         glUniform1f(p.at("uInside"), (float) m.inside);
+        glUniform1f(p.at("uHome"), (float) m.home);
         glUniform4f(p.at("uFog"), m.fog[0], m.fog[1], m.fog[2], m.thick);
         glUniform4f(p.at("uMist"), m.mist[0], m.mist[1], m.mist[2], m.mistK);
         glUniform1f(p.at("uMistTop"), m.mistTop);
@@ -330,15 +462,13 @@ public final class Stage {
         glUniform3f(p.at("uTint"), m.tint[0], m.tint[1], m.tint[2]);
         glUniform3f(p.at("uShade"), m.shade[0], m.shade[1], m.shade[2]);
         glUniform3f(p.at("uFlash"), m.flash[0], m.flash[1], m.flash[2]);
-        glUniform1i(p.at("uLamps"), c.lampCount);
-        for (int i = 0; i < c.lampCount; i++) {
-            int o = i * 8;
-            glUniform4f(p.at("uLampAt[" + i + "]"), c.lamps[o], c.lamps[o + 1], c.lamps[o + 2], c.lamps[o + 3]);
-            glUniform4f(p.at("uLampIs[" + i + "]"), c.lamps[o + 4], c.lamps[o + 5], c.lamps[o + 6], 0);
-        }
+        lamps(p, c);
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        for (int i = 5; i >= 0; i--) {
+        this.host.volume(6, 0);
+        this.host.volume(4, 0);
+        this.host.volume(3, 0);
+        for (int i = 7; i >= 0; i--) {
             this.host.texture(i, 0);
         }
         glBindVertexArray(0);
@@ -346,7 +476,203 @@ public final class Stage {
         glUseProgram(0);
     }
 
-    private void halo(Frame f) {
+    private void lamps(Program p, Canvas c) {
+        glUniform1i(p.at("uLamps"), c.lampCount);
+        for (int i = 0; i < c.lampCount; i++) {
+            int o = i * 8;
+            glUniform4f(p.at("uLampAt[" + i + "]"), c.lamps[o], c.lamps[o + 1], c.lamps[o + 2], c.lamps[o + 3]);
+            glUniform4f(p.at("uLampIs[" + i + "]"), c.lamps[o + 4], c.lamps[o + 5], c.lamps[o + 6], 0);
+        }
+    }
+
+    /** Le ciel peint du moment, ou null. */
+    private Target heaven(Canvas c, Frame f, float seconds) {
+        Mood m = c.mood;
+        if (m.paint == null || m.inside < 0.004) {
+            return null;
+        }
+        Program p = paint(m.paint, false);
+        if (p == null) {
+            return null;
+        }
+        this.host.blend(false, false);
+        glBindVertexArray(this.screenVao);
+        this.rough.fit(f.width / 2, f.height / 2).open();
+        brush(p, c, this.rough, seconds);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        this.heaven.fit(f.width / 2, f.height / 2).open();
+        glUseProgram(this.blur.id);
+        sampler(this.blur, "uFrom", 0, this.rough.texture);
+        glUniform2f(this.blur.at("uPixel"), 1F / this.rough.w, 1F / this.rough.h);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        Program more = m.fine ? paint(m.paint, true) : null;
+        if (more == null) {
+            return this.heaven;
+        }
+        this.crisp.fit(f.width, f.height).open();
+        brush(more, c, this.crisp, seconds);
+        sampler(more, "uSoft", 1, this.heaven.texture);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        return this.crisp;
+    }
+
+    private void brush(Program p, Canvas c, Target on, float seconds) {
+        glUseProgram(p.id);
+        this.host.volume(6, this.grain);
+        glUniform1i(p.at("uNoise"), 6);
+        sampler(p, "uAway", 0, this.world.texture);
+        glUniformMatrix3fv(p.at("uBack"), false, this.back);
+        glUniform3f(p.at("uEye"), (float) c.ex, (float) c.ey, (float) c.ez);
+        glUniform2f(p.at("uPixel"), 1F / on.w, 1F / on.h);
+        glUniform1f(p.at("uTime"), seconds);
+        glUniform3f(p.at("uSunAt"), (float) c.sunX, (float) c.sunY, (float) c.sunZ);
+        glUniform3f(p.at("uSunIs"), c.sun[0], c.sun[1], c.sun[2]);
+        glUniform3f(p.at("uSkyIs"), c.sky[0], c.sky[1], c.sky[2]);
+        glUniform4fv(p.at("uKnob"), c.mood.knobs);
+        lamps(p, c);
+    }
+
+    /** Les failles, de la plus lointaine a la plus proche, chacune tournee vers l'oeil autour de la verticale. */
+    private void gates(Program p, Canvas c, Frame f, Target on, float seconds) {
+        if (c.gateCount == 0) {
+            return;
+        }
+        glBindVertexArray(this.screenVao);
+        glUseProgram(p.id);
+        this.host.volume(6, this.grain);
+        glUniform1i(p.at("uNoise"), 6);
+        sampler(p, "uAway", 0, this.world.texture);
+        glUniformMatrix4fv(p.at("uSee"), false, f.see);
+        glUniform2f(p.at("uPixel"), 1F / on.w, 1F / on.h);
+        glUniform2f(p.at("uScale"), 0.5F * row(f.see, 0), 0.5F * row(f.see, 1));
+        glUniform1f(p.at("uTime"), seconds);
+        // chaque sorte de texture a son numero, meme vide : deux sortes sur le meme, et la carte refuse de dessiner
+        sampler(p, "uAtlas", 1, f.blocks);
+        glUniform1i(p.at("uKinds"), 2);
+        glUniform1i(p.at("uPlace"), 3);
+        glUniform1i(p.at("uShine"), 4);
+        sampler(p, "uChests", 5, f.chests);
+        glUniform3f(p.at("uDayIs"), c.placeLight[0], c.placeLight[1], c.placeLight[2]);
+        glUniform3f(p.at("uAirIs"), c.placeAir[0], c.placeAir[1], c.placeAir[2]);
+        glUniform3f(p.at("uTopIs"), c.placeTop[0], c.placeTop[1], c.placeTop[2]);
+        for (int i = 0; i < c.gateCount; i++) {
+            Sight sight = f.blocks == 0 ? null : c.sights[i];
+            glUniform1f(p.at("uSight"), sight == null ? 0 : 1);
+            if (sight != null) {
+                sight.open(this.host);
+                this.host.texture(2, sight.table);
+                this.host.volume(3, sight.place);
+                this.host.volume(4, sight.shine);
+                glUniform3f(p.at("uFoot"), sight.x, sight.y, sight.z);
+                glUniform2f(p.at("uTurn"), (float) Math.cos(sight.turn), (float) Math.sin(sight.turn));
+                glUniform3f(p.at("uBox"), sight.wide, sight.tall, sight.wide);
+                glUniform2f(p.at("uGain"), sight.gain, sight.outside ? 1 : 0);
+            }
+            int o = i * Canvas.GATE;
+            float[] d = c.gates;
+            float n = (float) Math.max(1.0e-3, Math.sqrt(d[o] * d[o] + d[o + 2] * d[o + 2]));
+            glUniform3f(p.at("uAt"), d[o], d[o + 1], d[o + 2]);
+            glUniform3f(p.at("uRight"), -d[o + 2] / n, 0, d[o] / n);
+            glUniform1f(p.at("uKind"), d[o + 3]);
+            glUniform1f(p.at("uOpen"), d[o + 4]);
+            glUniform1f(p.at("uCrack"), d[o + 5]);
+            glUniform1f(p.at("uAge"), d[o + 6]);
+            glUniform1f(p.at("uSeed"), d[o + 7]);
+            glUniform1f(p.at("uTall"), d[o + 8]);
+            glUniform1f(p.at("uFlash"), d[o + 9]);
+            glUniform1f(p.at("uHalf"), 3.9F * d[o + 8]);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
+    /** Garde l'image finie : si l'on passe la faille maintenant, c'est elle qui se brisera. */
+    public void keep(Frame f) {
+        this.before.fit(f.width, f.height);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, f.target);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this.before.frame);
+        glBlitFramebuffer(0, 0, f.width, f.height, 0, 0, f.width, f.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        this.host.texture(0, 0);
+    }
+
+    /** L'image gardee se brise par-dessus la nouvelle ; « gone » : de 0 a 1. */
+    public void shatter(Frame f, float gone, float r, float g, float b) {
+        if (this.before.frame == 0) {
+            return;
+        }
+        glBindSampler(0, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, f.target);
+        glViewport(0, 0, f.width, f.height);
+        this.host.blend(true, false);
+        glBindVertexArray(this.screenVao);
+        Program p = this.brise;
+        glUseProgram(p.id);
+        sampler(p, "uScene", 0, this.before.texture);
+        glUniform1f(p.at("uGone"), gone);
+        glUniform1f(p.at("uWide"), f.width / (float) f.height);
+        glUniform3f(p.at("uTint"), r, g, b);
+        glDrawArrays(GL_TRIANGLES, 0, 17 * 10 * 6);
+        this.host.texture(0, 0);
+        glBindVertexArray(0);
+        glUseProgram(0);
+    }
+
+    /** La pluie, devant tout ce qui est plus loin qu'elle. */
+    private void shower(Canvas c, float seconds) {
+        Mood m = c.mood;
+        Program p = this.rain;
+        this.host.blend(true, false);
+        glBindVertexArray(this.screenVao);
+        glUseProgram(p.id);
+        sampler(p, "uAway", 0, this.world.texture);
+        glUniformMatrix3fv(p.at("uBack"), false, this.back);
+        glUniform3f(p.at("uEye"), (float) c.ex, (float) c.ey, (float) c.ez);
+        glUniform1f(p.at("uTime"), seconds);
+        glUniform1f(p.at("uRain"), m.rain);
+        glUniform4f(p.at("uFall"), m.rainX, -m.rainFall, m.rainZ, m.rainPrism);
+        glUniform3f(p.at("uTint"), m.rainTint[0], m.rainTint[1], m.rainTint[2]);
+        glUniform3f(p.at("uFlash"), m.flash[0], m.flash[1], m.flash[2]);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    /** Des rayons coulent d'un point du ciel entre les cimes : vrai s'il est assez pres de l'image pour qu'on les voie. */
+    private boolean beam(Canvas c, Frame f, Target air) {
+        Mood m = c.mood;
+        if (m.shaft[0] + m.shaft[1] + m.shaft[2] < 0.004F) {
+            return false;
+        }
+        float[] s = f.see;
+        float x = s[0] * m.shaftAt[0] + s[4] * m.shaftAt[1] + s[8] * m.shaftAt[2];
+        float y = s[1] * m.shaftAt[0] + s[5] * m.shaftAt[1] + s[9] * m.shaftAt[2];
+        float w = s[3] * m.shaftAt[0] + s[7] * m.shaftAt[1] + s[11] * m.shaftAt[2];
+        if (w <= 0.05F) {
+            return false;
+        }
+        float u = x / w * 0.5F + 0.5F;
+        float v = y / w * 0.5F + 0.5F;
+        double out = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5));
+        float shown = (float) (Canvas.smooth(1.9, 0.75, out) * Canvas.smooth(0.05, 0.35, w));
+        if (shown < 0.01F) {
+            return false;
+        }
+        this.host.blend(false, false);
+        glBindVertexArray(this.screenVao);
+        this.rays.fit(f.width / 4, f.height / 4).open();
+        glUseProgram(this.shafts.id);
+        sampler(this.shafts, "uAway", 0, this.world.texture);
+        sampler(this.shafts, "uHeaven", 1, air.texture);
+        glUniform2f(this.shafts.at("uFrom"), u, v);
+        glUniform1f(this.shafts.at("uForce"), shown);
+        glUniform1f(this.shafts.at("uWide"), (float) f.width / f.height);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        this.beams.fit(f.width / 4, f.height / 4).open();
+        glUseProgram(this.blur.id);
+        sampler(this.blur, "uFrom", 0, this.rays.texture);
+        glUniform2f(this.blur.at("uPixel"), 1F / this.rays.w, 1F / this.rays.h);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        return true;
+    }
+
+    private void halo(Frame f, Target air, Canvas c) {
         glBindVertexArray(this.screenVao);
         this.host.blend(false, false);
         glUseProgram(this.down.id);
@@ -357,6 +683,20 @@ public final class Stage {
             w /= 2;
             h /= 2;
             this.bloom[i].fit(w, h).open();
+            if (i == 1 && air != null) {
+                // ce qui eblouit dans le ciel peint fait un halo, lui aussi
+                this.bloom[0].open();
+                this.host.blend(false, true);
+                glUseProgram(this.sparkle.id);
+                sampler(this.sparkle, "uHeaven", 0, air.texture);
+                sampler(this.sparkle, "uAway", 1, this.world.texture);
+                glUniform2f(this.sparkle.at("uPixel"), 1F / this.world.w, 1F / this.world.h);
+                glUniform1f(this.sparkle.at("uInside"), (float) c.mood.inside);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                this.host.blend(false, false);
+                glUseProgram(this.down.id);
+                this.bloom[1].open();
+            }
             sampler(this.down, "uFrom", 0, from.texture);
             glUniform2f(this.down.at("uPixel"), 1F / from.w, 1F / from.h);
             glUniform1f(this.down.at("uFirst"), i == 0 ? 1 : 0);
@@ -458,11 +798,21 @@ public final class Stage {
         for (Target t : this.bloom) {
             t.free();
         }
-        for (Program p : new Program[]{this.image, this.warp, this.away, this.down, this.up, this.compose}) {
+        for (Target t : new Target[]{this.rough, this.heaven, this.crisp, this.rays, this.beams}) {
+            t.free();
+        }
+        for (Program p : new Program[]{this.image, this.warp, this.away, this.down, this.up, this.compose, this.noise, this.blur, this.sparkle, this.shafts, this.rain, this.portal, this.bend, this.brise}) {
             if (p != null) {
                 glDeleteProgram(p.id);
             }
         }
+        for (Program p : this.paints.values()) {
+            if (p != null) {
+                glDeleteProgram(p.id);
+            }
+        }
+        this.paints.clear();
+        glDeleteTextures(this.grain);
         glDeleteVertexArrays(this.vao);
         glDeleteVertexArrays(this.screenVao);
         glDeleteBuffers(this.vertices);

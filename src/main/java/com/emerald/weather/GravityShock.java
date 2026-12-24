@@ -53,6 +53,11 @@ public final class GravityShock {
         falling.clear();
     }
 
+    /** Pour les essais : le prochain choc s'annonce tout de suite. */
+    public static void debugSoon(ServerLevel level) {
+        shockAt = level.getGameTime() + WARN + 1;
+    }
+
     static void clear() {
         shockAt = -1;
         heavyUntil = 0;
@@ -115,7 +120,8 @@ public final class GravityShock {
 
     /** Plaque au sol qui est en l'air. Rend la part de vie qu'il paiera, zero s'il a les pieds par terre. */
     public static float slam(ServerLevel level, LivingEntity entity) {
-        if (entity.onGround() || entity.isInWater() || entity.isPassenger() || falling.containsKey(entity.getUUID())
+        // qui redescend d'une faille bleue est porte : le ciel l'a pris, il le repose (Rifts)
+        if (entity.onGround() || entity.isInWater() || entity.isPassenger() || falling.containsKey(entity.getUUID()) || Rifts.aloft(entity)
                 || entity instanceof ServerPlayer player && (player.isCreative() || player.isSpectator())) {
             return 0.0F;
         }

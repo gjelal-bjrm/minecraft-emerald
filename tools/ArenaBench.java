@@ -1,5 +1,6 @@
 import com.emerald.client.arena.*;
 import com.emerald.client.arena.Canvas;
+import com.emerald.client.meteo.*;
 import com.emerald.game.ArenaPaths;
 
 import java.awt.*;
@@ -54,7 +55,10 @@ public class ArenaBench {
     static int sheet(String file) throws IOException {
         BufferedImage i = ImageIO.read(new File(file));
         int w = i.getWidth(), h = i.getHeight();
-        int[] px = i.getRGB(0, 0, w, h, null, 0, w);
+        return levels(i.getRGB(0, 0, w, h, null, 0, w), w, h);
+    }
+
+    static int levels(int[] px, int w, int h) {
         int id = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, id);
         for (int level = 0; level <= 6; level++) {
@@ -114,6 +118,19 @@ public class ArenaBench {
         }
     }
 
+    /** Un lieu releve : les memes nombres que dans le jeu. */
+    static Sight sight(String path) throws IOException {
+        ByteBuffer b = read(Path.of(path));
+        int wide = b.getInt(), tall = b.getInt();
+        float x = b.getFloat(), y = b.getFloat(), z = b.getFloat(), turn = b.getFloat();
+        byte[] cells = new byte[wide * tall * wide], light = new byte[cells.length];
+        b.get(cells).get(light);
+        float[] kinds = new float[Sight.KINDS * Sight.ROWS * 4];
+        for (int i = 0; i < kinds.length; i++) kinds[i] = b.getFloat();
+        MemoryUtil.memFree(b);
+        return new Sight(wide, tall, x, y, z, turn, cells, light, kinds);
+    }
+
     /** La lumiere du moment : la meme formule que client/ArenaSky. */
     static void daylight(Canvas c, float angle, float wind) { Daylight.set(c, angle, 0, wind); }
 
@@ -169,14 +186,57 @@ public class ArenaBench {
         Stage stage = new Stage(new Stage.Host() {
             public String text(String name) throws IOException { return Files.readString(Path.of(res + "shaders/arena/" + name)); }
             public void texture(int unit, int id) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_2D, id); }
+            public void volume(int unit, int id) { glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(GL_TEXTURE_3D, id); }
             public void blend(boolean over, boolean add) {
                 if (over || add) { glEnable(GL_BLEND); glBlendFunc(GL_ONE, over ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE); } else glDisable(GL_BLEND);
             }
         });
         stage.open();
         if (System.getenv("ECHELLE") != null) stage.scale = Float.parseFloat(System.getenv("ECHELLE"));
+        // les lieux vus au travers des failles, releves par le jeu (EMERALDWEAPONS_LIEUX=1) ; LIEUX=a,b,c choisit lesquels
+        List<Sight> places = new ArrayList<>();
+        int[] blocks = {0, 0};
+        if (System.getenv("LIEUX") != null) {
+            for (String name : System.getenv("LIEUX").split(",")) places.add(name.equals("-") ? null : sight("run/arene/" + name + ".bin"));
+            for (int k = 0; k < 2; k++) {
+                Path file = Path.of("run/arene/" + (k == 0 ? "planche" : "coffres") + ".bin");
+                if (!java.nio.file.Files.exists(file)) continue;
+                ByteBuffer b = read(file);
+                int w = b.getInt(), h = b.getInt();
+                int[] px = new int[w * h];
+                for (int i = 0; i < px.length; i++) { int r = b.get() & 255, g = b.get() & 255, bl = b.get() & 255, a = b.get() & 255; px[i] = a << 24 | r << 16 | g << 8 | bl; }
+                MemoryUtil.memFree(b);
+                blocks[k] = levels(px, w, h);
+            }
+        }
         Map<String, Phenomenon> scenes = new HashMap<>();
         scenes.put("eruption", new Eruption()); scenes.put("abime", new Abyss()); scenes.put("forge", new Foundry()); scenes.put("cyclone", new Cyclone());
+        Map<String, Phenomenon> skies = new HashMap<>();
+        skies.put("dechirure", new Tear());
+        // quatre failles devant l'oeil, a six, dix, seize et vingt-six blocs ; « croissance » : leur age en part de deux secondes
+        skies.put("failles", (c, time, grow, rage, fall) -> {
+            double[] look = {c.mood.key[0], c.mood.key[1], c.mood.key[2]};
+            c.mood.key[0] = c.mood.key[1] = c.mood.key[2] = 0;
+            c.mood.inside = 0;
+            double[][] at = {{26, 5}, {16, -5.5}, {11, 3.2}, {6.5, -1.9}};
+            int[] kind = {3, 2, 1, 0};
+            for (int i = 0; i < 4; i++) {
+                double x = c.ex + look[0] * at[i][0] - look[2] * at[i][1];
+                double z = c.ez + look[2] * at[i][0] + look[0] * at[i][1];
+                double age = grow * 2 + (grow >= 1 ? time % 40 + 3 : 0);
+                Gates.draw(c, kind[i], x, c.ey + look[1] - 1.75, z, age, age - 0.6, fall > 0 ? 1 - fall : 99, 0.137 * (i + 1), 1, places.isEmpty() ? null : places.get(i % places.size()));
+            }
+        });
+        // une seule, tout pres : « colere » choisit le lieu, « chute » a combien de blocs
+        skies.put("lieu", (c, time, grow, rage, fall) -> {
+            double[] look = {c.mood.key[0], c.mood.key[1], c.mood.key[2]};
+            c.mood.key[0] = c.mood.key[1] = c.mood.key[2] = 0;
+            c.mood.inside = 0;
+            double far = fall <= 0 ? 2.6 : fall;
+            int kind = (int) rage % 10;
+            Gates.draw(c, kind, c.ex + look[0] * far, c.ey - 1.75, c.ez + look[2] * far, 20, 20, 99, 0.137 * (kind + 1), 1, places.isEmpty() ? null : places.get((int) rage / 10));
+        });
+        scenes.putAll(skies);
         String out = args[0];
         int cols = Integer.parseInt(args[1]), width = Integer.parseInt(args[2]);
         List<BufferedImage> cells = new ArrayList<>();
@@ -202,14 +262,19 @@ public class ArenaBench {
                 glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
                 glBlitFramebuffer(0, 0, shot.f.width, shot.f.height, 0, 0, shot.f.width, shot.f.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
                 shot.f.target = to;
+                shot.f.blocks = blocks[0];
+                shot.f.chests = blocks[1];
                 String[] with = s[1].split("\\+");
                 Phenomenon scene = scenes.get(with[0]);
                 double cpu = 0;
                 for (int warm = 0; warm < WARM; warm++) {
                     long t0 = System.nanoTime();
                     daylight(c, shot.sun, shot.wind);
-                    c.begin(shot.ex, shot.ey, shot.ez);
-                    c.mood.inside = 1 - Canvas.smooth(76, 186, Math.hypot(shot.ex, shot.ez));
+                    // les meteos comptent les hauteurs depuis le bas du monde ; les premiers releves (« f_ »), depuis le sol de l'arene
+                    boolean open = skies.containsKey(with[0]);
+                    c.begin(shot.ex, shot.ey + (open && s[0].startsWith("f_") ? 66 : 0), shot.ez);
+                    c.mood.inside = open ? 1 : 1 - Canvas.smooth(76, 186, Math.hypot(shot.ex, shot.ez));
+                    if (with[0].equals("failles") || with[0].equals("lieu")) for (int i = 0; i < 3; i++) c.mood.key[i] = shot.f.see[3 + 4 * i];
                     if (scene != null) scene.draw(c, time, grow, rage, fall);
                     if (with.length > 1) dangers(c, with, time, rage);
                     cpu = (System.nanoTime() - t0) / 1.0e6;
@@ -236,6 +301,20 @@ public class ArenaBench {
                         glDeleteFramebuffers(tmpF); glDeleteTextures(tmpT);
                     }
                     shot.f.target = junk;
+                }
+                // BRISE=releve:part : l'image de ce releve se brise par-dessus, a cette part du passage
+                if (System.getenv("BRISE") != null) {
+                    String[] b = System.getenv("BRISE").split(":");
+                    Shot old = shots.computeIfAbsent(b[0], q -> { try { return new Shot(q); } catch (IOException e) { throw new UncheckedIOException(e); } });
+                    int of = glGenFramebuffers();
+                    glBindFramebuffer(GL_FRAMEBUFFER, of);
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, old.colour, 0);
+                    int now = shot.f.target;
+                    shot.f.target = of;
+                    stage.keep(shot.f);
+                    shot.f.target = now;
+                    stage.shatter(shot.f, n > 1 ? Float.parseFloat(b[1]) + (Float.parseFloat(b[2]) - Float.parseFloat(b[1])) * k / (n - 1) : Float.parseFloat(b[1]), 0.42F, 1.0F, 0.52F);
+                    glDeleteFramebuffers(of);
                 }
                 int err = glGetError();
                 System.out.printf(Locale.ROOT, "%s : %d images, calcul %.1f ms, carte graphique %.2f ms%s%n", args[a], quads, cpu, best == Long.MAX_VALUE ? 0 : best / 1.0e6, err == 0 ? "" : "  ERREUR GL " + err);

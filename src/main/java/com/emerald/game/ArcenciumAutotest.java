@@ -95,7 +95,9 @@ import java.util.UUID;
  *      COUPS POUR TUER avant et apres, contre un joueur en +7.
  *  14. les tempetes (cahier §115) : un coup vaut un quart de la vie, nu ou en armure, sans jamais
  *      tuer ; le cratere epargne coffres, planches et village ; l'Embellie renvoie ce que la tempete a
- *      apporte ; le tirage montre tout ; le choc de gravite plaque qui est en l'air ; la seconde Proie.
+ *      apporte ; le tirage montre tout ; le choc de gravite plaque qui est en l'air ; la seconde Proie ;
+ *  15. les failles de la Dechirure (cahier §134) : combien, de quelles sortes, a quelle distance ; ou mene chacune, le
+ *      coffre, les gardes, le retour ; la salle qu'on n'a pas visitee se rebouche ; le ciel, et ce qu'il en reste a la fin.
  * Rapport dans partie_autotest.txt, puis arret.
  */
 @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID)
@@ -148,6 +150,7 @@ public final class ArcenciumAutotest {
             arenaDangers(server, level, spawn);
             scaling(level, spawn);
             storms(level, spawn);
+            rifts(level, spawn);
         keepAndWager(level, spawn);
         contracts(level, spawn);
         } catch (RuntimeException e) {
@@ -1806,6 +1809,227 @@ public final class ArcenciumAutotest {
         check("la Proie suit le joueur : 80 au debut, huit coups ensuite, la seconde quatorze",
                 weakPrey == 80.0 && strongPrey == 480.0 && great == 840.0 && BattueHunt.preyHealth(60.0, 2, false) == 720.0,
                 Math.round(weakPrey) + " / " + Math.round(strongPrey) + " / " + Math.round(great));
+    }
+
+    // ================================================================ 15. les failles de la Dechirure
+
+    /** Un cobaye qui se laisse teleporter : le joueur factice du jeu ne bouge pas. */
+    private static FakePlayer walker(ServerLevel level, String name, BlockPos feet) {
+        FakePlayer player = new FakePlayer(level, new GameProfile(
+                UUID.nameUUIDFromBytes(("autotest-partie:" + name).getBytes(StandardCharsets.UTF_8)), "[Partie]")) {
+            @Override
+            public boolean teleportTo(ServerLevel where, double x, double y, double z,
+                                      java.util.Set<net.minecraft.world.entity.RelativeMovement> relative, float yaw, float pitch) {
+                moveTo(x, y, z, yaw, pitch);
+                return true;
+            }
+        };
+        player.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.0F, 0.0F);
+        return player;
+    }
+
+    private static com.emerald.weather.Rifts.Look ripe(ServerLevel level, int id, int ticks) {
+        com.emerald.weather.Rifts.Look look = null;
+        for (int t = 0; t < ticks; t++) {
+            com.emerald.weather.Rifts.tickForAutotest(level);
+            look = com.emerald.weather.Rifts.look(id);
+            if (look == null || look.open()) {
+                break;
+            }
+        }
+        return look;
+    }
+
+    private static int stacks(ServerLevel level, BlockPos chest) {
+        int n = 0;
+        if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container box) {
+            for (int i = 0; i < box.getContainerSize(); i++) {
+                n += box.getItem(i).isEmpty() ? 0 : 1;
+            }
+        }
+        return n;
+    }
+
+    private static void rifts(ServerLevel level, BlockPos spawn) {
+        line("--- les failles de la Dechirure : combien, ou elles menent, le retour, le ciel");
+        com.emerald.weather.Rifts.clearForAutotest();
+        BlockPos here = surface(level, spawn.getX() + 46, spawn.getZ() - 40);
+        for (int cx = -7; cx <= 7; cx++) {
+            for (int cz = -7; cz <= 7; cz++) {
+                level.getChunk((here.getX() >> 4) + cx, (here.getZ() >> 4) + cz);
+            }
+        }
+        // 1. une tempete de cinq minutes autour d'un joueur qui ne bouge pas
+        FakePlayer player = walker(level, "failles", here);
+        Map<com.emerald.weather.Rifts.Kind, Integer> kinds = new java.util.EnumMap<>(com.emerald.weather.Rifts.Kind.class);
+        List<com.emerald.weather.Rifts.Seen> seen = com.emerald.weather.Rifts.sproutForAutotest(level, player, 6000);
+        int most = 0;
+        double nearest = 1000;
+        double farthest = 0;
+        for (com.emerald.weather.Rifts.Seen one : seen) {
+            kinds.merge(one.kind(), 1, Integer::sum);
+            most = Math.max(most, one.together());
+            nearest = Math.min(nearest, one.at().distanceTo(player.position()));
+            farthest = Math.max(farthest, one.at().distanceTo(player.position()));
+        }
+        int fifth = seen.size() < 5 ? 9999 : seen.get(4).tick();
+        check("les failles : la premiere en trois secondes, cinq en vingt, jamais plus de cinq a la fois",
+                !seen.isEmpty() && seen.get(0).tick() <= 60 && fifth <= 400 && most == 5 && seen.size() >= 18,
+                seen.size() + " en cinq minutes, la premiere a " + (seen.isEmpty() ? "?" : seen.get(0).tick()) + " tiques, la cinquieme a "
+                        + fifth + ", " + most + " ensemble au plus");
+        check("elles naissent entre cinq et quarante blocs", nearest >= 5.0 && farthest <= 42.0,
+                "de " + Math.round(nearest) + " a " + Math.round(farthest) + " blocs");
+        check("la premiere est utile, la deuxieme donne le ciel ; ensuite les trois sortes, les dangereuses les plus rares",
+                seen.size() > 1 && seen.get(0).kind() == com.emerald.weather.Rifts.Kind.USEFUL && seen.get(1).kind() == com.emerald.weather.Rifts.Kind.SKY
+                        && kinds.getOrDefault(com.emerald.weather.Rifts.Kind.DEN, 0) > 0
+                        && kinds.getOrDefault(com.emerald.weather.Rifts.Kind.DEN, 0) <= kinds.getOrDefault(com.emerald.weather.Rifts.Kind.SKY, 0)
+                        && kinds.getOrDefault(com.emerald.weather.Rifts.Kind.SKY, 0) <= kinds.getOrDefault(com.emerald.weather.Rifts.Kind.USEFUL, 0),
+                kinds.toString());
+
+        // 2. la geode : creusee, photographiee, on y arrive ; le retour ramene
+        net.minecraft.world.phys.Vec3 door = net.minecraft.world.phys.Vec3.atBottomCenterOf(surface(level, here.getX() + 8, here.getZ()));
+        int green = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.USEFUL, door, player, com.emerald.weather.Rifts.Place.GEODE);
+        com.emerald.weather.Rifts.Look look = ripe(level, green, 120);
+        boolean room = look != null && look.open() && look.seen() && look.room() != null && look.place() == com.emerald.weather.Rifts.Place.GEODE;
+        int loot = room ? stacks(level, look.room().chest()) : 0;
+        boolean stand = room && level.getBlockState(look.room().arrival()).getCollisionShape(level, look.room().arrival()).isEmpty()
+                && level.getBlockState(look.room().arrival().above()).getCollisionShape(level, look.room().arrival().above()).isEmpty()
+                && level.getBlockState(look.room().arrival().below()).isSolid();
+        check("la verte : une salle sous le pays, son coffre, sa photo, et de quoi s'y tenir debout", room && loot >= 3 && stand,
+                look == null ? "elle s'est refermee" : look.place() + " en " + (look.room() == null ? "?" : look.room().arrival().toShortString())
+                        + ", " + loot + " piles au coffre, debout " + stand + ", vue " + look.seen());
+        if (room) {
+            com.emerald.weather.Rifts.enterForAutotest(level, player, green);
+            double off = player.position().distanceTo(look.exit());
+            int back = com.emerald.weather.Rifts.lastBack();
+            com.emerald.weather.Rifts.Look home = ripe(level, back, 60);
+            check("on y arrive, et la faille de retour s'ouvre aussitot dans le dos", off < 0.1 && home != null && home.open()
+                            && home.at().distanceTo(look.exit()) < 6.0,
+                    "a " + String.format(java.util.Locale.ROOT, "%.2f", off) + " bloc du lieu montre ; retour ouvert " + (home != null && home.open()));
+            if (home != null) {
+                com.emerald.weather.Rifts.enterForAutotest(level, player, back);
+            }
+            check("elle ramene devant la faille d'origine, les pieds au sol",
+                    player.position().distanceTo(door) < 5.0 && level.getBlockState(player.blockPosition().below()).isSolid(),
+                    "a " + Math.round(player.position().distanceTo(door)) + " blocs, sol "
+                            + level.getBlockState(player.blockPosition().below()).getBlock().getDescriptionId());
+        }
+
+        // 3. le repaire : des gardes, un retour verrouille tant qu'ils vivent
+        com.emerald.weather.Rifts.clearForAutotest();
+        net.minecraft.world.phys.Vec3 gate = net.minecraft.world.phys.Vec3.atBottomCenterOf(surface(level, here.getX() - 9, here.getZ() + 4));
+        int red = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.DEN, gate, player, com.emerald.weather.Rifts.Place.DEN);
+        look = ripe(level, red, 120);
+        boolean den = look != null && look.open() && look.room() != null && look.place() == com.emerald.weather.Rifts.Place.DEN;
+        loot = den ? stacks(level, look.room().chest()) : 0;
+        check("la rouge : un repaire de pierre noire, un meilleur coffre", den && loot >= 6 && com.emerald.mine.RiftRooms.dark(level, look.room().arrival()),
+                look == null ? "elle s'est refermee" : look.place() + ", " + loot + " piles");
+        if (den) {
+            com.emerald.weather.Rifts.enterForAutotest(level, player, red);
+            int back = com.emerald.weather.Rifts.lastBack();
+            List<UUID> guards = new ArrayList<>(com.emerald.weather.Rifts.guardsOf(back));
+            List<String> who = new ArrayList<>();
+            for (UUID id : guards) {
+                Entity guard = level.getEntity(id);
+                who.add(guard == null ? "?" : EntityType.getKey(guard.getType()).toString());
+            }
+            for (int t = 0; t < 60; t++) {
+                com.emerald.weather.Rifts.tickForAutotest(level);
+            }
+            com.emerald.weather.Rifts.Look shut = com.emerald.weather.Rifts.look(back);
+            boolean held = shut != null && !shut.open() && shut.locked() > 0;
+            for (UUID id : guards) {
+                if (level.getEntity(id) != null) {
+                    level.getEntity(id).discard();
+                }
+            }
+            com.emerald.weather.Rifts.Look freed = ripe(level, back, 40);
+            check("ses gardes tiennent le retour ferme, et leur mort l'ouvre", guards.size() >= 2 && held && freed != null && freed.open(),
+                    guards.size() + " gardes " + who + ", ferme " + held + ", ouvert ensuite " + (freed != null && freed.open()));
+        }
+        com.emerald.weather.Rifts.clearForAutotest();
+        int red2 = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.DEN, gate, player, com.emerald.weather.Rifts.Place.DEN);
+        look = ripe(level, red2, 120);
+        if (look != null && look.open() && look.room() != null) {
+            com.emerald.weather.Rifts.enterForAutotest(level, player, red2);
+            int back = com.emerald.weather.Rifts.lastBack();
+            int ticks = 0;
+            while (ticks < 700 && com.emerald.weather.Rifts.look(back) != null && !com.emerald.weather.Rifts.look(back).open()) {
+                com.emerald.weather.Rifts.tickForAutotest(level);
+                ticks++;
+            }
+            check("sans les tuer, le retour s'ouvre en vingt-cinq secondes", ticks >= 480 && ticks <= 560, ticks + " tiques");
+            for (UUID id : com.emerald.weather.Rifts.guardsOf(back)) {
+                if (level.getEntity(id) != null) {
+                    level.getEntity(id).discard();
+                }
+            }
+        }
+
+        // 4. personne n'entre : la roche revient, au bloc pres
+        com.emerald.weather.Rifts.clearForAutotest();
+        player.moveTo(here.getX() + 0.5, here.getY(), here.getZ() + 0.5, 0.0F, 0.0F);
+        int idle = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.DEN, gate, player, com.emerald.weather.Rifts.Place.DEN);
+        look = ripe(level, idle, 120);
+        com.emerald.mine.RiftRooms.Room empty = look == null ? null : look.room();
+        if (empty != null) {
+            boolean dug = level.getBlockState(empty.arrival()).isAir();
+            int ticks = 0;
+            while (ticks < 3000 && com.emerald.weather.Rifts.look(idle) != null) {
+                com.emerald.weather.Rifts.tickForAutotest(level);
+                ticks++;
+            }
+            int changed = 0;
+            int i = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(empty.before().from(), empty.before().to())) {
+                changed += level.getBlockState(pos) == empty.before().states()[i++] ? 0 : 1;
+            }
+            int dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(empty.arrival()).inflate(20)).size();
+            check("personne n'est entre : elle se referme en une minute environ, et la roche reprend sa place",
+                    dug && ticks >= 1000 && ticks <= 1500 && changed == 0 && dropped == 0,
+                    "creusee " + dug + ", " + ticks + " tiques, " + changed + " blocs changes, " + dropped + " objets par terre");
+        } else {
+            line("pas assez de roche pleine ici : le rebouchage n'a pas ete essaye");
+        }
+
+        // 5. le ciel
+        com.emerald.weather.Rifts.clearForAutotest();
+        int blue = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.SKY, door, player, null);
+        look = ripe(level, blue, 60);
+        com.emerald.weather.Rifts.enterForAutotest(level, player, blue);
+        double up = player.getY() - surface(level, player.getBlockX(), player.getBlockZ()).getY();
+        List<net.minecraft.world.entity.item.ItemEntity> gifts = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(player.blockPosition()).inflate(30, 70, 30));
+        player.setOnGround(false);
+        check("la bleue : lance a soixante blocs du sol, vers le haut, la chute lente, six eclats a cueillir, et le choc l'epargne",
+                up >= 60 && up <= 140 && player.getDeltaMovement().y > 1.2 && player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)
+                        && gifts.size() == 6 && com.emerald.weather.Rifts.flying(player)
+                        && com.emerald.weather.GravityShock.slam(level, player) == 0.0F,
+                "a " + Math.round(up) + " blocs, elan " + String.format(java.util.Locale.ROOT, "%.2f", player.getDeltaMovement().y) + ", "
+                        + gifts.size() + " eclats");
+        gifts.forEach(Entity::discard);
+
+        // 6. la fin de la tempete ; le prix en temps
+        com.emerald.weather.Rifts.clearForAutotest();
+        com.emerald.weather.WeatherManager.force(level, com.emerald.weather.Weather.DECHIRURE, 2400);
+        for (int k = 0; k < 3; k++) {
+            com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.SKY, door.add(k * 10.0, 0, 0), player, null);
+        }
+        for (int t = 0; t < 40; t++) {
+            com.emerald.weather.Rifts.tickForAutotest(level);
+        }
+        int before = com.emerald.weather.Rifts.count(null);
+        com.emerald.weather.WeatherManager.stop(level);
+        for (int t = 0; t < 20; t++) {
+            com.emerald.weather.Rifts.tickForAutotest(level);
+        }
+        check("la tempete finie, toutes se referment", before == 3 && com.emerald.weather.Rifts.count(null) == 0,
+                before + " puis " + com.emerald.weather.Rifts.count(null));
+        double[] cost = com.emerald.weather.Rifts.costsForAutotest();
+        check("creuser une salle et photographier un lieu tiennent dans une tique", cost[0] < 50.0 && cost[1] < 50.0,
+                String.format(java.util.Locale.ROOT, "au pire %.1f ms et %.1f ms", cost[0], cost[1]));
+        com.emerald.weather.Rifts.clearForAutotest();
     }
 
     private static int count(ServerLevel level, BlockPos at, net.minecraft.world.level.block.Block block) {

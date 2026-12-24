@@ -147,6 +147,7 @@ public final class WeatherFxClient {
                     rock.vy = -0.9;
                 }
             }
+            case WeatherFxPayload.RIFT_JUMP -> RiftClient.jump((int) p.a());
             default -> {
             }
         }

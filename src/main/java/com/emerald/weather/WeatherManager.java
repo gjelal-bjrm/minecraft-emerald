@@ -111,6 +111,7 @@ public final class WeatherManager {
         // serveur -- ni foudre, ni secousse, ni fissure.
         boolean off = com.emerald.game.ModeSwitch.off();
         WeatherEffects.tickFissures(level);      // avec ou sans tempete
+        Rifts.tick(level);                       // de meme : un vol se finit, une faille de retour attend
         // PENDANT LE COMBAT DU BOSS, LE CIEL EST A LUI (cahier §133) : la meteo en cours cede la place, aucune autre ne vient
         boolean duel = com.emerald.game.ArenaHazards.fighting();
         if (duel && !off && (current.real() || pending != null)) {

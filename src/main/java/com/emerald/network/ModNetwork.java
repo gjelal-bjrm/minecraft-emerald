@@ -61,7 +61,11 @@ public class ModNetwork {
 
         registrar.playToClient(RiftSyncPayload.TYPE, RiftSyncPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
-                        () -> com.emerald.client.RiftRenderer.accept(payload)));
+                        () -> com.emerald.client.RiftClient.accept(payload)));
+
+        registrar.playToClient(RiftSightPayload.TYPE, RiftSightPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.emerald.client.RiftClient.sight(payload)));
 
         registrar.playToClient(FissureSyncPayload.TYPE, FissureSyncPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(

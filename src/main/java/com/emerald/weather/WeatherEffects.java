@@ -90,8 +90,6 @@ public final class WeatherEffects {
     /** Allege la gravite pendant la Dechirure. */
     private static final ResourceLocation GRAVITY_ID = id("weather_gravity");
 
-    private static final String TAG_RIFT_CD = "ArcenciumRiftCd";
-
     // ------------------------------------------------------------ etat volatil
 
     private static final class Meteor {
@@ -121,16 +119,6 @@ public final class WeatherEffects {
 
         Wave(Vec3 center) {
             this.center = center;
-        }
-    }
-
-    private static final class Rift {
-        final BlockPos pos;
-        int life;
-
-        Rift(BlockPos pos, int life) {
-            this.pos = pos;
-            this.life = life;
         }
     }
 
@@ -242,7 +230,6 @@ public final class WeatherEffects {
     private static final List<Strike> strikes = new ArrayList<>();
     private static final List<Wave> waves = new ArrayList<>();
     private static final Map<BlockPos, Long> scars = new HashMap<>();
-    private static final List<Rift> rifts = new ArrayList<>();
     private static final List<UUID> shards = new ArrayList<>();
 
     /** L'etiquette NBT d'un eclat de Dechirure, seule marque qui survit au disque. */
@@ -264,9 +251,7 @@ public final class WeatherEffects {
         if (WeatherManager.current() == Weather.DECHIRURE) {
             return;                        // la tempete dure encore : il flotte
         }
-        item.setNoGravity(false);
-        item.setGlowingTag(false);
-        item.removeTag(SHARD_TAG);
+        release(item);
     }
 
     /**
@@ -282,7 +267,7 @@ public final class WeatherEffects {
         strikes.clear();
         waves.clear();
         scars.clear();
-        rifts.clear();
+        Rifts.clearAll();
         shards.clear();
         fissures.clear();
         GravityShock.clear();
@@ -320,6 +305,7 @@ public final class WeatherEffects {
         if (weather == Weather.DECHIRURE) {
             spawnShards(level);
             GravityShock.begin(level);
+            Rifts.begin(level);
         }
         if (weather == Weather.ECLIPSE) {
             Eclipse.begin(level);
@@ -434,11 +420,7 @@ public final class WeatherEffects {
         if (!weather.aggressive || weather == Weather.ECLIPSE || level.getGameTime() % 40 != 0) {
             return;
         }
-        int tier = switch (GameState.get(level).phase(level)) {
-            case PRESSION -> 2;
-            case ASSAUT -> 3;
-            default -> 1;
-        };
+        int tier = stormTier(level);
         for (ServerPlayer player : level.players()) {
             AABB around = player.getBoundingBox().inflate(44.0);
             long nearby = level.getEntitiesOfClass(LivingEntity.class, around,
@@ -451,6 +433,15 @@ public final class WeatherEffects {
                 spawnStormMob(level, player, tier, weather);
             }
         }
+    }
+
+    /** Le palier des monstres de tempete : un, deux ou trois selon la phase. */
+    static int stormTier(ServerLevel level) {
+        return switch (GameState.get(level).phase(level)) {
+            case PRESSION -> 2;
+            case ASSAUT -> 3;
+            default -> 1;
+        };
     }
 
     private static void spawnStormMob(ServerLevel level, ServerPlayer player, int tier, Weather weather) {
@@ -475,7 +466,7 @@ public final class WeatherEffects {
     }
 
     @javax.annotation.Nullable
-    private static EntityType<?> pickStormType(ServerLevel level, int tier, Weather weather) {
+    static EntityType<?> pickStormType(ServerLevel level, int tier, Weather weather) {
         // CHAQUE TEMPETE A SES MONSTRES (cahier §89) : deux fois sur trois le bestiaire de
         // la meteo (les morts pour la Nuit, le feu pour les Meteores, le vide pour la
         // Dechirure, golems et mages pour l'Orage), une fois sur trois le vivier commun.
@@ -1868,7 +1859,7 @@ public final class WeatherEffects {
      * La Dechirure : le lieu se defait. La gravite chute, des eclats
      * d'Arcencium flottent hors de portee normale -- on ne les atteint QUE
      * pendant l'apesanteur, c'est ce qui la justifie -- et des failles
-     * deposent pres d'un lieu qui compte. Le danger : tout s'arrete d'un coup.
+     * s'ouvrent au sol, qui menent ailleurs (Rifts). Le danger : tout s'arrete d'un coup.
      */
     private static void tickDechirure(ServerLevel level) {
         // la gravite allegee, joueurs et monstres proches
@@ -1893,7 +1884,6 @@ public final class WeatherEffects {
             spawnShards(level);
         }
         tickShards(level);
-        tickRifts(level);
     }
 
     /** Les grappes d'eclats en suspension, a 12-20 blocs du sol. */
@@ -1913,23 +1903,34 @@ public final class WeatherEffects {
             int y = WorldSetup.surfaceY(level, x, z) + 4 + level.random.nextInt(4);
             int count = 4 + level.random.nextInt(3);
             for (int i = 0; i < count; i++) {
-                ItemEntity shard = new ItemEntity(level,
-                        x + level.random.nextDouble() * 3 - 1.5,
-                        y + level.random.nextDouble() * 2,
-                        z + level.random.nextDouble() * 3 - 1.5,
-                        new ItemStack(ModItems.RAW_ARCENCIUM.get()));
-                shard.setNoGravity(true);
-                shard.setDeltaMovement(Vec3.ZERO);
-                shard.setGlowingTag(true);
-                shard.setUnlimitedLifetime();
-                // l'etiquette survit a la sauvegarde, contrairement a la liste
-                // d'UUID : c'est elle qui permet de rattraper un eclat dont le
-                // chunk s'etait decharge quand la tempete s'est terminee
-                shard.addTag(SHARD_TAG);
-                level.addFreshEntity(shard);
-                shards.add(shard.getUUID());
+                ItemEntity shard = hang(level, x + level.random.nextDouble() * 3 - 1.5,
+                        y + level.random.nextDouble() * 2, z + level.random.nextDouble() * 3 - 1.5);
+                if (shard != null) {
+                    shards.add(shard.getUUID());
+                }
             }
         }
+    }
+
+    /** Un eclat d'Arcencium en suspension ; null si le monde le refuse. Les failles bleues en sement aussi (Rifts). */
+    @javax.annotation.Nullable
+    static ItemEntity hang(ServerLevel level, double x, double y, double z) {
+        ItemEntity shard = new ItemEntity(level, x, y, z, new ItemStack(ModItems.RAW_ARCENCIUM.get()));
+        shard.setNoGravity(true);
+        shard.setDeltaMovement(Vec3.ZERO);
+        shard.setGlowingTag(true);
+        shard.setUnlimitedLifetime();
+        // l'etiquette survit a la sauvegarde, contrairement a la liste d'UUID : c'est elle qui permet de rattraper un eclat dont le
+        // chunk s'etait decharge quand la tempete s'est terminee
+        shard.addTag(SHARD_TAG);
+        return level.addFreshEntity(shard) ? shard : null;
+    }
+
+    /** Un eclat retombe. */
+    static void release(Entity shard) {
+        shard.setNoGravity(false);
+        shard.setGlowingTag(false);
+        shard.removeTag(SHARD_TAG);
     }
 
     private static void tickShards(ServerLevel level) {
@@ -1960,151 +1961,6 @@ public final class WeatherEffects {
         }
     }
 
-    private static void tickRifts(ServerLevel level) {
-        if (rifts.size() < 3 && level.getGameTime() % 100 == 0 && !level.players().isEmpty()) {
-            ServerPlayer player = level.players()
-                    .get(level.random.nextInt(level.players().size()));
-            double angle = level.random.nextDouble() * Math.PI * 2;
-            double dist = 15 + level.random.nextDouble() * 20;
-            int x = (int) Math.round(player.getX() + Math.cos(angle) * dist);
-            int z = (int) Math.round(player.getZ() + Math.sin(angle) * dist);
-            rifts.add(new Rift(new BlockPos(x, WorldSetup.surfaceY(level, x, z), z), RIFT_LIFE));
-        }
-        Iterator<Rift> it = rifts.iterator();
-        while (it.hasNext()) {
-            Rift rift = it.next();
-            if (--rift.life <= 0) {
-                it.remove();
-                continue;
-            }
-            BlockPos pos = rift.pos;
-            drawRift(level, pos, rift.life);
-            if (level.getGameTime() % 10 != 0) {
-                continue;
-            }
-            syncRifts(level);
-            for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class,
-                    new AABB(pos).inflate(1.2, 2.0, 1.2))) {
-                travelRift(level, entity);
-            }
-        }
-    }
-
-    /**
-     * Une faille qui RESSEMBLE a une faille.
-     *
-     * Trois particules de portail par tick ne disaient rien : « j'ai devine
-     * parce qu'on l'a fait ensemble, sinon je ne l'aurais jamais su ». On
-     * dessine donc une porte -- un ovale vertical de deux blocs de large et
-     * trois de haut, un tourbillon dedans, une colonne qui monte pour la
-     * reperer de loin -- et on l'annonce a qui s'en approche.
-     */
-    private static void drawRift(ServerLevel level, BlockPos pos, int life) {
-        double cx = pos.getX() + 0.5;
-        double cy = pos.getY() + 1.6;
-        double cz = pos.getZ() + 0.5;
-
-        // LA FAILLE ELLE-MEME EST DESSINEE PAR LE CLIENT, en geometrie : une
-        // fente noire bordee d'une lueur (voir RiftRenderer). Le serveur ne
-        // lui envoie plus des nuages de portail -- il lui envoie sa POSITION,
-        // toutes les dix ticks (voir syncRifts). Ce qui reste ici est ce que
-        // le sol fait autour : il se souleve, aspire vers la dechirure.
-        if (level.getGameTime() % 3 == 0) {
-            double a = level.random.nextDouble() * Math.PI * 2;
-            double r = 1.2 + level.random.nextDouble() * 2.0;
-            level.sendParticles(ModParticles.FLOAT_DEBRIS.get(),
-                    cx + Math.cos(a) * r, pos.getY() + 0.2, cz + Math.sin(a) * r,
-                    1, 0.0, 0.0, 0.0, 0.0);
-        }
-        if (level.getGameTime() % 60 == 0) {
-            level.playSound(null, pos, SoundEvents.PORTAL_AMBIENT, SoundSource.AMBIENT,
-                    0.9F, 0.7F);
-        }
-        // l'invitation, a qui est assez pres pour la lire
-        if (level.getGameTime() % 20 == 0) {
-            for (ServerPlayer player : level.players()) {
-                if (player.distanceToSqr(cx, cy, cz) < 64.0) {
-                    player.displayClientMessage(net.minecraft.network.chat.Component
-                            .translatable("game.emeraldweapons.rift.hint")
-                            .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE), true);
-                }
-            }
-        }
-    }
-
-    /** Duree de vie d'une faille, en ticks. Sert au fondu chez le client. */
-    private static final int RIFT_LIFE = 900;
-
-    /**
-     * Envoie les failles au client, qui les dessine.
-     *
-     * La liste entiere, toutes les dix ticks, a tous les joueurs : quelques
-     * failles a cinq nombres chacune, le cout est nul. Le client fait le fondu
-     * a partir de l'age ; l'age est ce qui reste a vivre soustrait de la duree
-     * totale, puisque le serveur compte a rebours.
-     */
-    private static void syncRifts(ServerLevel level) {
-        java.util.List<com.emerald.network.RiftSyncPayload.Entry> entries =
-                new java.util.ArrayList<>(rifts.size());
-        for (Rift rift : rifts) {
-            entries.add(new com.emerald.network.RiftSyncPayload.Entry(
-                    rift.pos.getX() + 0.5, rift.pos.getY() + 1.6, rift.pos.getZ() + 0.5,
-                    RIFT_LIFE - rift.life, RIFT_LIFE));
-        }
-        com.emerald.network.RiftSyncPayload payload =
-                new com.emerald.network.RiftSyncPayload(entries);
-        for (ServerPlayer player : level.players()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
-        }
-    }
-
-    /**
-     * La faille ne depose pas n'importe ou : pres d'un lieu qui COMPTE -- une
-     * ancre non tenue en priorite. On sait qu'on arrivera quelque part
-     * d'utile ; on ne sait pas lequel, ni avec qui.
-     */
-    private static void travelRift(ServerLevel level, LivingEntity entity) {
-        long now = level.getGameTime();
-        if (entity.getPersistentData().getLong(TAG_RIFT_CD) > now) {
-            return;
-        }
-        entity.getPersistentData().putLong(TAG_RIFT_CD, now + 300);
-
-        GameState state = GameState.get(level);
-        List<BlockPos> targets = state.anchors().stream()
-                .filter(anchor -> !state.isActivated(anchor)).toList();
-        BlockPos base;
-        if (!targets.isEmpty()) {
-            base = targets.get(level.random.nextInt(targets.size()));
-        } else {
-            double angle = level.random.nextDouble() * Math.PI * 2;
-            double dist = 250 + level.random.nextDouble() * 200;
-            BlockPos village = state.village();
-            base = village.offset((int) (Math.cos(angle) * dist), 0,
-                    (int) (Math.sin(angle) * dist));
-        }
-        double angle = level.random.nextDouble() * Math.PI * 2;
-        double dist = 40 + level.random.nextDouble() * 80;
-        BlockPos near = base.offset((int) (Math.cos(angle) * dist), 0,
-                (int) (Math.sin(angle) * dist));
-        BlockPos dest = WorldSetup.findOpenGround(level, near, 16);
-
-        level.playSound(null, entity.blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
-                SoundSource.AMBIENT, 1.0F, 0.8F);
-        if (entity instanceof ServerPlayer player) {
-            player.teleportTo(level, dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5,
-                    Set.of(), player.getYRot(), player.getXRot());
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 1));
-        } else {
-            entity.teleportTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
-        }
-        level.playSound(null, dest, SoundEvents.ENDERMAN_TELEPORT, SoundSource.AMBIENT, 1.0F, 1.2F);
-        // l'arrivee : la terre decolle autour de qui vient d'etre recrache --
-        // le vocabulaire de la Dechirure, pas celui d'un portail
-        level.sendParticles(ModParticles.FLOAT_DEBRIS.get(),
-                dest.getX() + 0.5, dest.getY() + 0.2, dest.getZ() + 0.5, 24, 0.9, 0.2, 0.9, 0.0);
-    }
-
     /** Le choc de gravite : chacun retrouve son poids (GravityShock), le temps du choc. */
     static void releaseGravity(ServerLevel level) {
         sweepModifier(level, Attributes.GRAVITY, GRAVITY_ID);
@@ -2118,14 +1974,11 @@ public final class WeatherEffects {
         for (UUID id : shards) {
             Entity entity = level.getEntity(id);
             if (entity != null) {
-                entity.setNoGravity(false);
-                entity.setGlowingTag(false);
-                entity.removeTag(SHARD_TAG);
+                release(entity);
             }
         }
         shards.clear();
-        rifts.clear();
-        syncRifts(level);                     // les clients effacent les failles tout de suite
+        Rifts.end(level);
     }
 
     // --------------------------------------------------- l'Orage Prismatique

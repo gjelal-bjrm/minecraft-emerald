@@ -2790,6 +2790,55 @@ public final class PhotoAutomaton {
         if (shot.eclipse()) {
             return placeEclipse(level, player, shot);
         }
+        if ("lieu".equals(shot.biome().getNamespace())) {
+            BlockPos near = player.blockPosition();
+            if (!ORIGIN.isEmpty()) {
+                String[] xz = ORIGIN.split(",");
+                near = new BlockPos(Integer.parseInt(xz[0].trim()), 64, Integer.parseInt(xz[1].trim()));
+            }
+            return PhotoPlaces.go(level, player, near, shot.biome().getPath(), shot.height());
+        }
+        if ("faille".equals(shot.biome().getNamespace())) {
+            String[] asked = shot.biome().getPath().split("/passe", 2);
+            boolean back = "retour".equals(asked[0]);
+            if (back) {
+                // il se tourne vers la faille de retour, et la prendra pendant la rafale
+                List<Vec3> doors = com.emerald.weather.Rifts.placesForAutotest(com.emerald.weather.Rifts.Kind.BACK);
+                doors = doors.stream().sorted(java.util.Comparator.comparingDouble(d -> d.distanceToSqr(player.position()))).toList();
+                if (doors.isEmpty()) {
+                    return false;
+                }
+                Vec3 to = doors.get(0).subtract(player.position());
+                player.teleportTo(level, player.getX(), player.getY(), player.getZ(), (float) Math.toDegrees(Math.atan2(-to.x, to.z)), 0.0F);
+            } else if (!asked[0].isEmpty() && !"rien".equals(asked[0])) {
+                PhotoPlaces.rifts(level, player, asked[0]);
+            }
+            pendingSettle = shot.height() > 0 ? shot.height() : 120;
+            if (asked.length > 1) {
+                // la rafale commence : il marche droit devant lui, dans la faille
+                player.setGameMode(GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                burstStarted = false;
+                double[] at = {player.getX(), player.getZ(), 1};
+                Vec3 way = Vec3.directionFromRotation(0.0F, player.getYRot());
+                effectStep = t -> {
+                    if (!burstStarted || at[2] == 0 || t > 400) {
+                        return;
+                    }
+                    if (Math.hypot(player.getX() - at[0], player.getZ() - at[1]) > 6.0 || Math.abs(player.getDeltaMovement().y) > 0.6) {
+                        at[2] = 0;                         // passe
+                        LOGGER.info("photos : de l'autre cote, en {}", player.position());
+                        return;
+                    }
+                    at[0] += way.x * 0.30;
+                    at[1] += way.z * 0.30;
+                    player.teleportTo(level, at[0], back ? player.getY()
+                            : com.emerald.game.WorldSetup.surfaceY(level, (int) Math.floor(at[0]), (int) Math.floor(at[1])),
+                            at[1], player.getYRot(), player.getXRot());
+                };
+            }
+            return true;
+        }
         if (shot.battue()) {
             // LA BOUSSOLE DE LA BATTUE (cahier §113) : la Battue se leve la ou se tient le
             // joueur, la Proie apparait au loin, et l'on prend l'ecran avec l'interface
@@ -2806,7 +2855,7 @@ public final class PhotoAutomaton {
         if (shot.weather()) {
             // « orage » lance la meteo ; un suffixe reprend celle en cours : « _2 » un quart de tour plus
             // loin, « _ciel » face a la piece du ciel, « _chute » un meteore (ou un choc) devant soi
-            String[] parts = shot.biome().getPath().split("_(?=2$|ciel$|chute$|impact$)");
+            String[] parts = shot.biome().getPath().split("_(?=2$|ciel$|chute$|impact$|choc$|sol$)");
             String view = parts.length > 1 ? parts[1] : "";
             if (view.isEmpty()) {
                 player.setGameMode(GameType.SURVIVAL);
@@ -2842,6 +2891,16 @@ public final class PhotoAutomaton {
                         -Math.sin(rad) * 60.0 + Math.cos(rad) * 45.0, Math.cos(rad) * 60.0 + Math.sin(rad) * 45.0);
                 pitch = -14.0F;
                 pendingSettle = 72;
+            }
+            if ("choc".equals(view)) {
+                // le choc de gravite de la Dechirure : la prise tombe a la fin de son annonce
+                com.emerald.weather.GravityShock.debugSoon(level);
+                yaw = 180.0F;
+                pitch = -26.0F;
+                pendingSettle = 54;
+            }
+            if ("sol".equals(view)) {
+                pitch = 16.0F;
             }
             if ("impact".equals(view)) {
                 pitch = 6.0F;

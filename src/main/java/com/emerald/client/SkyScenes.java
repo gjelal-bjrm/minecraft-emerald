@@ -199,7 +199,7 @@ final class SkyScenes {
         if (fade(Weather.ECLIPSE) > 0.01F) {
             blackSun(m, buffer, 6.0, time, fade(Weather.ECLIPSE));
         }
-        if (fade(Weather.DECHIRURE) > 0.01F) {
+        if (fade(Weather.DECHIRURE) > 0.01F && !WeatherSky.paints(Weather.DECHIRURE)) {
             tear(m, buffer, radius, time, fade(Weather.DECHIRURE));
         }
         VertexConsumer light = buffer.getBuffer(ModRenderTypes.SKY_LIGHT);

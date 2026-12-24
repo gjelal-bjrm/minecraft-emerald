@@ -343,6 +343,21 @@ public class GameCommands {
             }));
         }
         root.then(poche);
+        // UNE FAILLE de la Dechirure, a trois blocs devant soi : verte, rouge, bleue, sans attendre la meteo
+        var faille = Commands.literal("faille");
+        for (String[] f : new String[][]{{"utile", "USEFUL", ""}, {"sanctuaire", "USEFUL", "SANCTUARY"}, {"village", "USEFUL", "VILLAGE"},
+                {"geode", "USEFUL", "GEODE"}, {"repaire", "DEN", "DEN"}, {"garnison", "DEN", "COURT"}, {"ciel", "SKY", ""}}) {
+            faille.then(Commands.literal(f[0]).executes(ctx -> {
+                net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
+                net.minecraft.world.phys.Vec3 at = player.position().add(
+                        net.minecraft.world.phys.Vec3.directionFromRotation(0.0F, player.getYRot()).scale(4.0));
+                com.emerald.weather.Rifts.debugOpen(player.serverLevel(), com.emerald.weather.Rifts.Kind.valueOf(f[1]), at, player,
+                        f[2].isEmpty() ? null : com.emerald.weather.Rifts.Place.valueOf(f[2]));
+                ctx.getSource().sendSuccess(() -> Component.literal("Faille ouverte : " + f[0]), false);
+                return 1;
+            }));
+        }
+        root.then(faille);
         root.then(Commands.literal("resonance").executes(ctx -> {
             net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
             BlockPos at = player.blockPosition().relative(player.getDirection(), 2);

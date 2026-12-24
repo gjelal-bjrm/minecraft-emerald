@@ -251,13 +251,18 @@ public final class Pockets {
 
     /** La Cache : un coffre, rempli selon la profondeur, et une rune une fois sur trois. */
     private static void cache(ServerLevel level, BlockPos floor, BlockPos centre) {
-        RandomSource random = level.random;
         Direction facing = Direction.getNearest(centre.getX() - floor.getX(), 0, centre.getZ() - floor.getZ());
         if (!facing.getAxis().isHorizontal()) {
             facing = Direction.NORTH;
         }
         BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing.getOpposite());
         level.setBlock(floor, chest, 3);
+        fillCache(level, floor);
+    }
+
+    /** Le butin d'une cache, dans un coffre deja pose ; les geodes des failles s'en servent aussi (RiftRooms). */
+    static void fillCache(ServerLevel level, BlockPos floor) {
+        RandomSource random = level.random;
         if (!(level.getBlockEntity(floor) instanceof ChestBlockEntity box)) {
             return;
         }
@@ -277,7 +282,11 @@ public final class Pockets {
                     com.emerald.rune.RuneDrops.guaranteed(level, 60.0, random),
                     com.emerald.item.ModItems.RUNE.get()));
         }
-        // eparpilles dans le coffre, pas alignes : c'est une cache, pas un etal
+        scatter(box, loot, random);
+    }
+
+    /** Eparpilles dans le coffre, pas alignes : c'est une cache, pas un etal. */
+    static void scatter(net.minecraft.world.Container box, List<ItemStack> loot, RandomSource random) {
         List<Integer> slots = new ArrayList<>();
         for (int i = 0; i < box.getContainerSize(); i++) {
             slots.add(i);

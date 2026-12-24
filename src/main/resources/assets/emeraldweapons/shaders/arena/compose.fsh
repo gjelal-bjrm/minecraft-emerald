@@ -13,6 +13,7 @@ uniform float uHasWarp;
 uniform float uGlare;
 
 uniform float uInside;
+uniform float uHome;        // 1 dehors ; sous un toit, les tons lachent ce qui est pres
 uniform vec4 uFog;          // couleur, epaisseur
 uniform vec4 uMist;         // couleur, force
 uniform float uMistTop;
@@ -25,6 +26,17 @@ uniform vec4 uTone;         // clarte, saturation, contraste, ombre des bords
 uniform vec3 uTint;
 uniform vec3 uShade;        // la teinte des ombres
 uniform vec3 uFlash;
+// le pays ouvert (les meteos)
+uniform sampler2D uHeaven;  // le ciel peint : sa couleur, et ce qu'il laisse voir des etoiles
+uniform sampler2D uBeams;
+uniform vec2 uPainted;      // y a-t-il un ciel peint, des rayons
+uniform vec3 uShaftIs;
+uniform vec3 uHaze;         // la brume commence, prend la couleur du ciel de tant a tant
+uniform vec3 uShut;         // elle ferme la vue de tant a tant, et a quel point
+uniform float uMistBase;
+uniform vec3 uKeyAt;        // une lumiere du ciel tout entier : d'ou, sa couleur
+uniform vec3 uKeyIs;
+uniform float uLampReach;
 uniform int uLamps;
 uniform vec4 uLampAt[8];
 uniform vec4 uLampIs[8];
@@ -81,6 +93,27 @@ vec3 sky(vec3 dir) {
     return c;
 }
 
+/** Des etoiles nettes, chacune sa taille, sa teinte et son scintillement. */
+vec3 stars(vec3 dir) {
+    vec3 sum = vec3(0.0);
+    float size = 95.0;
+    for (int i = 0; i < 2; i++) {
+        vec3 q = dir * size;
+        vec3 cell = floor(q);
+        vec3 h = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+        h += dot(h, h.yxz + 33.33);
+        h = fract((h.xxy + h.yxx) * h.zyx);
+        float on = step(0.955, h.x);
+        float bright = pow(h.y, 5.0);
+        float d = length(fract(q) - 0.5 - (h.yzx - 0.5) * 0.5);
+        float beat = 0.72 + 0.28 * sin(uTime * (1.2 + 3.0 * h.z) + h.y * 60.0);
+        vec3 hue = mix(vec3(1.0, 0.86, 0.72), vec3(0.74, 0.86, 1.10), h.z);
+        sum += hue * on * smoothstep(0.10 + 0.16 * bright, 0.0, d) * (0.25 + 2.2 * bright) * beat;
+        size *= 2.1;
+    }
+    return sum;
+}
+
 vec3 place(vec2 p) {
     return uBack * vec3(p * 2.0 - 1.0, 1.0) * texture(uAway, p).r;
 }
@@ -117,11 +150,16 @@ void main() {
     float away = texture(uAway, p).r;
     vec3 ray = uBack * vec3(p * 2.0 - 1.0, 1.0);
     vec3 dir = normalize(ray);
+    float span = length(ray) * min(away, 1.0e6);
+    float roof = mix(uHome, 1.0, smoothstep(14.0, 44.0, span));
 
-    if (uLamps > 0 && away < 420.0) {
+    bool keyed = uKeyIs.r + uKeyIs.g + uKeyIs.b > 0.001;
+    if (keyed && away < 1.0e8 || uLamps > 0 && away < uLampReach) {
         vec3 at = ray * away;
         vec3 n = facing(p, at);
-        vec3 sum = vec3(0.0);
+        // de tres loin, la profondeur est trop grossiere pour dire ou regarde une face : c'est du sol
+        if (uPainted.x > 0.5) n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(150.0, 420.0, away)));
+        vec3 sum = keyed ? uKeyIs * roof * max(0.0, dot(n, uKeyAt) * 0.80 + 0.20) : vec3(0.0);
         for (int i = 0; i < uLamps; i++) {
             vec3 d = uLampAt[i].xyz - at;
             float q = length(d);
@@ -147,26 +185,32 @@ void main() {
         vec3 t = mix(vec3(g), c, mix(uTone.y, 1.0, keep));
         t = max(vec3(0.0), (t - 0.35) * uTone.z + 0.35);
         t *= mix(uTone.x, 1.0, keep) * mix(uTint * mix(uShade, vec3(1.0), smoothstep(0.30, 0.78, g)), vec3(1.0), keep);
-        c = mix(c, t, uInside);
-        c += c * uFlash * 3.0 * uInside + uFlash * 0.05 * uInside;
+        c = mix(c, t, uInside * roof);
+        c += (c * uFlash * 3.0 + uFlash * 0.05) * uInside * roof;
 
-        vec3 air = sky(dir);
+        vec3 air;
+        if (uPainted.x > 0.5) {
+            vec4 h = texture(uHeaven, p);
+            air = shoulder(h.rgb);
+            if (away > 1.0e8 && h.a > 0.004) air += stars(dir) * h.a;
+        } else {
+            air = sky(dir);
+        }
         if (away < 1.0e8) {
-            float span = length(ray) * away;
-            float f = 1.0 - exp(-max(0.0, span - 10.0) * uFog.a);
-            f = max(f, smoothstep(88.0, 165.0, span));
-            vec3 haze = mix(uFog.rgb, air, smoothstep(70.0, 170.0, span));
+            float f = 1.0 - exp(-max(0.0, span - uHaze.x) * uFog.a);
+            f = max(f, smoothstep(uShut.x, uShut.y, span) * uShut.z);
+            vec3 haze = mix(uFog.rgb, air, smoothstep(uHaze.y, uHaze.z, span));
             // la nappe au ras du sol : elle ondule, et se voit surtout de loin en rasant
             if (uMist.a > 0.001) {
                 vec3 at = uEye + ray * away;
                 float roll = cloud(at.xz * 0.055 + uTime * 0.05) + 0.5 * cloud(at.xz * 0.16 - uTime * 0.09);
                 // ce que le regard traverse vraiment de la nappe, plus dense en bas : pas de ligne nette au pied des murs
-                float y0 = max(uEye.y, 0.0) / uMistTop;
-                float y1 = max(at.y, 0.0) / uMistTop;
+                float y0 = max(uEye.y - uMistBase, 0.0) / uMistTop;
+                float y1 = max(at.y - uMistBase, 0.0) / uMistTop;
                 float dy = y1 - y0;
                 float deep = abs(dy) < 0.02 ? exp(-y0) : (exp(-y0) - exp(-y1)) / dy;
                 float low = 1.0 - exp(-max(0.0, span - 3.0) * deep * 0.17 * smoothstep(0.26, 1.0, roll));
-                c = mix(c, uMist.rgb, uInside * uMist.a * low);
+                c = mix(c, uMist.rgb, uInside * roof * uMist.a * low);
             }
             c = mix(c, haze + haze * uFlash * 2.0, f * uInside);
         } else {
@@ -177,6 +221,9 @@ void main() {
         if (peak > 0.96) c = mix(c * (0.96 / peak), vec3(0.96), 0.40 * smoothstep(0.96, 2.4, peak));
     }
 
+    // les rayons : ils passent devant le decor, et n'eclairent que ce qui n'est pas deja plus clair qu'eux
+    if (uPainted.y > 0.5) c += (1.0 - min(c, 1.0)) * texture(uBeams, vUv).r * uShaftIs * uInside;
+
     vec4 layer = texture(uLayer, vUv);
     layer.rgb *= vDazzle;
     vec3 glare = texture(uBloom, vUv).rgb * uGlare * vDazzle;
@@ -184,7 +231,7 @@ void main() {
     c = 1.0 - (1.0 - min(c, 1.0)) * exp(-glare);
     if (uInside > 0.001) {
         vec2 q = vUv - 0.5;
-        c *= 1.0 - uTone.w * uInside * smoothstep(0.12, 0.62, dot(q, q) * 1.35);
+        c *= 1.0 - uTone.w * uInside * uHome * smoothstep(0.12, 0.62, dot(q, q) * 1.35);
     }
     // un grain d'un demi-niveau : les grands degrades sombres ne font pas de marches
     c += (hash(gl_FragCoord.xy * 0.731 + fract(uTime) * 17.0) - 0.5) / 255.0;
