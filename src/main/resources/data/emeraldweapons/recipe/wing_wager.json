@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GAG",
+    "AFA",
+    "GAG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "emeraldweapons:arcencium_ingot"
+    },
+    "F": {
+      "item": "emeraldweapons:arcencium_feather"
+    }
+  },
+  "result": {
+    "id": "emeraldweapons:wing_wager"
+  }
+}

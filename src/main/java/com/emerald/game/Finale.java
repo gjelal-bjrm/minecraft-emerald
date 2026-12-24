@@ -607,13 +607,15 @@ public final class Finale {
      */
     public static void victory(ServerLevel level, @Nullable BlockPos where) {
         GameState state = GameState.get(level);
-        String time = clock(state.elapsed(level));
         // EN MONDE OUVERT, LA VICTOIRE N'EST PAS UNE FIN.
         //
         // On garde tout ce qui la rend bonne -- le titre, les feux -- et on retire
         // la seule chose qui n'a pas de sens ici : l'ecran de fin. La partie ne se
         // ferme pas, elle repart. (La Plume d'ailes est la recompense du Defi.)
         boolean endless = !state.timed();
+        if (state.status() == GameState.Status.RUNNING) {
+            GameReport.close(level, true);          // avant finish : apres, le temps ecoule n'est plus lisible
+        }
         if (state.status() == GameState.Status.RUNNING && !endless) {
             state.finish(true);
         }
@@ -623,11 +625,6 @@ public final class Finale {
                 0xFFD36B, END_TITLE_STAY);
         for (ServerPlayer player : level.players()) {
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1.0F, 1.0F);
-            player.sendSystemMessage(endless
-                    ? Component.translatable("game.emeraldweapons.cycle.won.chat", state.cycle())
-                            .withStyle(ChatFormatting.GOLD)
-                    : Component.translatable("game.emeraldweapons.won.chat", time)
-                            .withStyle(ChatFormatting.GOLD));
             for (int i = 0; i < 3; i++) {
                 fireworks(level, player.getX() + (level.random.nextDouble() - 0.5) * 6.0,
                         player.getY() + 1.0, player.getZ() + (level.random.nextDouble() - 0.5) * 6.0);
@@ -659,6 +656,7 @@ public final class Finale {
     public static void defeat(ServerLevel level) {
         GameState state = GameState.get(level);
         if (state.status() == GameState.Status.RUNNING) {
+            GameReport.close(level, false);
             state.finish(false);
         }
         GameManager.announce(level, "game.emeraldweapons.lost",
@@ -666,8 +664,6 @@ public final class Finale {
         for (ServerPlayer player : level.players()) {
             player.playNotifySound(SoundEvents.WITHER_SPAWN, SoundSource.MASTER, 1.0F, 0.5F);
             player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.MASTER, 1.0F, 0.6F);
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.lost.chat")
-                    .withStyle(ChatFormatting.DARK_PURPLE));
         }
         boolean haven = com.emerald.haven.journey.HavenReturn.onDefeat(level);
         hintAt = haven ? -1L : level.getGameTime() + 100L;
@@ -713,11 +709,6 @@ public final class Finale {
                 IntList.of(0xFF6B6B, 0xFFD36B, 0x78E8AE, 0x9CE8FF, 0xB98CFF),
                 IntList.of(0xFFFFFF), true, true))));
         level.addFreshEntity(new FireworkRocketEntity(level, x, y, z, rocket));
-    }
-
-    private static String clock(long ticks) {
-        long seconds = Math.max(0L, ticks / 20L);
-        return String.format(Locale.ROOT, "%d:%02d", seconds / 60L, seconds % 60L);
     }
 
     /** Direction cardinale, dans la convention de la boussole du jeu (sud = 0). */

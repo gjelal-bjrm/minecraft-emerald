@@ -80,6 +80,11 @@ public class GameHudClient {
         return finalePos;
     }
 
+    /** Le Mode Defi, avec son horloge et sa Maree. */
+    public static boolean timed() {
+        return mode == GameState.Mode.DEFI.ordinal();
+    }
+
     public static int statusOrdinal() {
         return status;
     }

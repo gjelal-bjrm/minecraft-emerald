@@ -119,6 +119,9 @@ public final class MobScaling {
     private static final net.minecraft.resources.ResourceLocation HEALTH_ID =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(EmeraldWeaponsMod.MODID, "scaling_health");
 
+    private static final net.minecraft.resources.ResourceLocation FURY_ID =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(EmeraldWeaponsMod.MODID, "scaling_fury");
+
     private static final Map<ServerLevel, List<UUID>> PENDING = new HashMap<>();
     private static Reference cached = Reference.NONE;
     private static long cachedAt = Long.MIN_VALUE;
@@ -380,7 +383,9 @@ public final class MobScaling {
         float toughness = (float) mob.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         float landed = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(mob, (float) ref.damage(),
                 mob.damageSources().generic(), armour, toughness);
-        double wanted = hits * landed;
+        GameState game = mob.level() instanceof ServerLevel server ? GameState.get(server) : null;
+        double wanted = hits * landed * (game == null ? 1.0 : game.toughness());
+        rage(mob, game == null ? 1.0 : game.fury());
         health.removeModifier(HEALTH_ID);
         double missing = wanted - health.getValue();
         if (missing > 0.0) {
@@ -388,6 +393,18 @@ public final class MobScaling {
                     HEALTH_ID, missing, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
         }
         mob.setHealth(mob.getMaxHealth());
+    }
+
+    /** Les degats du palier de la partie (cahier §127). */
+    private static void rage(Mob mob, double factor) {
+        AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attack != null) {
+            attack.removeModifier(FURY_ID);
+            if (factor > 1.0) {
+                attack.addPermanentModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(FURY_ID, factor - 1.0,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+        }
     }
 
     /** Les attributs de l'equipement porte, poses tout de suite ; le jeu les reposera a l'identique. */

@@ -201,6 +201,20 @@ public final class Specialization {
         return true;
     }
 
+    /** Porte une apparence, et la debloque si on le demande : le pari des ailes, qui a deja verifie le palier. */
+    public static void wear(ServerPlayer player, WingSkin skin, boolean unlock) {
+        SpecializationStore.Entry entry = SpecializationStore.get(player.getUUID());
+        if (unlock) {
+            entry.unlocked.add(skin.id());
+        } else if (!unlocked(player, skin)) {
+            return;
+        }
+        entry.skin = skin.id();
+        SpecializationStore.save();
+        applyBonuses(player);
+        sync(player);
+    }
+
     private static int count(Player player) {
         return com.emerald.item.Stash.count(player, ModItems.ARCENCIUM_FEATHER.get());
     }

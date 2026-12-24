@@ -1,5 +1,6 @@
 package com.emerald.game;
 
+import net.minecraft.nbt.CompoundTag;
 import com.emerald.block.ModBlocks;
 import com.emerald.block.OathBladeBlock;
 import com.emerald.block.PrismaticAnchorBlock;
@@ -491,15 +492,6 @@ public class GameManager {
             }
             announce(level, "game.emeraldweapons.village_intro",
                     "game.emeraldweapons.village_intro.sub", 0x9CE8FF);
-            // les coordonnees en clair : c'est la seule facon d'etre certain de
-            // regarder la bonne lame quand une mise en place en a suivi une autre
-            net.minecraft.network.chat.Component where = net.minecraft.network.chat.Component
-                    .translatable("game.emeraldweapons.locked.where", ground.getX(), ground.getY(),
-                            ground.getZ(), 0)
-                    .withStyle(net.minecraft.ChatFormatting.AQUA);
-            for (ServerPlayer player : level.players()) {
-                player.sendSystemMessage(where);
-            }
         }
         org.slf4j.LoggerFactory.getLogger(EmeraldWeaponsMod.MODID).info(
                 "Lame du Serment posee en {}", ground);
@@ -673,8 +665,27 @@ public class GameManager {
         }
     }
 
-    /** Fer complet, bouclier, epee : assez pour tenir, pas pour se croire invincible. */
+    /** Pose quand un joueur a recu son kit : il ne le recevra plus jamais a la place de ses affaires. */
+    private static final String KIT = "emeraldweapons_kit";
+
+    /**
+     * Fer complet, bouclier, epee : assez pour tenir, pas pour se croire invincible.
+     *
+     * UNE SEULE FOIS PAR JOUEUR ET PAR MONDE (cahier §127). Le kit vidait l'inventaire a chaque depart, et a chaque reconnexion
+     * pendant le siege du village : apres une defaite, armes, runes et ameliorations disparaissaient, alors que « on garde TOUT »
+     * est la regle du Defi. Un joueur qui revient garde tout ; on ne lui donne que ce qui lui manque pour partir.
+     */
     public static void equipStarter(ServerPlayer player) {
+        CompoundTag kept = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        var journey = com.emerald.haven.journey.HavenProgress.peek(player.getUUID());
+        boolean veteran = kept.getBoolean(KIT) || journey != null && journey.departures > 1
+                || com.emerald.hero.HeroLevel.level(player) > 1;
+        kept.putBoolean(KIT, true);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, kept);
+        if (veteran) {
+            topUp(player);
+            return;
+        }
         player.getInventory().clearContent();
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
                 enchanted(player, net.minecraft.world.item.Items.IRON_HELMET,
@@ -709,6 +720,39 @@ public class GameManager {
         // a sa classe qu'apres avoir demande : elle importe l'API du sac.
         if (net.neoforged.fml.ModList.get().isLoaded("sophisticatedbackpacks")) {
             ArcenciumBackpack.give(player);
+        }
+    }
+
+    /** De quoi repartir, sans rien retirer : une arme, une pioche, a manger, de quoi s'eclairer -- seulement si cela manque. */
+    private static void topUp(ServerPlayer player) {
+        boolean weapon = false;
+        boolean pick = false;
+        int food = 0;
+        int light = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            weapon |= com.emerald.item.GearEligibility.isWeapon(stack);
+            pick |= stack.is(net.minecraft.tags.ItemTags.PICKAXES);
+            food += stack.has(net.minecraft.core.component.DataComponents.FOOD) ? stack.getCount() : 0;
+            light += stack.is(net.minecraft.world.item.Items.TORCH) ? stack.getCount() : 0;
+        }
+        List<ItemStack> missing = new ArrayList<>();
+        if (!weapon) {
+            missing.add(new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+        }
+        if (!pick) {
+            missing.add(new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+        }
+        if (food < 8) {
+            missing.add(new ItemStack(net.minecraft.world.item.Items.BREAD, 16));
+        }
+        if (light < 16) {
+            missing.add(new ItemStack(net.minecraft.world.item.Items.TORCH, 32));
+        }
+        for (ItemStack stack : missing) {
+            if (!player.getInventory().add(stack)) {
+                player.drop(stack, false);
+            }
         }
     }
 
@@ -857,19 +901,6 @@ public class GameManager {
         // LA PREMIERE FORGE : de quoi faire une fois chacun des trois gestes du
         // mode, et l'atelier enfin visible. Voir FirstForge.
         FirstForge.award(level, center);
-        // le titre passe ; les coordonnees restent dans le journal du chat, et
-        // l'interface les rappelle en permanence
-        int index = 1;
-        for (BlockPos anchor : state.anchors()) {
-            net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component
-                    .translatable("game.emeraldweapons.anchor.at", index,
-                            anchor.getX(), anchor.getY(), anchor.getZ())
-                    .append(" — ").append(state.themeAt(index++ - 1).displayName())
-                    .withStyle(net.minecraft.ChatFormatting.AQUA);
-            for (ServerPlayer player : level.players()) {
-                player.sendSystemMessage(line);
-            }
-        }
     }
 
     /**
@@ -907,16 +938,6 @@ public class GameManager {
                         .withStyle(style -> style.withColor(0x9CE8FF)),
                 Component.translatable("game.emeraldweapons.cycle.next.sub")
                         .withStyle(ChatFormatting.GRAY));
-        int index = 1;
-        for (BlockPos anchor : anchors) {
-            Component line = Component.translatable("game.emeraldweapons.anchor.at", index,
-                    anchor.getX(), anchor.getY(), anchor.getZ())
-                    .append(" — ").append(state.themeAt(index++ - 1).displayName())
-                    .withStyle(ChatFormatting.AQUA);
-            for (ServerPlayer player : level.players()) {
-                player.sendSystemMessage(line);
-            }
-        }
         org.slf4j.LoggerFactory.getLogger(EmeraldWeaponsMod.MODID).info(
                 "Monde ouvert : cycle {} ouvert, sanctuaires en {}", state.cycle(), anchors);
     }
@@ -992,6 +1013,16 @@ public class GameManager {
     }
 
     // ------------------------------------------------------------ les ancres
+
+    /** Vrai pendant le siege de cette ancre. */
+    public static boolean besieged(BlockPos anchor) {
+        return anchorSieges.containsKey(anchor);
+    }
+
+    /** Ce que demandera la prochaine ancre, en lingots. */
+    public static int anchorCost(GameState state) {
+        return ANCHOR_COST[Math.max(1, Math.min(ANCHOR_COST.length, state.nextTier())) - 1];
+    }
 
     public static void describeAnchor(Level world, BlockPos pos, Player player) {
         if (!(world instanceof ServerLevel level)) {

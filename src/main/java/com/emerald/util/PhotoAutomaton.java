@@ -672,6 +672,17 @@ public final class PhotoAutomaton {
                 player.getInventory().selected = 0;      // l'epee en main monte d'elle-meme sur la forge
                 player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) ->
                         new com.emerald.menu.ArcenciumForgeMenu(id, inventory, none), com.emerald.block.ArcenciumForgeBlock.TITLE));
+            } else if (view.startsWith("pari")) {
+                // « pari » : au hasard, une mise posee ; « pari_vise » : une apparence visee
+                com.emerald.specialization.SpecializationStore.get(player.getUUID()).unlocked.clear();
+                com.emerald.specialization.SpecializationStore.get(player.getUUID()).luck = 12;
+                com.emerald.specialization.Specialization.set(player, 16, com.emerald.specialization.WingSkin.BRAISE);
+                player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new com.emerald.menu.WingWagerMenu(id, inventory),
+                        net.minecraft.network.chat.Component.translatable("wager.emeraldweapons.title")));
+                player.containerMenu.getSlot(0).set(new net.minecraft.world.item.ItemStack(com.emerald.item.ModItems.ARCENCIUM_INGOT.get(), 9));
+                player.containerMenu.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 12));
+                player.containerMenu.clickMenuButton(player, view.endsWith("_vise") ? com.emerald.specialization.WingSkin.PAPILLON.ordinal()
+                        : com.emerald.menu.WingWagerMenu.RANDOM);
             } else if (view.startsWith("autel")) {
                 player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) ->
                         new com.emerald.menu.SpecializationAltarMenu(id, inventory, none),
@@ -971,11 +982,11 @@ public final class PhotoAutomaton {
             return true;
         }
         boolean wide = "onde".equals(view) || "foudre".equals(view) || "curee".equals(view) || "ruee".equals(view) || "traits".equals(view)
-                || "fleches".equals(view);
-        double back = "onde".equals(view) ? 13.0 : wide ? 8.5 : 4.2;
-        double high = "onde".equals(view) ? 7.0 : wide ? 3.2 : 1.9;
+                || "fleches".equals(view) || "explosion".equals(view);
+        double back = "onde".equals(view) || "supernova".equals(view) ? 13.0 : wide ? 8.5 : 4.2;
+        double high = "onde".equals(view) || "supernova".equals(view) ? 7.0 : wide ? 3.2 : 1.9;
         player.setGameMode(GameType.SPECTATOR);
-        player.teleportTo(level, mid.x, mid.y + high - player.getEyeHeight(), mid.z - back, 0.0F, "onde".equals(view) ? 24.0F : wide ? 10.0F : 12.0F);
+        player.teleportTo(level, mid.x, mid.y + high - player.getEyeHeight(), mid.z - back, 0.0F, "onde".equals(view) || "supernova".equals(view) ? 24.0F : wide ? 10.0F : 12.0F);
         net.minecraft.world.phys.Vec3 right = new net.minecraft.world.phys.Vec3(-1, 0, 0);
         if ("traits".equals(view)) {
             effectStep = t -> {
@@ -1020,6 +1031,9 @@ public final class PhotoAutomaton {
             case "foudre" -> com.emerald.fx.WeaponFx.Kind.THUNDER;
             case "curee" -> com.emerald.fx.WeaponFx.Kind.CULL;
             case "ruee" -> com.emerald.fx.WeaponFx.Kind.DASH;
+            case "canon" -> com.emerald.fx.WeaponFx.Kind.MUZZLE;
+            case "balle" -> com.emerald.fx.WeaponFx.Kind.GUN_HIT;
+            case "explosion", "supernova" -> com.emerald.fx.WeaponFx.Kind.GUN_BLAST;
             case "eclat" -> com.emerald.fx.WeaponFx.Kind.BURST;
             case "soin" -> com.emerald.fx.WeaponFx.Kind.HEAL;
             case "ecran" -> com.emerald.fx.WeaponFx.Kind.WARD;
@@ -1033,6 +1047,11 @@ public final class PhotoAutomaton {
             net.minecraft.world.phys.Vec3 away = new net.minecraft.world.phys.Vec3(-0.75, 0.0, 0.65);
             switch (kind) {
                 case BOLT_HIT -> com.emerald.fx.WeaponFx.send(level, kind, body.add(0, 0, -0.35), new net.minecraft.world.phys.Vec3(0.4, 0.1, -1), colour, 0.9F, null);
+                case MUZZLE, GUN_HIT, GUN_BLAST -> {
+                    int rgb = new int[]{0xFF5A2C, 0xFFC93A, 0x46B4FF, 0xA85CFF}[colour & 3];
+                    com.emerald.fx.WeaponFx.send(level, kind, kind == com.emerald.fx.WeaponFx.Kind.GUN_BLAST ? dummy.position().add(0, 0.5, 0) : body.add(0, 0, -0.35),
+                            new net.minecraft.world.phys.Vec3(0.9, 0.15, -0.3), rgb, "supernova".equals(view) ? 6.0F : kind == com.emerald.fx.WeaponFx.Kind.GUN_BLAST ? 2.6F : 1.2F, null);
+                }
                 case SLASH, RAGE -> com.emerald.fx.WeaponFx.send(level, kind, body, away, colour, 1.0F, null);
                 case GEM -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), away, colour, dummy.getBbHeight(), dummy);
                 case CONCORD -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), net.minecraft.world.phys.Vec3.ZERO, 7, 10.0F, null);

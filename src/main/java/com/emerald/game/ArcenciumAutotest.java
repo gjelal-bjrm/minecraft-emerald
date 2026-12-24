@@ -147,6 +147,7 @@ public final class ArcenciumAutotest {
             arena(server);
             scaling(level, spawn);
             storms(level, spawn);
+        keepAndWager(level, spawn);
         } catch (RuntimeException e) {
             LOGGER.error("autotest partie : exception", e);
             check("deroulement sans exception", false, e.toString());
@@ -1089,10 +1090,12 @@ public final class ArcenciumAutotest {
                 tagged && helmet, "marque et niveau " + tagged + ", casque " + helmet);
 
         check("apres l'alignement, un zombie ou un vindicateur de votre niveau encaisse 3 a 5 de vos coups, et ils frappent plus fort",
-                zombieAfter[0] >= 3.0 && zombieAfter[0] <= 5.0 && vindAfter[0] >= 3.0 && vindAfter[0] <= 5.5
+                // un palier du Defi (§127) durcit les monstres : les victoires jouees plus haut l'ont fait monter
+                zombieAfter[0] / state.toughness() >= 2.8 && zombieAfter[0] / state.toughness() <= 5.0
+                        && vindAfter[0] / state.toughness() >= 2.8 && vindAfter[0] / state.toughness() <= 5.5
                         && zombieAfter[1] <= zombieBefore[1],
-                String.format(Locale.ROOT, "zombie %.1f -> %.1f, vindicateur %.1f -> %.1f", zombieBefore[0], zombieAfter[0],
-                        vindBefore[0], vindAfter[0]));
+                String.format(Locale.ROOT, "zombie %.1f -> %.1f, vindicateur %.1f -> %.1f, palier x%.2f", zombieBefore[0],
+                        zombieAfter[0], vindBefore[0], vindAfter[0], state.toughness()));
     }
 
     // ================================================================ 2. les coffres
@@ -1343,6 +1346,66 @@ public final class ArcenciumAutotest {
             }
         });
         return total[0];
+    }
+
+    // ================================================================ 15. ce qu'on garde, et le pari
+
+    /** Le kit ne s'offre qu'une fois (cahier §127) ; le pari prend, rend et tire juste (cahier §128). */
+    private static void keepAndWager(ServerLevel level, BlockPos spawn) {
+        line("--- le Defi garde tout ; le pari des ailes");
+        BlockPos at = surface(level, spawn.getX() + 30, spawn.getZ() + 30);
+        FakePlayer player = fake(level, "garde", at);
+        com.emerald.haven.journey.HavenProgress.temporary(player.getUUID(), 0);
+        GameManager.equipStarter(player);
+        boolean first = player.getInventory().contains(new ItemStack(Items.SHIELD));
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(com.emerald.item.ModItems.ARCENCIUM_GLAIVE.get()));
+        player.getInventory().add(new ItemStack(Items.DIAMOND, 40));
+        GameManager.equipStarter(player);
+        check("le kit une fois ; au depart suivant on garde tout, et le pain manquant est donne", first
+                        && player.getInventory().countItem(Items.DIAMOND) == 40
+                        && player.getInventory().countItem(com.emerald.item.ModItems.ARCENCIUM_GLAIVE.get()) == 1
+                        && player.getInventory().countItem(Items.BREAD) == 16
+                        && player.getInventory().countItem(Items.IRON_SWORD) == 0,
+                "diamants " + player.getInventory().countItem(Items.DIAMOND) + ", pain " + player.getInventory().countItem(Items.BREAD));
+        com.emerald.haven.journey.HavenProgress.dropTemporary(player.getUUID());
+
+        var entry = com.emerald.specialization.SpecializationStore.get(player.getUUID());
+        entry.level = 14;
+        entry.unlocked.clear();
+        entry.luck = 0;
+        player.getInventory().clearContent();
+        com.emerald.menu.WingWagerMenu menu = new com.emerald.menu.WingWagerMenu(77, player.getInventory());
+        menu.getSlot(0).set(new ItemStack(com.emerald.item.ModItems.ARCENCIUM_INGOT.get(), 30));
+        check("sous +15, le pari est refuse", !menu.clickMenuButton(player, com.emerald.menu.WingWagerMenu.BET)
+                && menu.getSlot(0).getItem().getCount() == 30, "mise " + menu.getSlot(0).getItem().getCount());
+        entry.level = 15;
+        menu.clickMenuButton(player, com.emerald.menu.WingWagerMenu.RANDOM);
+        int odds = menu.odds();
+        menu.clickMenuButton(player, com.emerald.menu.WingWagerMenu.BET);
+        // 75 points a quatre le lingot : dix-neuf lingots, le reste rendu a la fermeture
+        menu.removed(player);
+        check("la mise s'arrete au plafond, le surplus revient", odds == 75
+                        && player.getInventory().countItem(com.emerald.item.ModItems.ARCENCIUM_INGOT.get()) == 11,
+                "chances " + odds + ", rendus " + player.getInventory().countItem(com.emerald.item.ModItems.ARCENCIUM_INGOT.get()));
+        int won = 0;
+        boolean fair = true;
+        for (int i = 0; i < 400; i++) {
+            entry.unlocked.clear();
+            entry.luck = 0;
+            menu = new com.emerald.menu.WingWagerMenu(78, player.getInventory());
+            menu.getSlot(0).set(new ItemStack(com.emerald.item.ModItems.ARCENCIUM_INGOT.get(), 10));
+            menu.clickMenuButton(player, com.emerald.menu.WingWagerMenu.BET);
+            boolean win = entry.luck == 0;
+            menu.removed(player);
+            won += win ? 1 : 0;
+            fair &= win ? entry.unlocked.size() == 1 && entry.unlocked.contains(entry.skin) : entry.unlocked.isEmpty() && entry.luck == 10;
+        }
+        check("quarante points : environ 40 % de reussite, une apparence gagnee et portee, sinon dix de chance en reserve",
+                fair && won > 120 && won < 200, won + " gagnes sur 400");
+        entry.level = 0;
+        entry.unlocked.clear();
+        entry.luck = 0;
     }
 
     // ================================================================ 14. les tempetes

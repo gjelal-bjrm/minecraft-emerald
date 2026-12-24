@@ -50,6 +50,8 @@ public final class SpecializationStore {
         public final Set<String> unlocked = new LinkedHashSet<>();
         /** Tentatives echouees en tout : pour les statistiques, et pour qu'un jour on puisse consoler. */
         public int failures;
+        /** Le pari des ailes : les pour cent rattrapes des paris perdus, remis a zero par un pari gagne (cahier §128). */
+        public int luck;
     }
 
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
@@ -88,6 +90,7 @@ public final class SpecializationStore {
                 entry.level = o.has("level") ? o.get("level").getAsInt() : 0;
                 entry.skin = o.has("skin") ? o.get("skin").getAsString() : WingSkin.PRISMATIQUES.id();
                 entry.failures = o.has("failures") ? o.get("failures").getAsInt() : 0;
+                entry.luck = o.has("luck") ? o.get("luck").getAsInt() : 0;
                 if (o.has("unlocked")) {
                     for (JsonElement s : o.getAsJsonArray("unlocked")) {
                         entry.unlocked.add(s.getAsString());
@@ -149,6 +152,7 @@ public final class SpecializationStore {
             o.addProperty("level", entry.level);
             o.addProperty("skin", entry.skin);
             o.addProperty("failures", entry.failures);
+            o.addProperty("luck", entry.luck);
             JsonArray unlocked = new JsonArray();
             for (String s : entry.unlocked) {
                 unlocked.add(s);

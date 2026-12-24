@@ -155,6 +155,16 @@ public class GameState extends SavedData {
     /** L'arene finale : ZERO tant que l'Arc-en-ciel n'est pas leve. */
     private BlockPos finale = BlockPos.ZERO;
     private String finaleBoss = "";
+    /**
+     * CE QUI SURVIT D'UNE PARTIE A L'AUTRE (cahier §127) : combien de Defis ont ete joues, le palier du prochain (il monte a
+     * chaque victoire), le meilleur temps. reset() n'y touche pas.
+     */
+    private int attempts;
+    private int defiRank = 1;
+    private long bestTicks;
+    /** Le bilan de la partie en cours : toute l'equipe. */
+    private int kills;
+    private int deaths;
     private long finaleTick;
 
     public static GameState get(ServerLevel level) {
@@ -185,6 +195,11 @@ public class GameState extends SavedData {
         state.finale = BlockPos.of(tag.getLong("Finale"));
         state.finaleBoss = tag.getString("FinaleBoss");
         state.finaleTick = tag.getLong("FinaleTick");
+        state.attempts = tag.getInt("Attempts");
+        state.defiRank = Math.max(1, Math.min(MAX_RANK, tag.getInt("DefiRank")));
+        state.bestTicks = tag.getLong("BestTicks");
+        state.kills = tag.getInt("Kills");
+        state.deaths = tag.getInt("Deaths");
         for (long packed : tag.getLongArray("Anchors")) {
             state.anchors.add(BlockPos.of(packed));
         }
@@ -232,6 +247,11 @@ public class GameState extends SavedData {
         tag.putLong("Finale", this.finale.asLong());
         tag.putString("FinaleBoss", this.finaleBoss);
         tag.putLong("FinaleTick", this.finaleTick);
+        tag.putInt("Attempts", this.attempts);
+        tag.putInt("DefiRank", this.defiRank);
+        tag.putLong("BestTicks", this.bestTicks);
+        tag.putInt("Kills", this.kills);
+        tag.putInt("Deaths", this.deaths);
         tag.putLongArray("Anchors", this.anchors.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putLongArray("Activated", this.activated.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putLongArray("Built", this.built.stream().mapToLong(BlockPos::asLong).toArray());
@@ -269,6 +289,71 @@ public class GameState extends SavedData {
 
     public boolean modeChosen() {
         return this.modeChosen;
+    }
+
+    /** Le palier le plus haut : au-dela, la difficulte ne monte plus. */
+    public static final int MAX_RANK = 5;
+
+    /** La difficulte de la partie, de 1 a 5 : le palier du Defi, ou le tour du Monde ouvert. */
+    public int rank() {
+        return this.mode == Mode.DEFI ? this.defiRank : Math.min(MAX_RANK, this.cycle);
+    }
+
+    /** Ce que ce palier ajoute aux monstres, en points de vie et en degats : +15 % par palier, +8 %. */
+    public double toughness() {
+        return 1.0 + 0.15 * (rank() - 1);
+    }
+
+    public double fury() {
+        return 1.0 + 0.08 * (rank() - 1);
+    }
+
+    /** Un Defi de gagne : le suivant monte d'un palier. */
+    public void raiseRank() {
+        this.defiRank = Math.min(MAX_RANK, this.defiRank + 1);
+        setDirty();
+    }
+
+    public int attempts() {
+        return this.attempts;
+    }
+
+    /** Un Defi de plus : le prochain se joue sur une autre terre. */
+    public int nextAttempt() {
+        setDirty();
+        return ++this.attempts;
+    }
+
+    public long bestTicks() {
+        return this.bestTicks;
+    }
+
+    /** @return vrai si ce temps est le meilleur */
+    public boolean record(long ticks) {
+        if (ticks <= 0L || this.bestTicks > 0L && ticks >= this.bestTicks) {
+            return false;
+        }
+        this.bestTicks = ticks;
+        setDirty();
+        return true;
+    }
+
+    public int kills() {
+        return this.kills;
+    }
+
+    public int deaths() {
+        return this.deaths;
+    }
+
+    public void countKill() {
+        this.kills++;
+        setDirty();
+    }
+
+    public void countDeath() {
+        this.deaths++;
+        setDirty();
     }
 
     public int cycle() {
@@ -340,6 +425,8 @@ public class GameState extends SavedData {
      */
     public void nextCycle() {
         this.cycle++;
+        this.kills = 0;
+        this.deaths = 0;
         this.anchorsActive = 0;
         this.anchorsInProgress = 0;
         this.garrisonRanks.clear();
@@ -669,6 +756,8 @@ public class GameState extends SavedData {
      */
     public void reset() {
         this.status = Status.LOBBY;
+        this.kills = 0;
+        this.deaths = 0;
         this.cycle = 1;
         this.paused = false;
         this.pausedAt = 0L;

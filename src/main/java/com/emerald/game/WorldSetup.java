@@ -131,6 +131,39 @@ public class WorldSetup {
         return found == null ? null : findOpenGround(level, found, 24);
     }
 
+    /** L'ecart entre deux terres de Defi : deux zones de jeu (1 400) et la recherche ne se touchent jamais. */
+    private static final int LAND_STEP = 6000;
+    private static final int LAND_SEARCH_CHUNKS = 48;
+
+    /**
+     * UNE TERRE NEUVE POUR CHAQUE DEFI (cahier §127) : « chaque nouvelle tentative se joue dans un monde neuf ». On ne peut pas
+     * regenerer l'overworld pendant que le serveur tourne ; on part donc tres loin, au village le plus proche d'un point qui
+     * tourne d'un angle d'or et s'eloigne a chaque tentative. Rien n'y a ete pris, bati ni detruit. L'ancienne terre reste.
+     *
+     * @return null si aucun village n'est a portee : on garde l'ancien
+     */
+    @Nullable
+    public static BlockPos newLand(ServerLevel level, int attempt) {
+        long start = System.nanoTime();
+        for (int k = 0; k < 3; k++) {
+            double angle = Math.toRadians(137.508 * attempt + 40.0 * k);
+            double far = LAND_STEP * Math.sqrt(attempt);
+            BlockPos around = new BlockPos((int) (Math.cos(angle) * far), level.getSeaLevel(), (int) (Math.sin(angle) * far));
+            BlockPos found = level.findNearestMapStructure(ARCENCIUM_VILLAGE, around, LAND_SEARCH_CHUNKS, false);
+            if (found == null) {
+                found = level.findNearestMapStructure(StructureTags.VILLAGE, around, LAND_SEARCH_CHUNKS, false);
+            }
+            if (found != null) {
+                org.slf4j.LoggerFactory.getLogger(EmeraldWeaponsMod.MODID).info("Terre neuve pour le Defi {} : {} ({} ms)",
+                        attempt + 1, found, (System.nanoTime() - start) / 1_000_000L);
+                return found;
+            }
+        }
+        org.slf4j.LoggerFactory.getLogger(EmeraldWeaponsMod.MODID).warn("Aucune terre neuve pour le Defi {} ({} ms)",
+                attempt + 1, (System.nanoTime() - start) / 1_000_000L);
+        return null;
+    }
+
     /**
      * Un emplacement REELLEMENT degage, en spirale autour d'un point.
      *

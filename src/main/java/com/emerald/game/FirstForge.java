@@ -86,6 +86,9 @@ public final class FirstForge {
         for (ServerPlayer player : level.players()) {
             give(player, new ItemStack(first.material(), metal));
             give(player, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, gold));
+            // LES PIERRES DE FORGE, une par tentative. Elles manquaient : le village donnait le metal et disait d'aller a la
+            // Forge, qui repondait « Manquant » -- le premier geste enseigne etait impossible (trouve en ecrivant le Guide, §126).
+            give(player, new ItemStack(ModItems.FORGE_STONE.get(), 6));
             give(player, new ItemStack(ModItems.ARCENCIUM_FEATHER.get(), feathers));
             give(player, new ItemStack(ModItems.FATE_SHARD.get(), shards));
             // ET LE BOIS DE PRISME. Toutes nos recettes en demandent -- une
@@ -98,14 +101,6 @@ public final class FirstForge {
             give(player, new ItemStack(ModItems.PRISM_FIBER.get(), 2));
             player.sendSystemMessage(Component.translatable("game.emeraldweapons.first_forge")
                     .withStyle(style -> style.withColor(0xFFD24A).withBold(true)));
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.first_forge.forge",
-                            metal, first.material().getDescription())
-                    .withStyle(ChatFormatting.GRAY));
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.first_forge.altar", feathers)
-                    .withStyle(ChatFormatting.GRAY));
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.first_forge.bench",
-                            shards, com.emerald.item.GearRarity.oddsPercent(3, shards))
-                    .withStyle(ChatFormatting.GRAY));
             player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.2F);
         }
         highlight(level, village);
@@ -143,14 +138,6 @@ public final class FirstForge {
             if (station != null) {
                 Jalons.glow(level, station, level.getBlockState(station), GLOW_TICKS, GLOW_COLOUR);
             }
-        }
-        int distance = (int) Math.round(Underground.flat(village, any));
-        Component line = Component.translatable("game.emeraldweapons.first_forge.where",
-                        distance, Finale.cardinal(any.getX() - village.getX(), any.getZ() - village.getZ()),
-                        any.getX(), any.getY(), any.getZ())
-                .withStyle(style -> style.withColor(0x9CE8FF));
-        for (ServerPlayer player : level.players()) {
-            player.sendSystemMessage(line);
         }
     }
 

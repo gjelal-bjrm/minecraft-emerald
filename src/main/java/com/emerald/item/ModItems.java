@@ -150,6 +150,10 @@ public class ModItems {
     public static final DeferredItem<SkinFeatherItem> SKIN_FEATHER =
             ITEMS.register("skin_feather", () -> new SkinFeatherItem(new Item.Properties()));
 
+    /** Le Medaillon du Pari : miser des matieres pour changer l'apparence des ailes (cahier §128). */
+    public static final DeferredItem<WingWagerItem> WING_WAGER =
+            ITEMS.register("wing_wager", () -> new WingWagerItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+
     /** Les portes de Jak 3 a poser dans l'atelier (cahier §95). */
     public static final DeferredItem<HavenDoorItem> HAVEN_DOOR_HIP = ITEMS.register("haven_door_hip",
             () -> new HavenDoorItem(com.emerald.haven.door.HavenDoorKind.HIP, new Item.Properties()));

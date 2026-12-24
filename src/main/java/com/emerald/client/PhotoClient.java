@@ -70,6 +70,7 @@ public final class PhotoClient {
         String hands = PhotoAutomaton.handsView();
         // l'inventaire et le livre se prennent OUVERTS : leur ecran ne retient pas la prise
         boolean wantsScreen = "inventaire".equals(hands) || (hands != null && hands.startsWith("livre")) || "curios".equals(hands)
+                || (hands != null && hands.startsWith("guide"))
                 || wanted.startsWith("menu_");     // un menu que le serveur ouvre (le coffre d'amenagement, §107)
         if (hands == null && (mc.options.keyUp.isDown() || mc.options.keyDown.isDown())) {
             // la prise d'avant tenait Z ou S (en planche) : on les lache
@@ -80,7 +81,14 @@ public final class PhotoClient {
             // LA PRISE EN MAIN : la camera, le clic tenu (bouclier leve), l'inventaire ; les ailes
             // (« dos », « vol ») se prennent de dos
             boolean front = hands.startsWith("face") || hands.endsWith("_face");
-            boolean back = hands.startsWith("dos") || hands.startsWith("vol") || (hands.startsWith("planche") && !front);
+            // de profil, debout ou accroupi : la seule vue qui dise si l'aile entre dans la tete
+            boolean profile = hands.startsWith("profil") || hands.startsWith("accroupi");
+            mc.options.keyShift.setDown(hands.startsWith("accroupi"));
+            if (profile) {
+                float side = mc.player.getYRot() - 90.0F;
+                mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.yHeadRot = mc.player.yHeadRotO = side;
+            }
+            boolean back = profile || hands.startsWith("dos") || hands.startsWith("vol") || (hands.startsWith("planche") && !front);
             mc.options.setCameraType(front ? net.minecraft.client.CameraType.THIRD_PERSON_FRONT
                     : back ? net.minecraft.client.CameraType.THIRD_PERSON_BACK
                     : net.minecraft.client.CameraType.FIRST_PERSON);
@@ -109,6 +117,9 @@ public final class PhotoClient {
                     mc.player.setXRot(12.0F);
                 }
             }
+            // le Guide (§126) : « main:guide/sceaux » sa page, « main:fiche/forge » la fiche montree une fois,
+            // « main:objectif/lingots » l'objectif deplie
+            com.emerald.client.guide.GuideCards.pose(hands);
             if ("inventaire".equals(hands) && mc.screen == null) {
                 mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
             }

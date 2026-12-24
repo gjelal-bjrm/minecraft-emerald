@@ -25,6 +25,10 @@ public class ModMenus {
             MENUS.register("specialization_altar", () -> new MenuType<>(
                     SpecializationAltarMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    /** Le pari des ailes (cahier §128). */
+    public static final DeferredHolder<MenuType<?>, MenuType<WingWagerMenu>> WING_WAGER =
+            MENUS.register("wing_wager", () -> new MenuType<>(WingWagerMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     /** L'urne du QG : les noms des electeurs viennent avec l'ouverture, d'ou la fabrique de NeoForge. */
     public static final DeferredHolder<MenuType<?>, MenuType<HavenVoteMenu>> HAVEN_VOTE =
             MENUS.register("haven_vote", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension

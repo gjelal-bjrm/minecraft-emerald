@@ -10647,3 +10647,124 @@ d'or, quatre montants, un cristal arc-en-ciel en pleine lumiere, une vraie chain
 grand vu de dehors. Bande, il plie, et ses cinq gemmes s'allument une a une, chacune de la couleur de son cran.
 
 Banc du 24 dec. : 84 OK, 1 KO connu (bestiaire de l'Eclipse, mods absents du serveur d'essai).
+
+## 123. Les ailes : du volume, une vie, un +20 a chacune *(24 dec. 2026)*
+
+**Les regles du joueur.** Rien au-dessus de la tete. Rien d'etire aux bouts, pas de filaments. La peinture reste. Et :
+**« ne jamais animer un etre vivant, que ce soit un insecte ou quoi que ce soit d'autre »**. Un effet part de la MATIERE de
+l'objet : verre, plume, metal, givre, lumiere.
+
+| Ailes | Le +20 |
+|---|---|
+| Braise | un front de feu descend l'aile, une plume ardente s'envole et se consume |
+| Prismatiques | une lumiere blanche remonte chaque cristal et ressort en couleurs |
+| Obscures | la lumiere tombe en spirale vers les griffes, une lueur bat le long des os |
+| Givre | une fleur de givre pousse sur chaque plume, puis se brise |
+| Souverain Astral | de petits astres suivent le bord des plumes |
+| Aurore | trois voiles ondulent, accroches au bord |
+| Rubis | a chaque battement, des eclats partent des pointes et reviennent |
+| Tempete | des nuees sous les plumes, la foudre d'un bord a l'autre |
+| Pierres precieuses | chaque pierre souleve une petite pierre taillee |
+| Emeraude | une vague de floraison, puis des feuilles tombent |
+| Papillon | un VITRAIL : la peinture s'allume carreau apres carreau, puis les perles du bord noir |
+
+**Jamais dans la tete.** Le volume ajoute ramenait le haut des ailes vers l'avant : le crane passait au travers. La racine,
+elle, n'avait pas bouge. `WingsLayer.Shape.clear` repousse derriere la tete, le cou et le dos tout point qui y entrerait, debout
+ou accroupi. Vues de controle : `ailes:profil/<apparence>`, `ailes:accroupi/<apparence>`.
+
+## 124. La Foret d'Arcencium *(24 dec. 2026)*
+
+Un biome a nous : quatre arbres, des geants, des nappes de fleurs, des lianes de lumiere. Une tous les deux mille blocs environ,
+seulement dans les terres pas encore explorees.
+
+## 125. Haven : conduire, glisser, tirer *(24 dec. 2026)*
+
+- **Conduite.** De l'inertie, un turbo (+35 %) qui s'epuise, une glisse qui le recharge, un moteur qu'on entend, le vent. Un
+  bandeau : vitesse, turbo, etat ; les touches ne se disent que dix secondes.
+- **JET-Board.** Meme turbo, des figures en l'air, des etincelles sur les rails.
+- **Vitres.** Meublee dans l'atelier, dont l'horloge est en avance, une fenetre portait une date a venir : ouverte, elle se
+  dessinait fermee. Une date a venir vaut maintenant « arrive ».
+- **Morph Gun** (`GunFx`, `tools/gun_sounds.py`). Les douze armes empruntaient l'enclume, la note de bloc, le feu d'artifice.
+  Chacune a sa detonation, composee ici ; un eclair au canon, une gerbe a l'impact, une explosion a la couleur de sa famille.
+  Degats et cadences inchanges.
+
+## 126. Guider celui qui ne sait rien *(24 dec. 2026)*
+
+« Il faut partir du principe qu'un utilisateur ne connait rien. » Trois niveaux, jamais deux fois la meme chose :
+
+1. **L'objectif** (`guide/Objectives`, `client/guide/ObjectiveHud`) : UN seul, a gauche, avec comment faire, la distance et une
+   fleche. Le comment se replie apres treize secondes.
+2. **La fiche** (`GuideCards`) : a la premiere rencontre d'un objet, d'un bloc, d'une meteo. Une fois pour toutes.
+3. **Le Guide** (F6, `GuideScreen`) : toutes les fiches, par chapitre ; un point bleu pour ce qui n'est pas lu.
+
+Chaque objet dit a quoi il sert dans son infobulle (`use.emeraldweapons.*`). Les coordonnees et les commandes ont quitte le
+chat. La premiere Forge demandait une Pierre de Forge sans en donner : elle en offre six.
+
+## 127. Le Defi, revu *(24 dec. 2026)*
+
+**On garde tout, enfin.** C'etait decide depuis le §66, et faux en jeu : le kit de depart vidait l'inventaire a chaque depart, et
+a chaque reconnexion avant la fin du siege. Il n'est donne qu'une fois par joueur et par monde ; ensuite on complete seulement
+ce qui manque (arme, pioche, nourriture, torches).
+
+**Une terre neuve a chaque tentative** (`WorldSetup.newLand`). L'overworld ne se regenere pas pendant que le serveur tourne : on
+part au village le plus proche d'un point a six mille blocs ou plus, different chaque fois. Cinq secondes de preparation, pendant
+le retour a Haven.
+
+**Des paliers.** Chaque victoire monte le Defi suivant d'un palier, cinq au plus : par palier, +15 % de vie et +8 % de degats aux
+monstres, trois Eclats du Destin de plus. Le palier 1 est l'ancien Defi. En Monde ouvert, le tour de piste joue ce role.
+
+**Un bilan** (`GameReport`) : sanctuaires, monstres, morts, temps et record, recompense, et ce qui change la fois suivante.
+
+## 128. Le Medaillon du Pari *(24 dec. 2026)*
+
+Miser des matieres pour changer l'apparence de ses ailes (+15 ou plus). Un point, un pour cent :
+
+| Matiere | Points |
+|---|---|
+| Plume d'apparence | 30 |
+| Lingot de netherite | 8 |
+| Eclat du Destin | 5 |
+| Lingot d'Arcencium | 4 |
+| Debris de netherite | 2 |
+| Diamant, Plume d'Arcencium | 1 |
+
+Au hasard parmi celles qu'on n'a pas : 75 % au plus. En viser une : moitie des points, 50 % au plus. Un pari perdu prend la mise
+et ajoute le quart de sa chance au suivant (40 au plus), jusqu'au premier gagne. Seul le necessaire est pris ; revenir a une
+apparence gagnee est gratuit. Le tirage est au serveur (`WingWagerMenu`) et s'ecrit des la mise : quitter ne le rejoue pas.
+Fabrication : une Plume d'Arcencium, quatre lingots d'Arcencium, quatre lingots d'or. Il ne s'use pas.
+
+## 129. Haven : les quetes au choix, le portail pour but *(24 dec. 2026)*
+
+« Il faudrait les debloquer directement, mais les montrer seulement comme quete secondaire quand on est dans le Haven. Et la
+quete principale, ca serait d'aller justement dans la region en prenant le portail. Comme ca, les joueurs choisissent. »
+Remplace, pour l'ouverture, le §79.7 (heros a la deuxieme arrivee) et le §86 (quetes apres les rues reprises, l'une apres l'autre).
+
+**Deux barres en haut de l'ecran**, en ville seulement. La premiere est l'objectif PRINCIPAL : l'appartement la premiere fois,
+puis partir par le portail (QG, borne, attente). La deuxieme commence par « Au choix » : le heros le plus proche qui a une
+quete, l'arme du ratelier, les rues a reprendre, ou la quete en cours. Avant, une quete chassait l'objectif de l'ecran.
+
+**Tout est ouvert des la premiere arrivee**, dans l'ordre qu'on veut : heros et bateau presents, ratelier ouvert. Il ne manque
+que l'outil, et la carte dit ou le prendre : le Morph Gun pour le combat, le tir et les mouettes ; le JET-Board pour la course.
+Cinq quetes se font les mains vides. Seule exception, « Reprendre les rues » : c'est l'evenement du premier retour.
+
+**L'agenda : une page par heros**, ou il est, ses quetes, et un bouton [Y aller] -- la deuxieme barre donne la distance, une
+colonne de lumiere marque la place (`HavenGuide`). Rien ne disait ou etaient les six heros dans une ville de 1 200 blocs.
+
+Trouve en relisant les dix-neuf quetes :
+- « Nettoyer le marche » ne pouvait plus finir si un monstre mourait sans tueur (noye, brule) : il est remplace ;
+- les rues reprises rendaient la paix en pleine quete de combat, qui restait sans un monstre : la paix attend la fin de la quete ;
+- les quetes de conduite ne disaient pas qu'il faut une voiture, ni comment on y monte ; textes refaits ;
+- la meme arme s'appelait « Scatter Gun » au ratelier et « Pulverisator » dans les quetes : Pulverisator partout.
+
+**Les animaux** : mouettes, poissons, phoques, crabes et dangers du large sont a leur place (banc `faune`). Chats et chiens
+n'etaient qu'aux trois bras : trois lieux de plus sur l'arc, dont des chats au-dessus du bateau du Pecheur. Dix-neuf en tout.
+
+### Retouches apres photos (24 dec., apres-midi)
+
+- **Barres du haut** : quarante caracteres au plus, direction en un mot (« est ») ; la barre d'une quete ne montre
+  que son objectif. Les longues passaient sous la minicarte.
+- **Carte d'un heros** : « arme requise » sur la ligne, et l'endroit ou la prendre dit une seule fois dessous.
+- **180 orbes**, pas 150 : le Guide et le Carnet disaient l'ancien chiffre.
+- **Lueur des tirs** (`tools/weapon_fx.py`, dessin GLOW) : bord ondule et grains epars. En seize paliers et bien
+  ronde, elle montrait des anneaux nets, parce que le shader jette tout ce qui est sous un dixieme d'opacite.
+- **Dards des explosions** : `FxPen.dart`, fins aux deux bouts ; un trait simple finissait coupe a plat.
