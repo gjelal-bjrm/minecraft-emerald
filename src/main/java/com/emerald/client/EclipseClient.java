@@ -255,7 +255,7 @@ public final class EclipseClient {
      * AmbientSounds tient ses ambiances en boucle : un chant d'oiseaux lance avant l'Eclipse ne
      * repasse pas par onPlaySound. On l'arrete donc, au debut, puis toutes les cinq secondes.
      */
-    private static void stopNature(Minecraft mc) {
+    static void stopNature(Minecraft mc) {
         if (natureIds == null) {
             natureIds = new ArrayList<>();
             for (ResourceLocation id : mc.getSoundManager().getAvailableSounds()) {

@@ -69,10 +69,10 @@ public final class Eruption implements Phenomenon {
         for (double[] f : this.flashes) {
             if (f[4] > 0) {
                 bolt = Math.max(bolt, f[4]);
-                c.lamp(f[0], f[1], f[2], 130, (float) (0.75 * f[4]), (float) (0.72 * f[4]), (float) (1.0 * f[4]));
+                c.lamp(f[0], f[1], f[2], 130, (float) (0.92 * f[4]), (float) (0.70 * f[4]), (float) (0.58 * f[4]));
             }
         }
-        Mood.set(m.flash, 0.30 * bolt, 0.27 * bolt, 0.34 * bolt);
+        Mood.set(m.flash, 0.33 * bolt, 0.25 * bolt, 0.20 * bolt);
         c.heat(0, 40, 0, 46, 95, 0.55 * k);
         double born = clamp(grow / 0.35);
         if (born < 1) {
@@ -97,7 +97,11 @@ public final class Eruption implements Phenomenon {
 
     private void column(Canvas c, double time, double grow, double rage, double life) {
         // sous la colonne, dans l'arene, la meme braise remplit la vue : on la baisse
-        double bright = lerp(smooth(50, 150, Math.hypot(c.ex, c.ez) + Math.max(0, c.ey - 40)), 0.42, 1.0);
+        double out = smooth(50, 150, Math.hypot(c.ex, c.ez) + Math.max(0, c.ey - 40));
+        double bright = lerp(out, 0.62, 1.0);
+        // d'en dessous on ne voit que son ventre jaune pale, qui tournait au kaki : il rougeoie
+        float amber = (float) lerp(out, 0.46, 1.0);
+        float deep = (float) lerp(out, 0.16, 1.0);
         double front = 40 + (TOP - 20) * Math.pow(clamp(grow * 1.15), 0.8);
         for (int i = 0; i < COLUMN; i++) {
             double u = frac(time / 44 + hash(i, 11));
@@ -143,7 +147,7 @@ public final class Eruption implements Phenomenon {
             if (ember > 0.03) {
                 float e = (float) ((0.70 + 1.35 * heat) * bright);
                 // la braise se fond dans la cendre : pleine jusqu'au bord, elle la cernait d'un trait jaune
-                c.puff(Canvas.HOT, i, x, h, z, size * 0.97, 1, roll, e, e, e, (float) (alpha * smooth(0.03, 0.42, ember)));
+                c.puff(Canvas.HOT, i, x, h, z, size * 0.97, 1, roll, e, e * amber, e * deep, (float) (alpha * smooth(0.03, 0.42, ember)));
                 alpha *= clamp(1.35 - ember * 1.45);
             }
             c.puff(Canvas.ASH, i, x, h, z, size, 1, roll, r, g, b, (float) alpha);

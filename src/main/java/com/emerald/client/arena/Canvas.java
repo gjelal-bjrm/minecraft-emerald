@@ -104,6 +104,8 @@ public final class Canvas {
     public double windZ = 0.714;
     /** Rien de ce qui cache ne vient plus pres de l'oeil que cela : le combat reste visible. */
     public double clear = 14;
+    /** Sur combien de blocs, au-dela, elle revient. Les dangers du sol, eux, se voient de tout pres (Strikes). */
+    public double fade = 22;
 
     /** Sur combien de blocs une image s'efface au contact du decor : une fumee ne se coupe pas net contre un rocher. */
     public float soft = 2;
@@ -335,13 +337,13 @@ public final class Canvas {
         }
         double d = axes(x, y, z, roll, shape * 2.399);
         // trop pres, elle s'efface : on se bat dessous, on ne vit pas dedans
-        a *= (float) smooth(this.clear, this.clear + 22, d - radius * 0.55);
+        a *= (float) smooth(this.clear, this.clear + this.fade, d - radius * 0.55);
         if (a < 0.004F) {
             return;
         }
         boolean flip = this.rx * this.sunX + this.rz * this.sunZ > 0;
         float before = this.soft;
-        this.soft = (float) Math.max(1.5, radius * 0.45);
+        this.soft = (float) Math.max(Math.min(1.5, radius * 0.8), radius * 0.45);
         // un puits de forme : la case de 256 garde un bord vide
         facing(MASS, PUFFS[kind + (shape & 15)], x, y, z, radius * 1.28, radius * 1.28 * flat, flip, r, g, b, a);
         this.soft = before;
@@ -497,7 +499,7 @@ public final class Canvas {
         double dx = x - this.ex;
         double dy = y - this.ey;
         double dz = z - this.ez;
-        a *= (float) smooth(this.clear * 0.6, this.clear * 0.6 + 10, Math.sqrt(dx * dx + dy * dy + dz * dz) - Math.min(hx, hz));
+        a *= (float) smooth(this.clear * 0.6, this.clear * 0.6 + this.fade * 0.45, Math.sqrt(dx * dx + dy * dy + dz * dz) - Math.min(hx, hz));
         if (a < 0.004F) {
             return;
         }

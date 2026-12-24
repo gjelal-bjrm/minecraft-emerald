@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * La derniere partie : le Faisceau, son arene, son boss, et la fin.
+ * La derniere partie : l'arene, son boss, et la fin.
  *
  * Quand la troisieme ancre est tenue, l'arene se leve a l'ecart des
  * sanctuaires : L'ARENE DE SPARGUS de Jak 3 (cahier §91), convertie par
@@ -55,6 +55,9 @@ import java.util.Locale;
  * Les identifiants des autres mods sont cites en texte et resolus a
  * l'execution : sans eux, le boss est un Wither sur une butte, et le mode
  * demarre quand meme.
+ *
+ * ON LE VOIT DE PARTOUT (cahier §133) : chaque boss leve son propre phenomene -- une eruption, un trou noir, une forge dans
+ * l'orage, un cyclone (ArenaTheme, client/ArenaSky) --, et son arene a sa matiere et ses dangers (ArenaHazards).
  *
  * Victoire : le boss meurt. Defaite : le temps s'ecoule, la Maree a tout
  * recouvert (GameTicker). Les deux se disent en plein ecran, une fois.
@@ -181,7 +184,7 @@ public final class Finale {
     // ---------------------------------------------------------- le lever
 
     /**
-     * Leve le Faisceau. Sans site impose, l'arene se place entre deux
+     * Leve l'arene et son phenomene. Sans site impose, l'arene se place entre deux
      * sanctuaires ; sans boss impose, il est tire au sort parmi ceux qui sont
      * installes. La structure se pose ensuite sur quelques ticks, puis le boss
      * et les gardes apparaissent.
@@ -204,30 +207,36 @@ public final class Finale {
         state.beginFinale(center, EntityType.getKey(bossType).toString(), level.getGameTime());
         tell(level);
 
-        GameManager.announce(level, "game.emeraldweapons.rainbow",
-                "game.emeraldweapons.rainbow.sub", 0xB98CFF, END_TITLE_STAY);
-        for (ServerPlayer player : level.players()) {
-            double dx = center.getX() + 0.5 - player.getX();
-            double dz = center.getZ() + 0.5 - player.getZ();
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.rainbow.at",
-                            (int) Math.sqrt(dx * dx + dz * dz), cardinal(dx, dz))
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.finale.boss",
-                            bossType.getDescription())
-                    .withStyle(ChatFormatting.RED));
-            player.playNotifySound(SoundEvents.ENDER_DRAGON_GROWL, SoundSource.MASTER, 0.9F, 0.7F);
-            player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.MASTER, 1.0F, 0.8F);
-        }
+        herald(level, center, bossType);
 
         if (raiseArena(level, center, bossType)) {
-            LOGGER.info("Faisceau leve en {} ; boss {} ; l'arene de Spargus se pose",
+            LOGGER.info("Arene levee en {} ; boss {} ; l'arene de Spargus se pose",
                     center.toShortString(), EntityType.getKey(bossType));
         } else {
             populate(level, raiseKnoll(level, center), center, bossType);
-            LOGGER.info("Faisceau leve en {} ; boss {} ; sans arene",
+            LOGGER.info("Arene levee en {} ; boss {} ; sans volume",
                     center.toShortString(), EntityType.getKey(bossType));
         }
         return center;
+    }
+
+    /** L'annonce : le titre du theme dans sa couleur, le sol qui tremble, et a chacun ou marcher. */
+    private static void herald(ServerLevel level, BlockPos center, EntityType<?> bossType) {
+        String id = EntityType.getKey(bossType).toString();
+        ArenaTheme theme = ArenaTheme.of(id);
+        GameManager.title(level, Component.translatable(theme.key("title")).withColor(theme.color),
+                theme.subtitle(id, bossType.getDescription()).copy().withColor(0xE8E4DC), END_TITLE_STAY);
+        for (ServerPlayer player : level.players()) {
+            double dx = center.getX() + 0.5 - player.getX();
+            double dz = center.getZ() + 0.5 - player.getZ();
+            player.sendSystemMessage(Component.translatable("arena.emeraldweapons.at", theme.bossName(id, bossType.getDescription()),
+                    (int) Math.sqrt(dx * dx + dz * dz), cardinal(dx, dz), Component.translatable(theme.key("sign"))).withColor(theme.color));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new com.emerald.network.WeatherPulsePayload(theme.color, 55, 170));
+            player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 1.0F, 0.45F);
+            player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.MASTER, 0.9F, 0.35F);
+            player.playNotifySound(theme.roarSound(), SoundSource.MASTER, 0.8F, 0.7F);
+        }
     }
 
     /**
@@ -353,7 +362,7 @@ public final class Finale {
         GameState state = GameState.get(level);
         BlockPos at = state.finale();
         if (at.equals(BlockPos.ZERO)) {
-            return new com.emerald.network.ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1);
+            return new com.emerald.network.ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1, "");
         }
         LivingEntity boss = boss(level);
         int life = boss == null ? -1 : Math.max(0, Math.round(100.0F * boss.getHealth() / boss.getMaxHealth()));
@@ -361,7 +370,7 @@ public final class Finale {
         double dx = at.getX() - village.getX();
         double dz = at.getZ() - village.getZ();
         return new com.emerald.network.ArenaSyncPayload(at.asLong(), ArenaTheme.of(state.finaleBoss()).ordinal(),
-                state.finaleTick(), state.finaleWon(), (float) (Math.atan2(dz, dx) + Math.PI / 2), life);
+                state.finaleTick(), state.finaleWon(), (float) (Math.atan2(dz, dx) + Math.PI / 2), life, state.finaleBoss());
     }
 
     /** Tout de suite, sans attendre la seconde suivante. */
@@ -531,11 +540,11 @@ public final class Finale {
         if (boss instanceof Mob mob) {
             mob.setPersistenceRequired();
         }
-        level.sendParticles(ParticleTypes.END_ROD, boss.getX(), boss.getY() + 1.5, boss.getZ(),
-                80, 1.5, 2.0, 1.5, 0.08);
-        level.sendParticles(new DustParticleOptions(new Vector3f(0.75F, 0.55F, 1.0F), 2.0F),
-                boss.getX(), boss.getY() + 1.0, boss.getZ(), 120, 3.0, 2.5, 3.0, 0.02);
-        level.playSound(null, at, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 3.0F, 0.6F);
+        // l'entree en scene : une onde de la couleur du theme, une colonne qui monte, son cri
+        ArenaHazards.arrival(level, GameState.get(level).finale(), boss.position());
+        level.playSound(null, at, ArenaTheme.of(EntityType.getKey(type).toString()).roarSound(), SoundSource.HOSTILE, 8.0F, 0.8F);
+        level.playSound(null, at, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 8.0F, 0.6F);
+        tell(level);
     }
 
     // ---------------------------------------------------------- les gardes
@@ -606,6 +615,7 @@ public final class Finale {
             return;
         }
         tickArenaGround(level);
+        ArenaHazards.tick(level);
         // LE CYCLE SUIVANT, en monde ouvert : trois nouveaux sanctuaires.
         if (cycleAt >= 0L && level.getGameTime() >= cycleAt) {
             cycleAt = -1L;
@@ -689,6 +699,12 @@ public final class Finale {
                 0xFFD36B, END_TITLE_STAY);
         for (ServerPlayer player : level.players()) {
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 1.0F, 1.0F);
+            if (!state.finale().equals(BlockPos.ZERO)) {
+                // le ciel de l'arene s'effondre sur lui-meme : un dernier coup, puis le silence
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.emerald.network.WeatherPulsePayload(0xFFF1D0, 85, 220));
+                player.playNotifySound(SoundEvents.GENERIC_EXPLODE.value(), SoundSource.MASTER, 1.0F, 0.32F);
+                player.playNotifySound(SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.MASTER, 1.0F, 0.4F);
+            }
             for (int i = 0; i < 3; i++) {
                 fireworks(level, player.getX() + (level.random.nextDouble() - 0.5) * 6.0,
                         player.getY() + 1.0, player.getZ() + (level.random.nextDouble() - 0.5) * 6.0);
@@ -747,6 +763,7 @@ public final class Finale {
         hintAt = -1L;
         cycleAt = -1L;
         bossNow = null;
+        ArenaHazards.clear();
     }
 
     private static void dissolveGuards(ServerLevel level) {

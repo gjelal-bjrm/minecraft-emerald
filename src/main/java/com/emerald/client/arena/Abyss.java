@@ -34,6 +34,12 @@ public final class Abyss implements Phenomenon {
     private final double[] corners = new double[12];
     private final float[] tints = new float[16];
     // par secteur de l'image : la direction, l'angle sur le disque, le cosinus vers l'oeil, l'approche
+    /** Ou est ce trou, et sa finesse : le meme dessin sert, en petit, aux dangers du sol (Strikes). */
+    private double atX;
+    private double atY = HIGH;
+    private double atZ;
+    private int sectors = SECTORS;
+    private int rings = RINGS;
     private final double[] tx = new double[SECTORS + 1];
     private final double[] ty = new double[SECTORS + 1];
     private final double[] tz = new double[SECTORS + 1];
@@ -70,6 +76,25 @@ public final class Abyss implements Phenomenon {
         }
         streams(c, time, size, light, rage);
         rocks(c, time, born * (1 - fall), rage);
+    }
+
+    /** Le meme trou, en petit, a cette place : un danger de l'arene (Strikes). */
+    void small(Canvas c, double x, double y, double z, double size, double light, double time) {
+        if (size < 0.02) {
+            return;
+        }
+        this.atX = x;
+        this.atY = y;
+        this.atZ = z;
+        this.sectors = 40;
+        this.rings = 9;
+        double ox = c.ex - x;
+        double oy = c.ey - y;
+        double oz = c.ez - z;
+        double far = Math.max(0.5, Math.sqrt(ox * ox + oy * oy + oz * oz));
+        axis(ox / far, oy / far, oz / far, time);
+        shadow(c, size);
+        disc(c, time, size, light, ox / far, oy / far, oz / far);
     }
 
     /**
@@ -197,8 +222,8 @@ public final class Abyss implements Phenomenon {
     }
 
     private void shadow(Canvas c, double size) {
-        c.light(Canvas.MASS, Canvas.DISC, 0, HIGH, 0, size * 3.62, size * 3.62, 0, 0.012F, 0.004F, 0.030F, 0.86F);
-        c.light(Canvas.MASS, Canvas.DISC, 0, HIGH, 0, size * 2.70, size * 2.70, 0, 0, 0, 0, 1);
+        c.light(Canvas.MASS, Canvas.DISC, this.atX, this.atY, this.atZ, size * 3.62, size * 3.62, 0, 0.012F, 0.004F, 0.030F, 0.86F);
+        c.light(Canvas.MASS, Canvas.DISC, this.atX, this.atY, this.atZ, size * 2.70, size * 2.70, 0, 0, 0, 0, 1);
     }
 
     /** Le disque, tel que la lumiere courbee nous le montre. */
@@ -219,8 +244,8 @@ public final class Abyss implements Phenomenon {
         double by = az * ox - ax * oz;
         double bz = ax * oy - ay * ox;
         double last = 0;
-        for (int i = 0; i <= SECTORS; i++) {
-            double t = Math.PI * 2 * i / SECTORS;
+        for (int i = 0; i <= this.sectors; i++) {
+            double t = Math.PI * 2 * i / this.sectors;
             double x = ax * Math.cos(t) + bx * Math.sin(t);
             double y = ay * Math.cos(t) + by * Math.sin(t);
             double z = az * Math.cos(t) + bz * Math.sin(t);
@@ -252,16 +277,16 @@ public final class Abyss implements Phenomenon {
             this.toward[i] = (this.n[1] * dz - this.n[2] * dy) * ox + (this.n[2] * dx - this.n[0] * dz) * oy + (this.n[0] * dy - this.n[1] * dx) * oz;
         }
         Canvas.Cell s = Canvas.SWIRL;
-        for (int j = 0; j < RINGS; j++) {
-            double q0 = (double) j / RINGS;
-            double q1 = (double) (j + 1) / RINGS;
+        for (int j = 0; j < this.rings; j++) {
+            double q0 = (double) j / this.rings;
+            double q1 = (double) (j + 1) / this.rings;
             double r0 = INNER + (OUTER - INNER) * Math.pow(q0, 1.25);
             double r1 = INNER + (OUTER - INNER) * Math.pow(q1, 1.25);
             // chaque anneau tourne a sa vitesse, la plus grande dedans
             double turn = time * 0.30 * Math.pow(INNER / r0, 1.5);
             float v0 = (float) lerp(frac(j * 0.618) * 0.94, s.v0(), s.v1());
             float v1 = v0 + (s.v1() - s.v0()) * 0.055F;
-            for (int i = 0; i < SECTORS; i++) {
+            for (int i = 0; i < this.sectors; i++) {
                 corner(0, i, r0, size);
                 corner(1, i + 1, r0, size);
                 corner(2, i + 1, r1, size);
@@ -285,7 +310,7 @@ public final class Abyss implements Phenomenon {
             }
         }
         // l'anneau des photons, au bord de l'ombre ; plus clair du cote qui vient
-        for (int i = 0; i < SECTORS; i++) {
+        for (int i = 0; i < this.sectors; i++) {
             float g0 = (float) (light * (0.55 + 0.45 * this.toward[i]));
             float g1 = (float) (light * (0.55 + 0.45 * this.toward[i + 1]));
             ring(c, i, size * 2.50, size * 2.98, g0, g1, Canvas.STREAK);
@@ -309,9 +334,9 @@ public final class Abyss implements Phenomenon {
     }
 
     private void put(int corner, int i, double b) {
-        this.corners[corner * 3] = this.tx[i] * b;
-        this.corners[corner * 3 + 1] = HIGH + this.ty[i] * b;
-        this.corners[corner * 3 + 2] = this.tz[i] * b;
+        this.corners[corner * 3] = this.atX + this.tx[i] * b;
+        this.corners[corner * 3 + 1] = this.atY + this.ty[i] * b;
+        this.corners[corner * 3 + 2] = this.atZ + this.tz[i] * b;
     }
 
     /** Ou l'on voit le point du disque au rayon r (en rayons du trou) dans la direction du secteur i. */

@@ -145,6 +145,7 @@ public final class ArcenciumAutotest {
             bestiary(level);
             sanctuaries(level, spawn);
             arena(server);
+            arenaDangers(server, level, spawn);
             scaling(level, spawn);
             storms(level, spawn);
         keepAndWager(level, spawn);
@@ -784,6 +785,137 @@ public final class ArcenciumAutotest {
         }
         check("quatre boss geants : huit blocs de haut au moins (un joueur en fait 1,8), six cents PV au moins",
                 giants && sizes.size() == 4, String.join(" ; ", sizes));
+    }
+
+    // ============================================================ 12 bis. les quatre arenes, leurs dangers (cahier §133)
+
+    /**
+     * Les quatre themes ont leurs blocs et leurs textes ; puis, sur une place vide, chaque theme se bat contre un joueur
+     * factice, l'heure courant tique par tique : tout s'annonce, un coup prend la part prevue et ne tue jamais, le boss n'en
+     * souffre pas, et tout s'arrete avec lui.
+     */
+    private static void arenaDangers(MinecraftServer server, ServerLevel level, BlockPos spawn) {
+        line("--- les quatre arenes : matieres, textes, dangers");
+        List<String> odd = new ArrayList<>();
+        java.util.Set<String> floors = new java.util.HashSet<>();
+        for (ArenaTheme theme : ArenaTheme.values()) {
+            var blocks = theme.palette();
+            floors.add(blocks[1].getBlock().toString());
+            for (int i = 1; i < blocks.length; i++) {
+                if (blocks[i] != null && blocks[i].is(Blocks.STONE)) {
+                    odd.add(theme.id() + " " + i);
+                }
+            }
+        }
+        java.util.Set<ArenaTheme> owned = new java.util.HashSet<>();
+        for (String id : Finale.bosses()) {
+            owned.add(ArenaTheme.of(id));
+        }
+        check("un theme par boss, un sol par theme, tous leurs blocs existent", odd.isEmpty() && owned.size() == 4 && floors.size() == 4, String.join(", ", odd));
+        List<String> silent = new ArrayList<>();
+        for (String lang : new String[]{"fr_fr", "fr_ca", "fr_ch", "en_us"}) {
+            try (var in = ArcenciumAutotest.class.getResourceAsStream("/assets/emeraldweapons/lang/" + lang + ".json")) {
+                var texts = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+                for (ArenaTheme theme : ArenaTheme.values()) {
+                    for (String what : new String[]{"title", "sub", "sign", "boss", "epithet", "danger", "rage1", "rage2"}) {
+                        if (!texts.has(theme.key(what))) {
+                            silent.add(lang + " " + theme.key(what));
+                        }
+                    }
+                }
+                for (String gone : new String[]{"game.emeraldweapons.rainbow", "goal.emeraldweapons.faisceau", "guide.emeraldweapons.faisceau"}) {
+                    if (texts.has(gone)) {
+                        silent.add(lang + " garde " + gone);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                silent.add(lang + " illisible");
+            }
+        }
+        check("les textes des quatre arenes sont la, dans les quatre langues ; le Faisceau n'y est plus", silent.isEmpty(),
+                silent.isEmpty() ? "-" : silent.subList(0, Math.min(4, silent.size())).toString());
+
+        // une place de pierre en plein ciel : le sol plat de l'arene
+        BlockPos at = new BlockPos(spawn.getX(), 220, spawn.getZ());
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-34, -1, -34), at.offset(34, -1, 34))) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+        }
+        long now = 0L;
+        for (ArenaTheme theme : ArenaTheme.values()) {
+            ArenaHazards.clear();
+            Zombie boss = zombie(level, at.offset(0, 0, -6), 0.0F);
+            FakePlayer player = mortal(level, "arene-" + theme.id(), at.offset(4, 0, 10));
+            float whole = player.getHealth();
+            int blows = 0;
+            float worst = 0.0F;
+            float least = 1.0F;
+            long first = -1L;
+            boolean before = false;                       // un coup sans annonce
+            now = (now / ArenaTheme.BLOW + 2) * ArenaTheme.BLOW;
+            long start = now;
+            double[] spot = new double[2];
+            for (; now < start + 2400; now++) {
+                if (now == start + 1200 && boss != null) {
+                    boss.setHealth(boss.getMaxHealth() * 0.2F);
+                }
+                if (theme == ArenaTheme.DESERT) {
+                    ArenaPaths.devil(0, now / 20.0, spot);        // il suit le tourbillon : on doit le sentir
+                    player.moveTo(at.getX() + 0.5 + spot[0], at.getY(), at.getZ() + 0.5 + spot[1]);
+                } else {
+                    player.moveTo(at.getX() + 4.5, at.getY(), at.getZ() + 10.5);
+                }
+                player.invulnerableTime = 0;
+                int warned = ArenaHazards.live();
+                ArenaHazards.step(level, at, theme, () -> boss, List.of(player), now);
+                float taken = (whole - player.getHealth()) / whole;
+                if (taken > 0.001F) {
+                    blows++;
+                    worst = Math.max(worst, taken);
+                    least = Math.min(least, taken);
+                    before |= theme != ArenaTheme.DESERT && warned == 0;
+                    first = first < 0 ? now - start : first;
+                    player.setHealth(whole);
+                }
+            }
+            check(theme.id() + " : des coups annonces, de sept a vingt centiemes de la vie, apres un repit",
+                    // un trou noir s'ouvre a cote et TIRE a lui (chez le client) : immobile sans etre tire, on n'en prend que quelques-uns
+                    blows >= (theme == ArenaTheme.VIDE ? 1 : 4) && !before && least > 0.06F && worst < 0.21F && first >= 70,
+                    String.format(Locale.ROOT, "%d coups en deux minutes, de %.0f a %.0f %%, le premier apres %.1f s", blows, least * 100, worst * 100, first / 20.0));
+            // au bord de la mort, le lieu laisse un demi-coeur
+            player.setHealth(1.5F);
+            for (long end = now + 700; now < end; now++) {
+                player.invulnerableTime = 0;
+                if (theme == ArenaTheme.DESERT) {
+                    ArenaPaths.devil(0, now / 20.0, spot);
+                    player.moveTo(at.getX() + 0.5 + spot[0], at.getY(), at.getZ() + 0.5 + spot[1]);
+                } else {
+                    player.moveTo(at.getX() + 4.5, at.getY(), at.getZ() + 10.5);
+                }
+                ArenaHazards.step(level, at, theme, () -> boss, List.of(player), now);
+            }
+            check(theme.id() + " : le lieu ne tue jamais, et n'abime pas le boss", player.isAlive() && player.getHealth() >= 1.0F && boss != null
+                    && Math.abs(boss.getHealth() - boss.getMaxHealth() * 0.2F) < 0.1F, "reste " + player.getHealth());
+            // le boss tombe : plus rien ne s'ouvre
+            for (long end = now + 200; now < end; now++) {
+                ArenaHazards.step(level, at, theme, () -> null, List.of(player), now);
+            }
+            check(theme.id() + " : sans boss, plus rien ne s'ouvre", ArenaHazards.live() == 0 && !ArenaHazards.fighting(), ArenaHazards.live() + " en cours");
+            if (boss != null) {
+                boss.discard();
+            }
+        }
+        // ce que montre le sol est ce qui touche
+        check("une bombe touche dans son cercle, pas a cote",
+                ArenaHazards.touches(ArenaPaths.BOMB, 0, 0, 0, 0, 0, ArenaPaths.BOMB_REACH - 0.1, 0, 0)
+                        && !ArenaHazards.touches(ArenaPaths.BOMB, 0, 0, 0, 0, 0, ArenaPaths.BOMB_REACH + 0.1, 0, 0)
+                        && !ArenaHazards.touches(ArenaPaths.BOMB, 0, 0, 0, 0, 0, 0, 5, 0), "-");
+        check("une fissure touche sur sa ligne, pas derriere, ni de cote, ni qui saute haut",
+                ArenaHazards.touches(ArenaPaths.LINE, 0, 0, 0, 0, 20, 12, 0, 1.0) && !ArenaHazards.touches(ArenaPaths.LINE, 0, 0, 0, 0, 20, -3, 0, 0)
+                        && !ArenaHazards.touches(ArenaPaths.LINE, 0, 0, 0, 0, 20, 12, 0, 1.6) && !ArenaHazards.touches(ArenaPaths.LINE, 0, 0, 0, 0, 20, 12, 4, 0), "-");
+        ArenaHazards.clear();
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-34, -1, -34), at.offset(34, -1, 34))) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
     }
 
     // ============================================================ 13. l'alignement

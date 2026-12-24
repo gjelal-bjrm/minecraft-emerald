@@ -35,6 +35,10 @@ public class ModNetwork {
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.ArenaClient.accept(payload)));
 
+        registrar.playToClient(ArenaFxPayload.TYPE, ArenaFxPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.emerald.client.ArenaClient.accept(payload)));
+
         registrar.playToClient(QuestPayload.TYPE, QuestPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.QuestHudClient.accept(payload)));

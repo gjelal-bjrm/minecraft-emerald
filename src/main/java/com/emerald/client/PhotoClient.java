@@ -32,7 +32,6 @@ public final class PhotoClient {
     /** La derniere rafale finie : elle ne repart pas. */
     private static String burstDone;
     private static final int BURST_FRAMES = 30;
-    private static final int BURST_STEP = 2;
 
     private PhotoClient() {
     }
@@ -187,7 +186,7 @@ public final class PhotoClient {
         }
         if (burst >= 0) {
             // LA RAFALE (« _rafale ») : une image toutes les deux tiques, pour voir bouger les ailes
-            if (++burstTicks % BURST_STEP == 0) {
+            if (++burstTicks % PhotoAutomaton.burstStep() == 0) {
                 Screenshot.grab(mc.gameDirectory, String.format(java.util.Locale.ROOT, "%s_%02d.png", wanted, burst),
                         mc.getMainRenderTarget(), message -> { });
                 if (++burst >= BURST_FRAMES) {
@@ -207,7 +206,7 @@ public final class PhotoClient {
                     return;
                 }
                 burst = 0;
-                burstTicks = BURST_STEP - 1;
+                burstTicks = PhotoAutomaton.burstStep() - 1;
                 PhotoAutomaton.burstStarted();
                 return;
             }

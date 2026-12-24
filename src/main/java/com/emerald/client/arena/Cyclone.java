@@ -73,7 +73,7 @@ public final class Cyclone implements Phenomenon {
     private void air(Canvas c, double time, double k, double rage) {
         Mood m = c.mood;
         m.inside *= k;
-        double d = lerp(m.sunlit, 0.30, 1.0);
+        double d = lerp(m.sunlit, 0.44, 1.0);
         double gust = 0.90 + 0.14 * wave(time * 0.55, 23) + 0.06 * Math.sin(time * 2.1);
         double g = d * gust;
         Mood.set(m.low, 0.79 * g, 0.555 * g, 0.295 * g);
@@ -87,7 +87,7 @@ public final class Cyclone implements Phenomenon {
         Mood.set(m.mist, 0.88 * g, 0.65 * g, 0.375 * g);
         m.mistK = 0.78F;
         m.mistTop = 4.6F;
-        m.exposure = (float) lerp(m.sunlit, 0.95, 0.80);
+        m.exposure = (float) lerp(m.sunlit, 1.45, 0.80);
         m.saturation = 0.94F;
         m.contrast = 1.05F;
         m.vignette = 0.32F;
@@ -100,7 +100,7 @@ public final class Cyclone implements Phenomenon {
             }
         }
         Mood.set(m.flash, 0.36 * bolt, 0.28 * bolt, 0.14 * bolt);
-        c.lamp(26, 130, -12, 120, (float) (0.9 * this.lamp), (float) (0.60 * this.lamp), (float) (0.24 * this.lamp));
+        c.lamp(26, 130, -12, 120, (float) (1.7 * this.lamp), (float) (1.10 * this.lamp), (float) (0.42 * this.lamp));
     }
 
     /** L'air charge, tout autour : la tempete a une ombre. */

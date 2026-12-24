@@ -1,6 +1,7 @@
 package com.emerald.guide;
 
 import com.emerald.game.Finale;
+import com.emerald.game.ArenaTheme;
 import com.emerald.game.GameManager;
 import com.emerald.game.GameState;
 import com.emerald.game.ModeSwitch;
@@ -89,7 +90,11 @@ public final class Objectives {
     private static ObjectivePayload running(ServerPlayer player, ServerLevel level, GameState state) {
         BlockPos finale = state.finale();
         if (finale != null && !finale.equals(BlockPos.ZERO)) {
-            return flat(player, finale) > 70 ? make("faisceau", finale, -1, PLAIN) : make("boss", null, -1, PLAIN);
+            // le but dit CE QU'ON VOIT au loin ; dans l'arene, ce que le sol y fait (cahier §133)
+            ArenaTheme theme = ArenaTheme.of(state.finaleBoss());
+            return flat(player, finale) > 70
+                    ? make("arene", finale, -1, new Object[]{Component.translatable(theme.key("sign"))})
+                    : make("boss", null, -1, PLAIN, Component.translatable(theme.key("danger")));
         }
         // pres de l'atelier, au debut : les trois gestes, un par un, tant qu'on a de quoi les faire
         BlockPos workshop = state.workshop().equals(BlockPos.ZERO) ? state.village() : state.workshop();

@@ -83,13 +83,16 @@ import java.util.Objects;
  * depuis la cour, ou au pied de la tour sud-ouest. Mode eteint : la garnison reste a son
  * poste et le spectateur ne la derange pas.
  *
- * L'ARENE DU BOSS (« nom@arene:vol », « sol », « gradins », « lave », cahier §91) : le Faisceau
+ * L'ARENE DU BOSS (« nom@arene:vol », « sol », « gradins », « lave », cahier §91) : elle
  * se leve pour de vrai a cinq cents blocs a l'est (Finale.begin, avec Ignis), l'arene de
  * Spargus se pose ; puis le spectateur vient au-dessus et l'on attend quarante-cinq secondes,
  * comme pour les sanctuaires. Les vues : d'en haut, depuis le sol face au boss, depuis les
  * gradins, et de pres sur une rigole de lave ; « tailles » et « geants » alignent les boss a
  * cote d'un mannequin de la taille d'un joueur, a leur taille d'origine puis agrandis ;
  * « combat0 », « combat1 »... mettent le vrai joueur, en survie, face a chacun (voir COMBAT).
+ * Les vues du §133 : « danger » (en rafale : les dangers du theme eclatent devant la camera), « carte » (l'entree du boss,
+ * interface visible), « vrai » (en rafale : le vrai joueur, en survie, le boss au dernier quart de sa vie -- les coups sont
+ * comptes puis annules, comme au combat).
  *
  * L'ECLIPSE (« nom@eclipse:portail », « vague », « brume », cahier §88) : l'Eclipse se
  * leve pour de vrai la ou se tient le joueur, un portail s'ouvre a une dizaine de blocs,
@@ -486,6 +489,11 @@ public final class PhotoAutomaton {
         if (waited >= pendingSettle && taken) {
             if (shot.arena() && shot.biome().getPath().startsWith("combat")) {
                 combatReport(shot);
+                pendingSettle = SETTLE;
+            }
+            if (shot.arena() && shot.biome().getPath().startsWith("vrai")) {
+                LOGGER.info("photos : {} coups recus et annules, {} points de vie ; le joueur en {}", combatHits, combatDamage, player.position());
+                combatActive = false;
                 pendingSettle = SETTLE;
             }
             LOGGER.info("photos : prise {} faite apres {} tiques{}", shot.name(), waited,
@@ -1640,6 +1648,7 @@ public final class PhotoAutomaton {
             java.util.Map.entry("village", new double[]{-215, 6, 210, 0, 105, 0}),
             java.util.Map.entry("loin", new double[]{-700, 45, 500, 0, 150, 0}),
             java.util.Map.entry("horizon", new double[]{-1300, 40, 900, 0, 200, 0}),
+            java.util.Map.entry("danger", new double[]{0, 4.2, 38, 0, 1.5, 10}),
             java.util.Map.entry("tailles", new double[]{0, 5, 44, 0, 4, 18}),
             java.util.Map.entry("geants", new double[]{0, 8, 50, 0, 7, 18}));
     /**
@@ -1659,7 +1668,7 @@ public final class PhotoAutomaton {
     private static int combatHits;
 
     /**
-     * L'arene est-elle posee ? Le premier appel leve le Faisceau a cinq cents blocs a l'est,
+     * L'arene est-elle posee ? Le premier appel la leve a cinq cents blocs a l'est,
      * le spectateur au loin ; quand le dernier bloc est pose, il vient au-dessus du sol et l'on
      * attend (voir les sanctuaires).
      */
@@ -1668,8 +1677,12 @@ public final class PhotoAutomaton {
             // le site le plus plat a quarante-huit blocs et plus, loin des sanctuaires des prises,
             // comme en partie (cahier §92) : un point fixe tombait dans un lac, et sans distance
             // imposee l'arene s'est collee aux Braises
+            // EMERALDWEAPONS_PHOTOS_ARENE=« x,z » : la poser ailleurs, en pleine jungle par exemple
+            String near = Objects.requireNonNullElse(System.getenv(VARIABLE + "_ARENE"), "").trim();
+            int nearX = near.isEmpty() ? player.getBlockX() + 500 : Integer.parseInt(near.split(",")[0].trim());
+            int nearZ = near.isEmpty() ? player.getBlockZ() : Integer.parseInt(near.split(",")[1].trim());
             com.emerald.game.SiteTerrain.Site flat = com.emerald.game.SiteTerrain.flattest(level,
-                    player.getBlockX() + 500, player.getBlockZ(), com.emerald.game.Finale.ARENA_HALF, 48,
+                    nearX, nearZ, com.emerald.game.Finale.ARENA_HALF, 48,
                     (x, z) -> SANCTUARIES.values().stream().allMatch(s -> Math.hypot(s.getX() - x, s.getZ() - z)
                             >= com.emerald.game.Finale.KEEP_FROM_ANCHORS));
             BlockPos site = new BlockPos(flat.x(), 0, flat.z());
@@ -1710,6 +1723,19 @@ public final class PhotoAutomaton {
             }
         }
         com.emerald.client.ArenaClient.forced = sky;
+        if ("carte".equals(arenaView) || "vrai".equals(arenaView)) {
+            return placeDuel(level, player, shot, "vrai".equals(arenaView));
+        }
+        if ("danger".equals(arenaView)) {
+            boolean[] lit = {false};
+            burstStarted = false;
+            effectStep = w -> {
+                if (burstStarted && !lit[0]) {
+                    lit[0] = true;
+                    com.emerald.game.ArenaHazards.show(level, new double[]{0, 14});
+                }
+            };
+        }
         double[] view = ARENA_VIEWS.get(arenaView);
         if (arenaCentre == null || arenaCentre.equals(BlockPos.ZERO) || view == null) {
             LOGGER.warn("photos : pas d'arene, ou vue inconnue {}", shot.biome().getPath());
@@ -1763,7 +1789,42 @@ public final class PhotoAutomaton {
         return true;
     }
 
-    /** Le boss du Faisceau, son Sculk, le rang d'avant : l'arene videe de ses monstres. */
+    /**
+     * Le joueur debout dans l'arene, interface visible. « carte » : en creatif, l'entree du boss figee a son plein. « vrai » :
+     * en survie, le boss blesse aux trois quarts ; tout ce qui arrive ensuite est le jeu lui-meme.
+     */
+    private static boolean placeDuel(ServerLevel level, ServerPlayer player, Shot shot, boolean real) {
+        run(level.getServer(), "time set " + (shot.height() > 0 ? shot.height() : 6000));
+        player.setGameMode(real ? GameType.SURVIVAL : GameType.CREATIVE);
+        player.getAbilities().flying = false;
+        player.onUpdateAbilities();
+        player.removeAllEffects();
+        player.setHealth(player.getMaxHealth());
+        player.teleportTo(level, arenaCentre.getX() + 0.5, arenaCentre.getY(), arenaCentre.getZ() + (real ? 20.5 : 30.5), 180.0F, -6.0F);
+        pendingGui = true;
+        burstStarted = false;
+        combatActive = real;
+        combatDamage = 0.0F;
+        combatHits = 0;
+        if (real) {
+            for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                    new net.minecraft.world.phys.AABB(arenaCentre).inflate(90), e -> e.getTags().contains(com.emerald.game.Finale.TAG_BOSS))) {
+                e.setHealth(e.getMaxHealth() * 0.25F);
+            }
+            pendingSettle = 240;
+        } else {
+            effectStep = w -> com.emerald.client.ArenaCard.pose(52);
+        }
+        LOGGER.info("photos : {} (arene, {}) le joueur debout dans l'arene", shot.name(), real ? "en vrai" : "la carte du boss");
+        return true;
+    }
+
+    /** L'ecart entre deux images d'une rafale, en tiques : les dangers de l'arene durent plus longtemps qu'un battement d'aile. */
+    public static int burstStep() {
+        return index < SHOTS.size() && SHOTS.get(index).arena() ? 3 : 2;
+    }
+
+    /** Le boss de l'arene, son Sculk, le rang d'avant : l'arene videe de ses monstres. */
     private static void clearArena(ServerLevel level) {
         for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null,
                 new net.minecraft.world.phys.AABB(arenaCentre).inflate(90), e -> e instanceof net.minecraft.world.entity.Mob)) {

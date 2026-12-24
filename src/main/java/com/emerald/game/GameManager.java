@@ -1236,11 +1236,18 @@ public class GameManager {
 
     /** Les durees se fixent AVANT le titre ; les remettre apres ecrasait celles qu'on venait de choisir. */
     public static void announce(ServerLevel level, Component top, Component bottom, int stay) {
+        title(level, top, bottom, stay);
+        for (ServerPlayer player : level.players()) {
+            player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.MASTER, 0.8F, 1.2F);
+        }
+    }
+
+    /** Le titre seul, sans clochette : le lever de l'arene a ses propres bruits. */
+    public static void title(ServerLevel level, Component top, Component bottom, int stay) {
         for (ServerPlayer player : level.players()) {
             player.connection.send(new ClientboundSetTitlesAnimationPacket(10, stay, 20));
             player.connection.send(new ClientboundSetTitleTextPacket(top));
             player.connection.send(new ClientboundSetSubtitleTextPacket(bottom));
-            player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.MASTER, 0.8F, 1.2F);
         }
     }
 

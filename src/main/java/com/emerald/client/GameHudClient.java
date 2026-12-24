@@ -60,7 +60,7 @@ public class GameHudClient {
     private static int anchors;
     private static java.util.List<Long> anchorPositions = java.util.List.of();
     private static int heldMask;
-    /** L'arene finale, ou 0 tant que le Faisceau n'est pas leve. */
+    /** L'arene finale, ou 0 tant qu'elle n'est pas levee. */
     private static long finalePos;
 
     public static void accept(GameSyncPayload payload) {
@@ -180,7 +180,7 @@ public class GameHudClient {
             }
         }
         if (finalePos != 0L && current == GameState.Status.RUNNING) {
-            rows++;                                   // la ligne du Faisceau
+            rows++;                                   // la ligne de l'arene
         }
         int weatherY = y + PANEL_H + 2 + (rows > 0 ? rows * 10 + 4 : 0);
         weatherPanel(graphics, mc, x, weatherY);
@@ -258,16 +258,16 @@ public class GameHudClient {
         int rows = todo.size() + (arena ? 1 : 0);
         graphics.fill(x, y, x + PANEL_W, y + 2 + rows * 10, 0x8C060608);
         if (arena) {
-            // le Faisceau en derniere ligne, dans sa couleur qui tourne : c'est l'objectif
+            // l'arene en derniere ligne, au signe et a la couleur de son boss : c'est l'objectif
             net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(finalePos);
             double dx = pos.getX() - mc.player.getX();
             double dz = pos.getZ() - mc.player.getZ();
             int distance = (int) Math.sqrt(dx * dx + dz * dz);
-            long time = mc.level == null ? 0L : mc.level.getGameTime();
-            // les sept couleurs du Faisceau, qui tournent
-            int color = 0xFF000000 | java.awt.Color.HSBtoRGB((time % 120L) / 120F, 0.55F, 1.0F);
-            String label = String.format(Locale.ROOT, "%s %s  %dm", "◈", cardinal(dx, dz), distance);
-            graphics.drawString(mc.font, label, x + 4, y + 2 + (rows - 1) * 10, color, false);
+            com.emerald.game.ArenaTheme theme = ArenaClient.theme();
+            int row = y + 2 + (rows - 1) * 10;
+            ArenaCard.sign(graphics, theme, x + 3, row, 255);
+            graphics.drawString(mc.font, String.format(Locale.ROOT, "%s  %dm", cardinal(dx, dz), distance), x + 14, row,
+                    0xFF000000 | ArenaCard.mix(theme.color, 0xFFFFFF, 0.25F), false);
         }
         for (int r = 0; r < todo.size(); r++) {
             int i = todo.get(r);

@@ -29,6 +29,7 @@ uniform vec4 uLampAt[8];
 uniform vec4 uLampIs[8];
 
 in vec2 vUv;
+flat in float vDazzle;      // l'oeil se ferme un peu quand la lumiere remplit la vue
 out vec4 oColour;
 
 float hash(vec2 p) {
@@ -127,10 +128,14 @@ void main() {
             float hit = max(0.0, dot(n, d / max(q, 0.01)) * 0.85 + 0.15);
             sum += uLampIs[i].rgb * hit / (1.0 + 3.0 * k * k) * smoothstep(3.0, 1.0, k);
         }
-        // de la lumiere sur de la matiere : elle multiplie, plus un rien pour que la nuit noire s'eclaire aussi
+        // de la lumiere sur de la matiere : elle multiplie, plus un rien pour que la nuit noire s'eclaire aussi.
+        // Elle garde sa teinte et s'arrete avant le blanc ; ce qui brille deja -- la lave -- n'en prend pas : coupee
+        // couleur par couleur, elle virait au vert.
         vec3 lin = c * c;
-        lin = lin * (1.0 + 5.0 * sum) + sum * 0.022;
-        c = sqrt(lin / (1.0 + max(vec3(0.0), lin - 0.75) * 0.6));
+        vec3 more = lin * 5.0 * sum + sum * 0.022;
+        float most = max(more.r, max(more.g, more.b));
+        float room = max(0.0, 0.66 - max(lin.r, max(lin.g, lin.b)));
+        if (most > 1.0e-5) c = sqrt(lin + more * (room * (1.0 - exp(-most / max(room, 1.0e-4))) / most));
     }
 
     if (uInside > 0.001) {
@@ -169,7 +174,8 @@ void main() {
     }
 
     vec4 layer = texture(uLayer, vUv);
-    vec3 glare = texture(uBloom, vUv).rgb * uGlare;
+    layer.rgb *= vDazzle;
+    vec3 glare = texture(uBloom, vUv).rgb * uGlare * vDazzle;
     c = c * (1.0 - clamp(layer.a, 0.0, 1.0)) + shoulder(layer.rgb);
     c = 1.0 - (1.0 - min(c, 1.0)) * exp(-glare);
     if (uInside > 0.001) {

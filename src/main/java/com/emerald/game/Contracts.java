@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * LES CONTRATS (cahier §131) : un petit objectif FACULTATIF a la fois, commun a l'equipe, pendant la partie. Rien a accepter,
  * rien a perdre : la recompense est affichee des le depart, chacun la recoit, et un contrat qui ne plait pas laisse sa place
- * au bout d'un quart d'heure. Aucun pendant un siege d'ancre ni une fois le Faisceau leve : la, on a mieux a faire.
+ * au bout d'un quart d'heure. Aucun pendant un siege d'ancre ni une fois l'arene du boss levee : la, on a mieux a faire.
  *
  * Tout vit dans GameState.contract() : une partie reprise retrouve son contrat ou il en etait.
  */

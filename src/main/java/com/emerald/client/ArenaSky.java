@@ -8,6 +8,8 @@ import com.emerald.client.arena.Eruption;
 import com.emerald.client.arena.Foundry;
 import com.emerald.client.arena.Phenomenon;
 import com.emerald.client.arena.Stage;
+import com.emerald.client.arena.Strikes;
+import com.emerald.game.ArenaTheme;
 import com.emerald.main.EmeraldWeaponsMod;
 import com.emerald.weather.Weather;
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -94,6 +96,8 @@ public final class ArenaSky {
         }
         if (!mc.isPaused()) {
             ArenaClient.tick();
+            ArenaAmbience.tick(mc);
+            ArenaCard.tick(mc);
         }
     }
 
@@ -113,7 +117,13 @@ public final class ArenaSky {
         Daylight.set(c, mc.level.getSunAngle(partial), Math.max(dark, 0.55 * mc.level.getRainLevel(partial)), ArenaClient.wind());
         c.begin(at.x, at.y, at.z);
         c.mood.inside = ArenaClient.inside(eye);
-        SCENES[ArenaClient.theme().ordinal()].draw(c, time, ArenaClient.grow(partial), ArenaClient.rage(), ArenaClient.fall(partial));
+        ArenaTheme theme = ArenaClient.theme();
+        SCENES[theme.ordinal()].draw(c, time, ArenaClient.grow(partial), ArenaClient.rage(), ArenaClient.fall(partial));
+        // LES DANGERS, par-dessus : le serveur a dit ou et quand (game/ArenaHazards)
+        ArenaClient.strikes().draw(c, time, (theme.color >> 16 & 255) / 255.0F, (theme.color >> 8 & 255) / 255.0F, (theme.color & 255) / 255.0F);
+        if (theme == ArenaTheme.DESERT && ArenaClient.life() > 0 && !ArenaClient.won()) {
+            Strikes.devils(c, time, c.mood.inside, ArenaClient.rage());
+        }
 
         Stage.Frame f = FRAME;
         RenderTarget main = mc.getMainRenderTarget();

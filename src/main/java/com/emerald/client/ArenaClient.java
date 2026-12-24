@@ -1,27 +1,59 @@
 package com.emerald.client;
 
+import com.emerald.client.arena.Strikes;
+import com.emerald.game.ArenaPaths;
 import com.emerald.game.ArenaTheme;
+import com.emerald.network.ArenaFxPayload;
 import com.emerald.network.ArenaSyncPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
-/** L'arene du boss, telle que le client la connait : ou, quel theme, ou en est son phenomene (cahier §133). */
+/**
+ * L'arene du boss, telle que le client la connait : ou, quel theme, ou en est son phenomene, quels dangers s'annoncent
+ * (cahier §133).
+ *
+ * LES DANGERS SE SENTENT DANS LE CORPS, pas seulement a l'ecran : la camera tremble a chaque coup selon sa distance, et un
+ * trou noir tire le joueur a lui. Un joueur decide lui-meme de ses pas (le serveur ne fait que verifier) : c'est donc ici, et
+ * pas la-bas, que l'attraction s'applique.
+ */
 public final class ArenaClient {
 
-    private static ArenaSyncPayload now = new ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1);
+    private static ArenaSyncPayload now = new ArenaSyncPayload(0L, 0, 0L, 0L, 0.0F, -1, "");
     /** La colere du boss, lissee : 0 a pleine vie, 1 a l'agonie. */
     private static float rage;
+    /** Ce qui s'annonce, ce qui frappe : a dessiner. */
+    private static final Strikes STRIKES = new Strikes();
+    /** Ce qui n'a pas encore frappe : a sentir. */
+    private static final List<ArenaFxPayload> COMING = new ArrayList<>();
 
     private ArenaClient() {
     }
 
     public static void accept(ArenaSyncPayload payload) {
+        if (payload.pos() != now.pos() || payload.won() != 0L && now.won() == 0L) {
+            STRIKES.clear();
+            COMING.clear();
+        }
         now = payload;
+    }
+
+    public static void accept(ArenaFxPayload p) {
+        STRIKES.add(new Strikes.Strike(p.kind(), p.x(), p.y(), p.z(), p.size(), p.angle(), p.length(), p.born() / 20.0, p.hit() / 20.0,
+                p.born() * 31L + Float.floatToIntBits(p.x()) + 7L * Float.floatToIntBits(p.z())));
+        COMING.add(p);
+    }
+
+    static Strikes strikes() {
+        return STRIKES;
     }
 
     /** Vrai tant qu'un phenomene est dans le ciel -- le boss vaincu, encore le temps qu'il s'effondre. */
@@ -51,6 +83,20 @@ public final class ArenaClient {
         return now.life();
     }
 
+    /** L'identifiant du boss : son nom s'affiche quand on l'approche. */
+    public static String boss() {
+        return now.boss();
+    }
+
+    /** L'heure de jeu ou le phenomene s'est leve : elle distingue une arene de la suivante. */
+    public static long since() {
+        return now.since();
+    }
+
+    public static boolean won() {
+        return now.won() != 0L;
+    }
+
     static double age(float partial) {
         Minecraft mc = Minecraft.getInstance();
         return mc.level == null ? 0.0 : mc.level.getGameTime() - now.since() + partial;
@@ -71,9 +117,10 @@ public final class ArenaClient {
         return rage;
     }
 
-    static void tick() {
-        float goal = now.life() < 0 ? 0.0F : 1.0F - now.life() / 100.0F;
-        rage += Mth.clamp(goal - rage, -0.01F, 0.01F);
+    /** Combien le centre de l'arene est loin, a plat. */
+    static double away(Vec3 at) {
+        Vec3 c = centre();
+        return Math.hypot(at.x - c.x, at.z - c.z);
     }
 
     /** De 0 (dehors) a 1 (au milieu de l'arene) : combien un point est pris par l'ambiance. */
@@ -81,8 +128,71 @@ public final class ArenaClient {
         if (at == null || !active()) {
             return 0.0;
         }
-        Vec3 c = centre();
-        double away = Math.hypot(at.x - c.x, at.z - c.z);
-        return 1.0 - Mth.smoothstep(Mth.clamp((away - 76.0) / 110.0, 0.0, 1.0));
+        return 1.0 - Mth.smoothstep(Mth.clamp((away(at) - 76.0) / 110.0, 0.0, 1.0));
+    }
+
+    static void tick() {
+        float goal = now.life() < 0 ? 0.0F : 1.0F - now.life() / 100.0F;
+        rage += Mth.clamp(goal - rage, -0.01F, 0.01F);
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || COMING.isEmpty()) {
+            return;
+        }
+        long time = mc.level.getGameTime();
+        Vec3 at = player.position().subtract(centre());
+        for (Iterator<ArenaFxPayload> it = COMING.iterator(); it.hasNext(); ) {
+            ArenaFxPayload p = it.next();
+            if (time >= p.hit() || time < p.born() - 100) {
+                it.remove();
+                if (time < p.hit() + 10) {
+                    WeatherAtmosphere.shakeLocal(shake(p, at));
+                }
+            } else if (p.kind() == ArenaPaths.HOLE) {
+                pull(player, p, at, (float) (time - p.born()) / (p.hit() - p.born()));
+            }
+        }
+    }
+
+    /** La secousse d'un coup, selon sa distance. */
+    private static float shake(ArenaFxPayload p, Vec3 at) {
+        double x = p.x();
+        double z = p.z();
+        if (p.kind() == ArenaPaths.LINE) {
+            double along = Mth.clamp((at.x - x) * Math.cos(p.angle()) + (at.z - z) * Math.sin(p.angle()), 0.0, p.length());
+            x += Math.cos(p.angle()) * along;
+            z += Math.sin(p.angle()) * along;
+        }
+        double d = Math.sqrt((at.x - x) * (at.x - x) + (at.y - p.y()) * (at.y - p.y()) + (at.z - z) * (at.z - z));
+        return switch (p.kind()) {
+            case ArenaPaths.BOMB -> near(d, 28) * 0.80F;
+            case ArenaPaths.GEYSER -> near(d, 40) * 0.60F;
+            case ArenaPaths.HOLE -> near(d, 40) * 1.00F;
+            case ArenaPaths.LINE -> near(d, 24) * 0.70F;
+            default -> near(d, 220) * 1.40F;
+        };
+    }
+
+    private static float near(double d, double reach) {
+        double k = Mth.clamp(1.0 - d / reach, 0.0, 1.0);
+        return (float) (k * k);
+    }
+
+    /** L'attraction : douce au bord, forte tout pres, et de plus en plus ; un joueur qui court en sort toujours. */
+    private static void pull(LocalPlayer player, ArenaFxPayload p, Vec3 at, float age) {
+        if (player.isSpectator() || player.isPassenger() || player.getAbilities().flying || age < 0.12F) {
+            return;
+        }
+        Vec3 to = new Vec3(p.x() - at.x, p.y() - 0.9 - at.y, p.z() - at.z);
+        double d = to.length();
+        if (d > ArenaPaths.HOLE_PULL || d < 0.6) {
+            return;
+        }
+        double k = (0.022 + 0.034 * age) * (0.35 + 0.65 * (1.0 - d / ArenaPaths.HOLE_PULL));
+        // en l'air rien ne freine : la meme force y ferait un projectile
+        if (!player.onGround()) {
+            k *= 0.40;
+        }
+        player.setDeltaMovement(player.getDeltaMovement().add(to.x / d * k, to.y / d * k * 0.35, to.z / d * k));
     }
 }

@@ -60,6 +60,11 @@ public final class WeatherAtmosphere {
         }
     }
 
+    /** Une secousse nee du client lui-meme : les coups de l'arene du boss, selon leur distance (cahier §133). */
+    public static void shakeLocal(float amount) {
+        shake = Math.max(shake, amount);
+    }
+
     /** L'eclat en cours, 0 -> 1 : la brume s'en sert pour s'allumer. */
     public static float flash() {
         return flash;

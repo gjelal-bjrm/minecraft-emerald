@@ -92,6 +92,17 @@ public final class StormRules {
         entity.hurt(source, MobScaling.isBoss(entity) ? floor : Math.max(floor, share * entity.getMaxHealth()));
     }
 
+    /** Un coup du lieu (l'arene du boss, §133) : la meme regle -- une part de la vie maximale, jamais la mort --, sans abri. */
+    public static void blow(Player player, DamageSource source, float share) {
+        struck = player;
+        landing = share * player.getMaxHealth();
+        try {
+            player.hurt(source, landing);
+        } finally {
+            struck = null;
+        }
+    }
+
     /** Le dernier mot, apres l'armure et les runes : la part prevue, et jamais la mort. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamage(LivingDamageEvent.Pre event) {

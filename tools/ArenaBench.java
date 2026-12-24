@@ -1,5 +1,6 @@
 import com.emerald.client.arena.*;
 import com.emerald.client.arena.Canvas;
+import com.emerald.game.ArenaPaths;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -116,6 +117,42 @@ public class ArenaBench {
     /** La lumiere du moment : la meme formule que client/ArenaSky. */
     static void daylight(Canvas c, float angle, float wind) { Daylight.set(c, angle, 0, wind); }
 
+    /** « eruption+bombe~-0.6 » : une bombe aux six dixiemes de son annonce ; « bombe~0.3 » : trois dixiemes de seconde apres le coup. */
+    static void dangers(Canvas c, String[] with, double time, double rage) {
+        Strikes st = new Strikes();
+        for (int i = 1; i < with.length; i++) {
+            String[] q = with[i].split("~");
+            double v = q.length > 1 ? Double.parseDouble(q[1]) : -0.6;
+            switch (q[0]) {
+                case "bombe" -> { double t = 38 / 20.0; at(st, ArenaPaths.BOMB, 1, 0, 7, ArenaPaths.BOMB_REACH, 2.2, 0, t, v, time, 5); at(st, ArenaPaths.BOMB, -11, 0, 3, ArenaPaths.BOMB_REACH, 0.6, 0, t, v, time, 9); }
+                // au nez du joueur : a tant de blocs devant l'oeil, pour juger l'eblouissement
+                case "bombepres" -> near(st, c, ArenaPaths.BOMB, ArenaPaths.BOMB_REACH, 38 / 20.0, v, time);
+                case "fossepres" -> near(st, c, ArenaPaths.GEYSER, ArenaPaths.GEYSER_REACH, 2.2, v, time);
+                case "troupres" -> near(st, c, ArenaPaths.HOLE, ArenaPaths.HOLE_REACH, 4.2, v, time);
+                case "fosse" -> { for (int[] p : ArenaPaths.PITS) at(st, ArenaPaths.GEYSER, p[0], -1, p[1], ArenaPaths.GEYSER_REACH, 0, 0, 2.2, v, time, p[0]); }
+                case "trou" -> { at(st, ArenaPaths.HOLE, 2, 2.6, 5, ArenaPaths.HOLE_REACH, 0, 2.6, 4.2, v, time, 3); at(st, ArenaPaths.HOLE, -14, 2.6, 0, ArenaPaths.HOLE_REACH, 0, 2.6, 4.2, v, time, 4); }
+                case "fissure" -> { for (int k = 0; k < 5; k++) at(st, ArenaPaths.LINE, 0, 0, 0, 1, 0.2 + k * 0.75, 30, 1.7, v, time, k); }
+                case "diables" -> Strikes.devils(c, time, 1, rage);
+                case "boss" -> at(st, ArenaPaths.ARRIVAL, 0, 0, 0, 1, 0, 0, 0.05, v, time, 2);
+            }
+        }
+        st.draw(c, time, 1.0F, 0.45F, 0.16F);
+    }
+
+    static void near(Strikes st, Canvas c, int kind, double reach, double span, double v, double time) {
+        double far = System.getenv("PRES") == null ? 5 : Double.parseDouble(System.getenv("PRES"));
+        double k = Math.max(1.0e-6, Math.hypot(c.ex, c.ez));
+        at(st, kind, c.ex - c.ex / k * far, c.ey - 1.6 + (kind == ArenaPaths.HOLE ? 2.6 : 0), c.ez - c.ez / k * far, reach, 0.6, kind == ArenaPaths.HOLE ? 2.6 : 0, span, v, time, 5);
+    }
+
+    static void at(Strikes st, int kind, double x, double y, double z, double size, double angle, double length, double span, double v, double time, long seed) {
+        double hit = v < 0 ? time + (1 + v) * span : time - v;
+        st.add(new Strikes.Strike(kind, x, y, z, size, angle, length, hit - span, hit, Math.abs(seed)));
+    }
+
+    /** Le jeu refait ce calcul a chaque image : on le mesure chaud (CHAUFFE=400). */
+    static final int WARM = System.getenv("CHAUFFE") == null ? 12 : Integer.parseInt(System.getenv("CHAUFFE"));
+
     public static void main(String[] args) throws Exception {
         GLFW.glfwInit();
         GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, 0);
@@ -165,14 +202,16 @@ public class ArenaBench {
                 glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
                 glBlitFramebuffer(0, 0, shot.f.width, shot.f.height, 0, 0, shot.f.width, shot.f.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
                 shot.f.target = to;
-                Phenomenon scene = scenes.get(s[1]);
+                String[] with = s[1].split("\\+");
+                Phenomenon scene = scenes.get(with[0]);
                 double cpu = 0;
-                for (int warm = 0; warm < 12; warm++) {
+                for (int warm = 0; warm < WARM; warm++) {
                     long t0 = System.nanoTime();
                     daylight(c, shot.sun, shot.wind);
                     c.begin(shot.ex, shot.ey, shot.ez);
                     c.mood.inside = 1 - Canvas.smooth(76, 186, Math.hypot(shot.ex, shot.ez));
                     if (scene != null) scene.draw(c, time, grow, rage, fall);
+                    if (with.length > 1) dangers(c, with, time, rage);
                     cpu = (System.nanoTime() - t0) / 1.0e6;
                 }
                 int quads = 0; for (int l = 0; l < 5; l++) quads += c.count(l);

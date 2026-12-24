@@ -1,7 +1,10 @@
 package com.emerald.game;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -23,16 +26,16 @@ public enum ArenaTheme {
 
     /** IGNIS : un volcan. Des orgues de basalte, du magma qui coule des cimes, des chutes de lave dans les fosses. */
     FOURNAISE("fournaise", "cataclysm:ignis", 0xFF7A2A,
-            "minecraft:smooth_basalt", "minecraft:basalt", "minecraft:blackstone", "minecraft:magma_block", true),
+            "minecraft:smooth_basalt", "minecraft:basalt", "minecraft:blackstone", "minecraft:magma_block", true, "cataclysm:ignis_death"),
     /** LE GARDIEN DE L'ENDER : un lambeau de l'End que son trou noir devore. */
     VIDE("vide", "cataclysm:ender_guardian", 0xB45CFF,
-            "minecraft:end_stone", "minecraft:amethyst_block", "minecraft:obsidian", "minecraft:crying_obsidian", false),
+            "minecraft:end_stone", "minecraft:amethyst_block", "minecraft:obsidian", "minecraft:crying_obsidian", false, "cataclysm:enderguardiandeath"),
     /** LA MONSTRUOSITE DE NETHERITE : la forge du ciel. De l'ardoise, du metal en fusion, un orage enchaine. */
     FORGE("forge", "cataclysm:netherite_monstrosity", 0x56C8E8,
-            "minecraft:polished_deepslate", "minecraft:deepslate_bricks", "minecraft:deepslate", "minecraft:magma_block", true),
+            "minecraft:polished_deepslate", "minecraft:deepslate_bricks", "minecraft:deepslate", "minecraft:magma_block", true, "cataclysm:monstrosityawaken"),
     /** LE VESTIGE ANCIEN : le desert de Spargus, l'oeil de la tempete. */
     DESERT("desert", "cataclysm:ancient_remnant", 0xE8B45A,
-            "minecraft:smooth_sandstone", "minecraft:terracotta", "minecraft:smooth_red_sandstone", null, false);
+            "minecraft:smooth_sandstone", "minecraft:terracotta", "minecraft:smooth_red_sandstone", null, false, "cataclysm:remnant_roar");
 
     /** Un coup de marteau de la Forge, en tiques : le ciel (client/arena/Foundry) et le sol frappent ensemble. */
     public static final int BLOW = 140;
@@ -50,8 +53,10 @@ public enum ArenaTheme {
     private final String veins;
     /** La lave tombe-t-elle du plafond dans les fosses ? */
     public final boolean falls;
+    /** Son cri : un son du mod du boss ; sans lui, celui du Gardien du jeu. */
+    private final String roar;
 
-    ArenaTheme(String id, String boss, int color, String floor, String walls, String tops, String veins, boolean falls) {
+    ArenaTheme(String id, String boss, int color, String floor, String walls, String tops, String veins, boolean falls, String roar) {
         this.id = id;
         this.boss = boss;
         this.color = color;
@@ -60,6 +65,7 @@ public enum ArenaTheme {
         this.tops = tops;
         this.veins = veins;
         this.falls = falls;
+        this.roar = roar;
     }
 
     public String id() {
@@ -78,6 +84,25 @@ public enum ArenaTheme {
 
     public static ArenaTheme at(int ordinal) {
         return values()[Math.floorMod(ordinal, values().length)];
+    }
+
+    /** Le cri du boss, s'il est installe. */
+    public String roar() {
+        return BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.parse(this.roar)) ? this.roar : "minecraft:entity.warden.roar";
+    }
+
+    public SoundEvent roarSound() {
+        return BuiltInRegistries.SOUND_EVENT.getOptional(ResourceLocation.parse(roar())).orElse(SoundEvents.WARDEN_ROAR);
+    }
+
+    /** Le nom du boss dans la langue du joueur (Cataclysm n'en traduit que trois) ; un boss hors de la liste garde le sien. */
+    public Component bossName(String bossId, Component own) {
+        return this.boss.equals(bossId) ? Component.translatable(key("boss")) : own;
+    }
+
+    /** Ce que le titre dit du boss. */
+    public Component subtitle(String bossId, Component own) {
+        return this.boss.equals(bossId) ? Component.translatable(key("sub")) : Component.translatable("arena.emeraldweapons.sub", own);
     }
 
     /** Une cle de texte du theme : « arena.emeraldweapons.fournaise.title ». */

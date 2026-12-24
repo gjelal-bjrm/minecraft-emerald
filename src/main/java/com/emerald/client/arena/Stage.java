@@ -174,7 +174,7 @@ public final class Stage {
         this.away = link("screen.vsh", "away.fsh");
         this.down = link("screen.vsh", "down.fsh");
         this.up = link("screen.vsh", "up.fsh");
-        this.compose = link("screen.vsh", "compose.fsh");
+        this.compose = link("compose.vsh", "compose.fsh");
         this.vao = glGenVertexArrays();
         this.screenVao = glGenVertexArrays();
         this.vertices = glGenBuffers();
@@ -309,6 +309,7 @@ public final class Stage {
         sampler(p, "uLayer", 2, this.layer.texture);
         sampler(p, "uBloom", 3, this.bloom[0].texture);
         sampler(p, "uWarp", 4, bends > 0 ? this.bent.texture : 0);
+        sampler(p, "uBroad", 5, this.bloom[BLOOMS - 1].texture);
         glUniform1f(p.at("uHasWarp"), bends > 0 ? 1 : 0);
         glUniformMatrix3fv(p.at("uBack"), false, this.back);
         glUniform3f(p.at("uEye"), (float) c.ex, (float) c.ey, (float) c.ez);
@@ -336,7 +337,7 @@ public final class Stage {
         }
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        for (int i = 4; i >= 0; i--) {
+        for (int i = 5; i >= 0; i--) {
             this.host.texture(i, 0);
         }
         glBindVertexArray(0);

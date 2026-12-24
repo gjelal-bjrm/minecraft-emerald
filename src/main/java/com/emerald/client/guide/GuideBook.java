@@ -66,7 +66,7 @@ public final class GuideBook {
             new Entry("sceaux", "partie", () -> new ItemStack(ModBlocks.TOMB_SEAL.get()), goal("sceaux")),
             new Entry("ancre", "partie", () -> new ItemStack(Items.RESPAWN_ANCHOR), goal("ancre", "tenir")),
             new Entry("maree", "partie", () -> new ItemStack(Items.AMETHYST_BLOCK), tide()),
-            new Entry("faisceau", "partie", () -> new ItemStack(Items.BEACON), goal("faisceau")),
+            new Entry("arene", "partie", () -> new ItemStack(Items.LAVA_BUCKET), goal("arene")),
             new Entry("contrats", "partie", () -> new ItemStack(Items.PAPER), player -> ObjectiveHud.contracted()),
             new Entry("filons", "partie", () -> new ItemStack(ModItems.RAW_ARCENCIUM.get()), below(0)),
             new Entry("mort", "partie", () -> new ItemStack(Items.TOTEM_OF_UNDYING), dead()),
