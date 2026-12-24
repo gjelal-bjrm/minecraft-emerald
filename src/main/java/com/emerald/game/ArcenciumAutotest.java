@@ -1423,6 +1423,22 @@ public final class ArcenciumAutotest {
         Contracts.advance(level, state, team);
         Contracts.advance(level, state, team);
         boolean early = Contracts.current(state) == null;
+        // SANS CONTRAT EN COURS, le jeu continue : un monstre meurt, un bloc tombe de lui-meme, la forge reussit
+        String broken = "";
+        try {
+            net.minecraft.world.entity.LivingEntity victim = EntityType.ZOMBIE.spawn(level, at.above(), MobSpawnType.COMMAND);
+            victim.hurt(level.damageSources().playerAttack(player), 1000.0F);
+            level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
+            level.destroyBlock(at, true);
+            level.destroyBlock(at.above(), true);
+            Contracts.forged(level);
+        } catch (RuntimeException e) {
+            broken = e.toString();
+            LOGGER.error("sans contrat en cours", e);
+        }
+        check("sans contrat en cours, tuer un monstre, casser un bloc et forger ne ferment pas le jeu", broken.isEmpty()
+                && Contracts.current(state) == null, broken);
         state.skip(Contracts.FIRST + 20);
         Contracts.advance(level, state, team);
         check("aucun contrat au depart, un au bout de cinq minutes", early && Contracts.current(state) != null, "" + Contracts.current(state));

@@ -232,7 +232,10 @@ public final class Contracts {
             return null;
         }
         GameState state = GameState.get(level);
-        return state.status() == GameState.Status.RUNNING && List.of(kinds).contains(current(state)) ? state : null;
+        // LE NUL D'ABORD : entre deux contrats il n'y a pas de sorte en cours, et List.of(...).contains(null)
+        // leve une exception -- le premier monstre tue des cinq premieres minutes fermait le jeu.
+        Kind now = current(state);
+        return now != null && state.status() == GameState.Status.RUNNING && List.of(kinds).contains(now) ? state : null;
     }
 
     @SubscribeEvent
