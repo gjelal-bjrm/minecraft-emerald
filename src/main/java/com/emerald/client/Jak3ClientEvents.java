@@ -35,6 +35,7 @@ public class Jak3ClientEvents {
         event.registerReloadListener(WingMasks.INSTANCE);
         // les bandes animees de chaque apparence d'ailes, relues au prochain affichage (cahier §97)
         event.registerReloadListener(WingAnims.INSTANCE);
+        event.registerReloadListener(WingPaints.INSTANCE);
     }
 
     @SubscribeEvent

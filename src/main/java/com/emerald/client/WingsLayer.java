@@ -9,7 +9,6 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -25,12 +24,10 @@ import org.joml.Vector3f;
  * La texture est une aile DROITE peinte, racine en bas a gauche (voir
  * WingSkin) ; l'aile gauche est la meme texture en miroir.
  *
- * ELLES VIVENT (cahier §96, le joueur : « j'ai l'impression qu'elles ne sont pas
- * vivantes, que c'est juste du papier qu'on a sur le dos »). Une aile n'est plus
- * un carton qui pivote d'un bloc : elle PLIE le long de son envergure -- une
- * vague part de l'omoplate et la pointe la suit un quart de battement plus tard,
- * comme un vrai battement --, elle est un peu BOMBEE de haut en bas, et les
- * plumes du bout FRISSONNENT, plus fort en vol, dans le vent. Voir Shape.
+ * ELLES ONT DU VOLUME (cahier §123, le joueur : « elles paraissent vraiment plates »). La peinture ne change
+ * pas ; ce qui la porte, si : deux faces ecartees au coeur et jointes au bord, une cambrure de vraie aile, le relief
+ * des plumes, deux rangs de plumes en retrait derriere, et un ombrage que la lueur suit au lieu de l'effacer.
+ * Le mouvement est dans WingMotion, la texture lissee et le relief dans WingPaints.
  *
  * ET CHAQUE APPARENCE S'ANIME (cahier §97, le joueur : « je voulais que tu
  * animes chaque skin des ailes, comme on a anime avec des frames l'epee ») :
@@ -63,18 +60,61 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
     private static final float FULL_SIZE = 3.4F;
     /** Ce que les ailes gagnent encore de +15 a +20 : un cinquieme. */
     private static final float GROWTH = 0.2F;
-    /** Les bandes des reflets, de la racine a la pointe : une couleur chacune (cahier §93 C). */
-    private static final int SHEEN_STRIPS = 40;
-    /** La souplesse d'une aile : colonnes de la racine a la pointe (les bandes des reflets y tombent juste). */
-    private static final int COLUMNS = 10;
-    /** ... et rangees de haut en bas, pour le bombe. */
-    private static final int ROWS = 6;
-    /** Le bombe de haut en bas, en part de l'envergure : les bords reviennent vers le corps. */
-    private static final float CAMBER = 0.06F;
-    /** Le retard de la pointe sur l'omoplate, en radians : un quart de battement. */
-    private static final float LAG = 1.6F;
+    /** La grille d'une aile, par cote (WingPaints). */
+    private static final int N = WingPaints.GRID;
+    /** L'epaisseur au coeur de l'aile et le relief des plumes, en part de l'envergure. */
+    private static final float THICK = 0.030F;
+    private static final float RELIEF = 0.012F;
+    /** L'axe de l'aile peinte, de l'omoplate a la pointe, en radians : l'eventail s'ouvre de part et d'autre. */
+    static final float AXIS = 0.76F;
+    static final float COS_AXIS = (float) Math.cos(AXIS);
+    static final float SIN_AXIS = (float) Math.sin(AXIS);
+    private static final int STRIDE = 7;
+    /** La cambrure se calcule en STEPS pas, jusqu'a REACH envergures ; tables de travail, relues aussitot. */
+    private static final int STEPS = 32;
+    private static final float REACH = 1.3F;
+    static final float[] BX = new float[STEPS + 1];
+    static final float[] BZ = new float[STEPS + 1];
+    static final float[] OPEN = new float[STEPS + 1];
+    /** Le retard de la pointe sur l'omoplate, en radians. */
+    private static final float LAG = 1.5F;
     /** Opacite de la passe de lueur : assez pour luire la nuit, pas assez pour blanchir le jour. */
     private static final int GLOW_ALPHA = 150;
+
+    /**
+     * Un rang de plumes derriere l'aile : la meme peinture, plus courte, tournee (en radians, + vers le haut) et en
+     * retrait. L'aile peinte reste devant, entiere ; ces rangs se voient entre et derriere ses plumes.
+     */
+    private record Rank(float scale, float turn, float depth, float shade, float lag) {
+    }
+
+    private static final Rank MAIN = new Rank(1.0F, 0.0F, 0.0F, 1.0F, 0.0F);
+    private static final Rank[] FEATHERS = {MAIN, new Rank(0.86F, -0.17F, 0.055F, 0.66F, 0.35F), new Rank(0.90F, 0.13F, 0.100F, 0.50F, 0.65F)};
+    /** Une membrane ou une aile de papillon n'a pas de rangs de plumes. */
+    private static final Rank[] SINGLE = {MAIN};
+    /** La sous-couche d'une aile en morceaux (WingPieces). */
+    private static final Rank[] UNDER = {new Rank(1.0F, 0.0F, 0.010F, 1.0F, -0.001F)};
+
+    /** Iris redessine tout pour son ombre : la lumiere n'en a pas. Sans Iris, toujours faux. */
+    private static final java.util.function.BooleanSupplier SHADOW = shadowPass();
+
+    private static java.util.function.BooleanSupplier shadowPass() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object iris = api.getMethod("getInstance").invoke(null);
+            java.lang.invoke.MethodHandle test = java.lang.invoke.MethodHandles.publicLookup().unreflect(api.getMethod("isRenderingShadowPass")).bindTo(iris);
+            return () -> {
+                try {
+                    return (boolean) test.invoke();
+                } catch (Throwable e) {
+                    return false;
+                }
+            };
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return () -> false;
+        }
+    }
+
 
     public WingsLayer(RenderLayerParent<T, M> parent) {
         super(parent);
@@ -97,33 +137,42 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         }
         WingSkin skin = WingsClient.skin(player);
         float size = sizeFor(level);
-        // le battement : lent au repos, plus ample et plus rapide en mouvement
-        boolean moving = player.isFallFlying() || limbSwingAmount > 0.15F
-                || WingsFlightClient.gliding(player);
-        // LE SOUVERAIN ASTRAL BAT PLUS LENT ET PLUS AMPLE : un battement de
-        // rapace, pas de moineau. C'est la premiere chose qui le distingue de
-        // loin, avant meme la couleur.
-        boolean astral = skin == WingSkin.SOUVERAIN_ASTRAL;
-        float tempo = astral ? 0.045F : 0.07F;
-        float reach = astral ? 11.0F : 7.0F;
-        float beat = astral ? 0.22F : 0.32F;
-        float flap = Mth.sin(ageInTicks * tempo) * reach
-                + (moving ? Mth.sin(ageInTicks * beat) * 12.0F : 0.0F);
-        float lift = Mth.sin(ageInTicks * tempo + 1.2F) * (astral ? 4.5F : 3.0F);
-        // la vague qui plie l'aile suit les memes ondes que le battement, en retard vers la pointe
-        Bend bend = new Bend(0.6F * reach * Mth.DEG_TO_RAD, tempo,
-                moving ? 6.0F * Mth.DEG_TO_RAD : 0.0F, beat);
-        float ripple = moving ? 0.02F : 0.012F;
-        if (player.isFallFlying()) {
-            // LE VOL D'ELYTRE : les ailes s'ouvrent en grand et planent, sans battre -- une
-            // ondulation lente, comme un rapace qui tient le vent ; le bout des plumes y frissonne
-            flap = -17.0F + Mth.sin(ageInTicks * 0.09F) * 2.5F;
-            lift = 3.0F + Mth.sin(ageInTicks * 0.09F + 1.0F) * 1.5F;
-            bend = new Bend(3.0F * Mth.DEG_TO_RAD, 0.09F, 0.0F, 0.0F);
-            ripple = 0.035F;
+        WingPaints.Paint paint = WingPaints.of(skin);
+        if (paint == null) {
+            return;
         }
-        Shape[] shapes = {new Shape(-1, skin, size, bend, ageInTicks, ripple),
-                new Shape(1, skin, size, bend, ageInTicks, ripple)};
+        // LE SOUVERAIN ASTRAL BAT PLUS LENT ET PLUS AMPLE : un battement de rapace, pas de moineau
+        boolean astral = skin == WingSkin.SOUVERAIN_ASTRAL;
+        WingMotion motion = WingMotion.of(player, ageInTicks, astral ? 0.66F : 1.0F);
+        WingPieces parts = WingPieces.of(skin);
+        Rank[] ranks = parts != null ? parts.billow != null ? SINGLE : UNDER : skin == WingSkin.OBSCURES || skin == WingSkin.PAPILLON ? SINGLE : FEATHERS;
+        int key = skin.ordinal() * 100 + level;
+        if (motion.shapes == null || motion.shapesKey != key) {
+            motion.shapes = new Shape[ranks.length * 2];
+            for (int k = 0; k < motion.shapes.length; k++) {
+                motion.shapes[k] = new Shape(k % 2 == 0 ? -1 : 1, paint, size, ranks[k / 2], astral);
+            }
+            motion.shapesKey = key;
+            for (int k = 0; parts != null && k < 2; k++) {
+                motion.meshes[k] = new WingPieces.Mesh(parts);
+            }
+            motion.shapesAt = Float.NaN;
+        }
+        Shape[] shapes = motion.shapes;
+        if (motion.shapesAt != ageInTicks) {
+            motion.shapesAt = ageInTicks;
+            for (Shape shape : shapes) {
+                shape.billow = parts == null ? null : parts.billow;
+                shape.update(motion, ageInTicks);
+                if (parts != null) {
+                    int k = shape.side < 0 ? 0 : 1;
+                    parts.update(motion.meshes[k], motion, shape.side, size, ageInTicks);
+                    motion.auras[k].begin(size, ageInTicks);
+                    motion.auras[k].wing(skin, motion.meshes[k], shape.side, level >= Specialization.MAX);
+                }
+            }
+        }
+        Shape[] front = {shapes[0], shapes[1]};
         // LA LUEUR VIT. Une passe emissive fixe se remarque une fois puis
         // disparait du regard ; l'astrale scintille -- deux ondes qui ne
         // battent jamais a l'unisson, comme des etoiles qui vacillent.
@@ -133,6 +182,15 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
                     + 0.16F * Mth.sin(ageInTicks * 0.53F + 2.1F);
             glowAlpha = (int) (255 * Mth.clamp(twinkle, 0.3F, 1.0F));
         }
+
+        // les plus claires se lavaient en plein jour : leur lueur est retenue, leurs couleurs reviennent
+        glowAlpha = (int) (glowAlpha * switch (skin) {
+            case AURORE -> 0.45F;
+            case GIVRE -> 0.55F;
+            case PRISMATIQUES, TEMPETE -> 0.70F;
+            case EMERAUDE -> 0.80F;
+            default -> 1.0F;
+        });
 
         pose.pushPose();
         getParentModel().body.translateAndRotate(pose);
@@ -150,195 +208,314 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         //
         // On fait donc la matiere en entier, puis la lueur en entier, en
         // reprenant le tampon a chaque fois.
-        drawWings(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(skin.texture())),
-                shapes, light, flap, lift, 1.0F, 255, 0.0F);
-        if (skin.emissive) {
-            // DES DEUX COTES DE L'AILE, comme les reflets : decalee vers le corps seulement, la
-            // lueur ne se voyait que de face -- de dos, la matiere la cachait (cahier §97)
-            VertexConsumer glow = buffer.getBuffer(RenderType.entityTranslucentEmissive(skin.texture()));
-            drawWings(pose, glow, shapes, LightTexture.FULL_BRIGHT, flap, lift, skin.tint, glowAlpha, -0.004F);
-            drawWings(pose, glow, shapes, LightTexture.FULL_BRIGHT, flap, lift, skin.tint, glowAlpha, 0.004F);
+        drawWings(pose, buffer.getBuffer(ModRenderTypes.wing(paint.id(), ModRenderTypes.Wing.SOLID)), shapes, light, 1.0F, 255, 0.0F);
+        if (SHADOW.getAsBoolean()) {
+            if (parts != null) {
+                drawPieces(pose, buffer, parts, motion, skin, front, light, 0, 0, ageInTicks);
+            }
+            pose.popPose();
+            return;
         }
-        net.minecraft.resources.ResourceLocation frame = WingAnims.frame(skin, player.level().getGameTime());
+        if (parts != null) {
+            drawPieces(pose, buffer, parts, motion, skin, front, light, glowAlpha, level, ageInTicks);
+        } else if (skin.emissive) {
+            // la lueur suit l'ombrage du volume : uniforme, elle l'effacait, et l'aile redevenait une feuille
+            drawWings(pose, buffer.getBuffer(ModRenderTypes.wing(paint.id(), ModRenderTypes.Wing.GLOW)), shapes,
+                    LightTexture.FULL_BRIGHT, skin.tint, glowAlpha, 0.004F);
+        }
+        net.minecraft.resources.ResourceLocation frame = parts != null && parts.billow == null ? null : WingAnims.frame(skin, player.level().getGameTime());
         if (frame != null) {
-            VertexConsumer anim = buffer.getBuffer(skin.emissive ? RenderType.entityTranslucentEmissive(frame)
-                    : RenderType.entityTranslucent(frame));
-            int animLight = skin.emissive ? LightTexture.FULL_BRIGHT : light;
-            drawWings(pose, anim, shapes, animLight, flap, lift, 1.0F, 255, -0.005F);
-            drawWings(pose, anim, shapes, animLight, flap, lift, 1.0F, 255, 0.005F);
+            drawWings(pose, buffer.getBuffer(ModRenderTypes.wing(frame, skin.emissive ? ModRenderTypes.Wing.GLOW : ModRenderTypes.Wing.VEIL)),
+                    front, skin.emissive ? LightTexture.FULL_BRIGHT : light, 1.0F, 255, 0.006F);
+        }
+        if (parts != null) {
+            // la matiere vivante, par-dessus : les deux ailes dans leur repere. Ses lueurs attendent la
+            // fin de l'image (WingGlow) ; dans l'inventaire, ou rien ne vient apres, elles se posent tout de suite.
+            boolean later = WingsTrail.inWorld();
+            for (int pass = 0; pass < (later ? 1 : 2); pass++) {
+                VertexConsumer vc = buffer.getBuffer(ModRenderTypes.wing(WingAura.sheet(), pass == 0 ? ModRenderTypes.Wing.SOLID : ModRenderTypes.Wing.GLOW));
+                for (int k = 0; k < 2; k++) {
+                    pose.pushPose();
+                    wingFrame(pose, front[k]);
+                    motion.auras[k].draw(pose.last(), vc, pass == 0 ? 1.0F : WingGlow.tone(), pass == 0);
+                    if (later) {
+                        WingGlow.add(motion.auras[k], pose.last());
+                    }
+                    pose.popPose();
+                }
+            }
         }
         if (level >= Specialization.MAX) {
-            net.minecraft.resources.ResourceLocation mask = WingMasks.of(skin);
+            net.minecraft.resources.ResourceLocation mask = parts != null && parts.billow == null ? null : WingMasks.of(skin);
             if (mask != null) {
-                drawSheen(pose, buffer.getBuffer(RenderType.entityTranslucentEmissive(mask)), shapes, flap, lift,
-                        ageInTicks);
+                drawSheen(pose, buffer.getBuffer(ModRenderTypes.wing(mask, ModRenderTypes.Wing.GLOW)), front, ageInTicks, skin);
             }
             if (player.isFallFlying() && WingsTrail.inWorld()) {
-                recordTips(pose, player, shapes, flap, lift, player.level().getGameTime() + partialTick);
+                recordTips(pose, player, skin, front, player.level().getGameTime() + partialTick);
             }
         }
         pose.popPose();
     }
 
-    /** Les transformations d'une aile, de l'omoplate a son plan (les memes pour chaque passe). */
-    private static void wingFrame(PoseStack pose, int side, float flap, float lift, float depth) {
-        // l'omoplate : dans l'espace du modele, +y descend, -x est la droite du joueur
-        pose.translate(side * 0.14F, 0.17F, depth);
-        pose.mulPose(Axis.YP.rotationDegrees(side * (-24.0F - flap)));
-        pose.mulPose(Axis.ZP.rotationDegrees(-side * (6.0F + lift)));   // les pointes montent
-    }
-
-    /**
-     * La vague qui plie une aile : l'onde du repos et celle du mouvement, chacune de son amplitude
-     * a la pointe (radians) et de sa vitesse (radians par tique, celles du battement).
-     */
-    private record Bend(float rest, float restSpeed, float move, float moveSpeed) {
-        /** L'inclinaison de l'aile a cette part de son envergure (0 a l'omoplate, 1 a la pointe). */
-        float at(float sigma, float time) {
-            float weight = (float) Math.pow(Math.max(0.0F, sigma), 1.2);
-            return weight * (this.rest * Mth.sin(time * this.restSpeed - LAG * sigma)
-                    + this.move * Mth.sin(time * this.moveSpeed - LAG * sigma));
+    /** Une aile en morceaux : la matiere, sa lumiere, puis le lisere des +20 ; un tampon a la fois. */
+    private static void drawPieces(PoseStack pose, MultiBufferSource buffer, WingPieces parts, WingMotion motion, WingSkin skin,
+                                   Shape[] sides, int light, int glowAlpha, int level, float time) {
+        for (int pass = 0; pass < 3; pass++) {
+            if (pass == 1 && (!skin.emissive || glowAlpha == 0) || pass == 2 && level < Specialization.MAX) {
+                continue;
+            }
+            VertexConsumer vc = buffer.getBuffer(ModRenderTypes.wing(pass == 2 ? parts.rim : parts.atlas,
+                    pass == 0 ? ModRenderTypes.Wing.SOLID : ModRenderTypes.Wing.GLOW));
+            for (int k = 0; k < 2; k++) {
+                pose.pushPose();
+                wingFrame(pose, sides[k]);
+                if (pass == 2) {
+                    parts.drawRim(pose.last(), vc, motion.meshes[k], time);
+                } else {
+                    WingPieces.draw(pose.last(), vc, motion.meshes[k], pass == 0 ? light : LightTexture.FULL_BRIGHT, skin.tint, glowAlpha, pass == 1);
+                }
+                pose.popPose();
+            }
         }
     }
 
-    /**
-     * LA FORME D'UNE AILE A CETTE IMAGE, dans le repere de l'omoplate. Le long de l'envergure, une
-     * chaine de colonnes : la partie de la peinture en deca de la racine reste droite, au-dela
-     * chaque tronçon s'incline de la vague (Bend) -- la pointe suit en retard. De haut en bas, le
-     * bombe ; au bout, le frisson des plumes, une petite onde qui court vers l'exterieur. La
-     * matiere, la lueur, les reflets et la trainee lisent tous la meme.
-     */
-    private static final class Shape {
-        private final int side;
-        private final float size;
-        private final float rootV;
-        private final float time;
-        private final float ripple;
-        private final float[] x = new float[COLUMNS + 1];
-        private final float[] z = new float[COLUMNS + 1];
-        private final float[] angle = new float[COLUMNS + 1];
+    /** Les transformations d'une aile, de l'omoplate a son plan (les memes pour chaque passe). */
+    private static void wingFrame(PoseStack pose, Shape shape) {
+        // l'omoplate : dans l'espace du modele, +y descend, -x est la droite du joueur
+        pose.translate(shape.side * 0.14F, 0.17F, 0.0F);
+        pose.mulPose(Axis.YP.rotationDegrees(shape.side * (-24.0F - shape.flap)));
+        pose.mulPose(Axis.ZP.rotationDegrees(-shape.side * (6.0F + shape.lift)));   // les pointes montent
+    }
 
-        Shape(int side, WingSkin skin, float size, Bend bend, float time, float ripple) {
+    static float along(float[] table, float r) {
+        float f = Mth.clamp(r / REACH, 0, 0.9999F) * STEPS;
+        int k = (int) f;
+        return Mth.lerp(f - k, table[k], table[k + 1]);
+    }
+
+    /**
+     * LA FORME D'UNE AILE A CETTE IMAGE (cahier §123), dans le repere de l'omoplate : deux faces, dessus et
+     * dessous, jointes au bord et ecartees au coeur. Chaque point de la peinture est tourne autour de
+     * l'omoplate selon l'ouverture de l'eventail, puis pose sur une aile cambree qui plie avec le battement, la
+     * pointe en retard. Toutes les passes lisent la meme.
+     */
+    static final class Shape {
+        private final int side;
+        private final WingPaints.Paint paint;
+        private final float size;
+        private final Rank rank;
+        private final boolean astral;
+        /** Les rangs de derriere se voient a peine : une case sur quatre leur suffit. */
+        private final int step;
+        private final int faces;
+        /** Par face, STRIDE nombres par sommet : les trois coordonnees, la normale, l'ombrage. */
+        private final float[][] points;
+        /** Une membrane entre ses os (WingPieces.billow) ; sinon null. */
+        private float[][] billow;
+        private float flap;
+        private float lift;
+
+        Shape(int side, WingPaints.Paint paint, float size, Rank rank, boolean astral) {
             this.side = side;
+            this.paint = paint;
             this.size = size;
-            this.rootV = skin.rootV;
-            this.time = time;
-            this.ripple = ripple;
-            float span = Math.max(1.0e-3F, (1.0F - skin.rootU) * size);
-            float px = 0.0F;
-            float pz = 0.0F;
-            float ps = 0.0F;
-            for (int i = 0; i <= COLUMNS; i++) {
-                float s = (i / (float) COLUMNS - skin.rootU) * size;
-                if (s <= 0.0F) {
-                    this.x[i] = side * s;
-                    continue;
+            this.rank = rank;
+            this.astral = astral;
+            this.step = rank == MAIN ? 1 : 2;
+            this.faces = rank == MAIN || rank.lag < 0 ? 2 : 1;
+            this.points = new float[faces][(N + 1) * (N + 1) * STRIDE];
+        }
+
+        void update(WingMotion m, float time) {
+            float fly = m.flight();
+            float effort = m.effort();
+            float reach = (astral ? 1.4F : 1.0F) * Mth.lerp(effort, 5.5F, 17.0F);
+            this.flap = Mth.lerp(fly, reach * m.stroke(rank.lag) - m.back() + side * m.drag(), -17.0F + 2.5F * m.stroke(rank.lag));
+            this.lift = Mth.lerp(fly, m.raise() + 3.0F * m.stroke(rank.lag - 1.2F), 3.0F + 1.5F * m.stroke(-1.0F));
+            // la cambrure le long de l'envergure : l'angle a chaque distance, puis sa somme
+            float wave = Mth.lerp(fly, Mth.lerp(effort, 0.09F, 0.30F), 0.06F);
+            for (int k = 1; k <= STEPS; k++) {
+                float r = (k - 0.5F) / STEPS * REACH;
+                float a = 0.30F - 0.72F * r + wave * (float) Math.pow(r, 1.2) * m.stroke(rank.lag + LAG * r);
+                BX[k] = BX[k - 1] + REACH / STEPS * Mth.cos(a);
+                BZ[k] = BZ[k - 1] + REACH / STEPS * Mth.sin(a);
+                OPEN[k] = m.open(r);
+            }
+            OPEN[0] = OPEN[1];
+            float shiver = Mth.lerp(fly, 0.006F + 0.006F * effort, 0.014F);
+            for (int i = 0; i <= N; i += step) {
+                for (int j = 0; j <= N; j += step) {
+                    if (!paint.used()[i][j]) {
+                        continue;
+                    }
+                    float r = paint.far()[i][j];
+                    float spread = paint.spread()[i][j];
+                    // derriere l'omoplate, rien ne tourne : l'ornement de la racine garde sa forme
+                    float opened = Mth.lerp(Math.min(1, r * 4), 1.0F, along(OPEN, r));
+                    float angle = AXIS + spread * opened + rank.turn;
+                    float x = r * rank.scale * Mth.cos(angle);
+                    float y = r * rank.scale * Mth.sin(angle);
+                    float chord = r * rank.scale * Mth.sin(angle - AXIS);
+                    float px = x <= 0 ? x : along(BX, x);
+                    float pz = (x <= 0 ? 0 : along(BZ, x)) - 0.55F * chord * chord - rank.depth * Math.min(1, 0.25F + r)
+                            + shiver * r * r * Mth.sin(time * 0.3F - 6.0F * r + 5.0F * spread + rank.lag * 4);
+                    if (billow != null) {
+                        // la toile se gonfle entre les os, panneau apres panneau, et claque au vent
+                        float[] cell = billow[i * (N + 1) + j];
+                        pz += cell[0] * (0.035F + (0.030F + 0.03F * effort) * Mth.sin(time * (0.10F + 0.12F * effort) - cell[1] * 1.1F)
+                                + 0.012F * Mth.sin(time * 0.27F - 9 * r + cell[1] * 2));
+                    }
+                    float body = rank.lag < 0 ? 0.004F * paint.thick()[i][j] : faces == 1 ? 0 : THICK * paint.thick()[i][j] * (1.25F - 0.7F * r) + RELIEF * paint.relief()[i][j];
+                    int at = (i * (N + 1) + j) * STRIDE;
+                    for (int face = 0; face < faces; face++) {
+                        float[] p = points[face];
+                        p[at] = side * px * size;
+                        p[at + 1] = -y * size;
+                        p[at + 2] = (pz + (face == 0 ? body : -body)) * size;
+                    }
                 }
-                float ds = (s - ps) / 4.0F;
-                for (int k = 0; k < 4; k++) {
-                    float a = bend.at((ps + ds * (k + 0.5F)) / span, time);
-                    px += ds * Mth.cos(a);
-                    pz += ds * Mth.sin(a);
+            }
+            shade();
+        }
+
+        /** Le sommet voisin s'il sert, sinon celui-ci. */
+        private int near(int i, int j, int di, int dj) {
+            int x = i + di;
+            int y = j + dj;
+            boolean ok = x >= 0 && y >= 0 && x <= N && y <= N && paint.used()[x][y];
+            return ((ok ? x : i) * (N + 1) + (ok ? y : j)) * STRIDE;
+        }
+
+        /** Les normales, d'apres la forme, puis l'ombrage : clair vers le haut, sombre dans les creux. */
+        private void shade() {
+            for (int i = 0; i <= N; i += step) {
+                for (int j = 0; j <= N; j += step) {
+                    if (!paint.used()[i][j]) {
+                        continue;
+                    }
+                    int at = (i * (N + 1) + j) * STRIDE;
+                    int a = near(i, j, -step, 0);
+                    int b = near(i, j, step, 0);
+                    int d = near(i, j, 0, -step);
+                    int e = near(i, j, 0, step);
+                    float groove = 1.0F + 0.22F * Math.min(0, paint.relief()[i][j]);
+                    for (int face = 0; face < faces; face++) {
+                        float[] p = points[face];
+                        float out = face == 0 ? 1 : -1;
+                        float ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+                        float vx = p[e] - p[d], vy = p[e + 1] - p[d + 1], vz = p[e + 2] - p[d + 2];
+                        float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                        float sign = (nz * out < 0 ? -1 : 1) / Math.max(1.0e-6F, Mth.sqrt(nx * nx + ny * ny + nz * nz));
+                        p[at + 3] = nx * sign;
+                        p[at + 4] = ny * sign;
+                        p[at + 5] = nz * sign;
+                        // la lumiere vient d'en haut et de l'exterieur ; le modele a y vers le bas
+                        float lit = -0.62F * p[at + 4] + 0.30F * side * p[at + 3] + 0.72F * out * p[at + 5];
+                        p[at + 6] = rank.shade * groove * Mth.clamp(0.42F + 0.66F * lit, 0.34F, 1.0F);
+                    }
                 }
-                ps = s;
-                this.x[i] = side * px;
-                this.z[i] = pz;
-                this.angle[i] = bend.at(s / span, time);
             }
         }
 
-        /** Un point de la peinture (u, v), dans le repere de l'omoplate. */
-        Vector3f point(float u, float v, Vector3f out) {
-            float f = Mth.clamp(u, 0.0F, 1.0F) * COLUMNS;
-            int i = Math.min((int) f, COLUMNS - 1);
-            float t = f - i;
-            float dv = v - this.rootV;
-            float depth = Mth.lerp(t, this.z[i], this.z[i + 1])
-                    - CAMBER * this.size * dv * dv
-                    + this.ripple * this.size * u * u * Mth.sin(this.time * 0.3F - 6.0F * u - 2.5F * v);
-            return out.set(Mth.lerp(t, this.x[i], this.x[i + 1]), dv * this.size, depth);
+        /** Cette case (ou ce carre de quatre) a-t-elle de la matiere ? */
+        boolean solid(int i, int j) {
+            boolean[][] on = paint.solid();
+            return on[i][j] || step == 2 && (on[i + 1][j] || on[i][j + 1] || on[i + 1][j + 1]);
         }
 
-        /** L'inclinaison de l'aile a cette abscisse de la peinture : pour la normale. */
-        float angle(float u) {
-            float f = Mth.clamp(u, 0.0F, 1.0F) * COLUMNS;
-            int i = Math.min((int) f, COLUMNS - 1);
-            return Mth.lerp(f - i, this.angle[i], this.angle[i + 1]);
+        /** Un point de la peinture, sur le dessus. */
+        Vector3f tip(float u, float v, Vector3f out) {
+            // le sommet utile le plus proche : la pointe d'une peinture n'est pas toujours au coin
+            int best = 0;
+            float gap = Float.MAX_VALUE;
+            for (int i = 0; i <= N; i++) {
+                for (int j = 0; j <= N; j++) {
+                    float d = Mth.square(i - u * N) + Mth.square(j - v * N);
+                    if (d < gap && paint.used()[i][j]) {
+                        gap = d;
+                        best = (i * (N + 1) + j) * STRIDE;
+                    }
+                }
+            }
+            return out.set(points[0][best], points[0][best + 1], points[0][best + 2]);
         }
     }
 
-    /** Les deux ailes, en une passe : un seul tampon, du debut a la fin. */
-    private static void drawWings(PoseStack pose, VertexConsumer vc, Shape[] shapes, int light,
-                                  float flap, float lift, float tint, int alpha, float depth) {
-        int c = (int) (255 * tint);
-        Vector3f p = new Vector3f();
+    /** Les ailes, en une passe : un seul tampon, du debut a la fin ; « off » ecarte la passe de la matiere. */
+    private static void drawWings(PoseStack pose, VertexConsumer vc, Shape[] shapes, int light, float tint, int alpha, float off) {
         for (Shape shape : shapes) {
             pose.pushPose();
-            wingFrame(pose, shape.side, flap, lift, depth);
+            wingFrame(pose, shape);
             PoseStack.Pose last = pose.last();
-            // la texture se lit toujours racine a gauche, pointe a droite : le miroir de l'aile
-            // gauche est dans la forme (x change de signe), pas dans la texture
-            for (int i = 0; i < COLUMNS; i++) {
-                float u0 = i / (float) COLUMNS;
-                float u1 = (i + 1) / (float) COLUMNS;
-                for (int j = 0; j < ROWS; j++) {
-                    float v0 = j / (float) ROWS;
-                    float v1 = (j + 1) / (float) ROWS;
-                    vertex(vc, last, shape, u0, v1, light, c, c, c, alpha, p);
-                    vertex(vc, last, shape, u1, v1, light, c, c, c, alpha, p);
-                    vertex(vc, last, shape, u1, v0, light, c, c, c, alpha, p);
-                    vertex(vc, last, shape, u0, v0, light, c, c, c, alpha, p);
+            int step = shape.step;
+            for (int face = 0; face < (off > 0 ? 2 : shape.faces); face++) {
+                // un rang de derriere n'a qu'une feuille : sa lueur se pose des deux cotes
+                float[] p = shape.points[Math.min(face, shape.faces - 1)];
+                float push = shape.faces == 1 && face == 1 ? -off : off;
+                for (int i = 0; i < N; i += step) {
+                    for (int j = 0; j < N; j += step) {
+                        if (shape.solid(i, j)) {
+                            vertex(vc, last, p, i, j + step, light, tint, alpha, push);
+                            vertex(vc, last, p, i + step, j + step, light, tint, alpha, push);
+                            vertex(vc, last, p, i + step, j, light, tint, alpha, push);
+                            vertex(vc, last, p, i, j, light, tint, alpha, push);
+                        }
+                    }
                 }
             }
             pose.popPose();
         }
     }
 
+    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float[] p, int i, int j, int light,
+                               float tint, int alpha, float push) {
+        int c = (int) (255 * Mth.clamp(p[(i * (N + 1) + j) * STRIDE + 6] * tint, 0, 1));
+        put(vc, pose, p, i, j, light, c, c, c, alpha, push);
+    }
+
+    private static void put(VertexConsumer vc, PoseStack.Pose pose, float[] p, int i, int j, int light, int r, int g, int b,
+                            int alpha, float push) {
+        int at = (i * (N + 1) + j) * STRIDE;
+        vc.addVertex(pose.pose(), p[at] + p[at + 3] * push, p[at + 1] + p[at + 4] * push, p[at + 2] + p[at + 5] * push)
+                .setColor(r, g, b, alpha)
+                .setUv(i / (float) N, j / (float) N)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(light)
+                .setNormal(pose, p[at + 3], p[at + 4], p[at + 5]);
+    }
+
     /**
-     * LES REFLETS D'ARCENCIUM des ailes +20, SUR LEUR BORD : sur le lisere de l'apparence
-     * (WingMasks), les sept couleurs de la racine a la pointe, qui glissent vers la pointe ; une
-     * bande plus claire le parcourt toutes les quatre secondes. Emissifs : ils luisent la nuit. Une
-     * couleur et une opacite par bande. (Sur toute l'aile, ils denaturaient la peinture : le joueur
-     * les a voulus sur les bordures seulement.)
-     *
-     * DES DEUX COTES DE L'AILE. Un decalage vers le corps (celui de la lueur des apparences de
-     * lumiere) ne se voit que de face : de dos -- la vue de tout le monde en troisieme personne --
-     * la matiere le cachait, et seuls ses bords depassaient (premieres photos). Les reflets se
-     * posent donc devant et derriere la matiere ; le test de profondeur ne garde que celui qui
-     * regarde la camera.
+     * LES REFLETS D'ARCENCIUM des ailes +20, SUR LEUR BORD : sur le lisere de l'apparence (WingMasks), les sept
+     * couleurs glissent vers la pointe, et une bande plus claire le parcourt toutes les quatre secondes. (Sur toute
+     * l'aile, ils denaturaient la peinture : le joueur les a voulus sur les bordures seulement.)
      */
-    private static void drawSheen(PoseStack pose, VertexConsumer vc, Shape[] shapes, float flap, float lift,
-                                  float ageInTicks) {
+    private static void drawSheen(PoseStack pose, VertexConsumer vc, Shape[] shapes, float ageInTicks, WingSkin skin) {
         float band = (ageInTicks / 80.0F) % 1.0F * 1.6F - 0.3F;
-        Vector3f p = new Vector3f();
-        for (int face = 0; face < 2; face++) {
-            for (Shape shape : shapes) {
-                pose.pushPose();
-                wingFrame(pose, shape.side, flap, lift, face == 0 ? 0.007F : -0.007F);
-                PoseStack.Pose last = pose.last();
-                for (int k = 0; k < SHEEN_STRIPS; k++) {
-                    float u0 = k / (float) SHEEN_STRIPS;
-                    float u1 = (k + 1) / (float) SHEEN_STRIPS;
-                    float mid = (u0 + u1) * 0.5F;
-                    // le lisere porte l'arc-en-ciel de la racine a la pointe, une bande plus claire y passe
-                    float hue = ((mid * 0.7F - ageInTicks * 0.004F) % 1.0F + 1.0F) % 1.0F;
-                    int rgb = java.awt.Color.HSBtoRGB(hue, 0.55F, 1.0F);
-                    float glow = 0.35F + 0.45F * Math.max(0.0F, 1.0F - Math.abs(mid - band) / 0.18F);
-                    int alpha = (int) (255 * glow);
-                    int r = (rgb >> 16) & 0xFF;
-                    int g = (rgb >> 8) & 0xFF;
-                    int b = rgb & 0xFF;
-                    for (int j = 0; j < ROWS; j++) {
-                        float v0 = j / (float) ROWS;
-                        float v1 = (j + 1) / (float) ROWS;
-                        vertex(vc, last, shape, u0, v1, LightTexture.FULL_BRIGHT, r, g, b, alpha, p);
-                        vertex(vc, last, shape, u1, v1, LightTexture.FULL_BRIGHT, r, g, b, alpha, p);
-                        vertex(vc, last, shape, u1, v0, LightTexture.FULL_BRIGHT, r, g, b, alpha, p);
-                        vertex(vc, last, shape, u0, v0, LightTexture.FULL_BRIGHT, r, g, b, alpha, p);
+        for (Shape shape : shapes) {
+            pose.pushPose();
+            wingFrame(pose, shape);
+            PoseStack.Pose last = pose.last();
+            boolean[][] solid = shape.paint.solid();
+            for (int i = 0; i < N; i++) {
+                float mid = (i + 0.5F) / N;
+                int rgb = WingsTrail.color(skin, mid * 0.8F - ageInTicks * 0.004F);
+                int alpha = (int) (255 * (0.35F + 0.45F * Math.max(0.0F, 1.0F - Math.abs(mid - band) / 0.18F)));
+                int r = rgb >> 16 & 0xFF;
+                int g = rgb >> 8 & 0xFF;
+                int b = rgb & 0xFF;
+                for (int j = 0; j < N; j++) {
+                    if (!solid[i][j]) {
+                        continue;
+                    }
+                    for (float[] p : shape.points) {
+                        put(vc, last, p, i, j + 1, LightTexture.FULL_BRIGHT, r, g, b, alpha, 0.008F);
+                        put(vc, last, p, i + 1, j + 1, LightTexture.FULL_BRIGHT, r, g, b, alpha, 0.008F);
+                        put(vc, last, p, i + 1, j, LightTexture.FULL_BRIGHT, r, g, b, alpha, 0.008F);
+                        put(vc, last, p, i, j, LightTexture.FULL_BRIGHT, r, g, b, alpha, 0.008F);
                     }
                 }
-                pose.popPose();
             }
+            pose.popPose();
         }
     }
 
@@ -348,8 +525,7 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
      * camera : il suffit de lui rajouter sa position. Un point a plus de huit blocs du joueur vient
      * d'une autre passe (une ombre de shader) : on l'ecarte.
      */
-    private static void recordTips(PoseStack pose, AbstractClientPlayer player, Shape[] shapes, float flap,
-                                   float lift, double time) {
+    private static void recordTips(PoseStack pose, AbstractClientPlayer player, WingSkin skin, Shape[] shapes, double time) {
         net.minecraft.world.phys.Vec3 cam = net.minecraft.client.Minecraft.getInstance().gameRenderer
                 .getMainCamera().getPosition();
         net.minecraft.world.phys.Vec3[] tips = new net.minecraft.world.phys.Vec3[2];
@@ -357,27 +533,14 @@ public class WingsLayer<T extends AbstractClientPlayer, M extends PlayerModel<T>
         for (int k = 0; k < 2; k++) {
             Shape shape = shapes[k];
             pose.pushPose();
-            wingFrame(pose, shape.side, flap, lift, 0.0F);
-            shape.point(1.0F, 0.3F, p);
+            wingFrame(pose, shape);
+            shape.tip(0.93F, 0.1F, p);
             pose.last().pose().transformPosition(p);
             tips[k] = new net.minecraft.world.phys.Vec3(p.x() + cam.x, p.y() + cam.y, p.z() + cam.z);
             pose.popPose();
         }
         if (tips[0].distanceToSqr(player.position()) < 64.0 && tips[1].distanceToSqr(player.position()) < 64.0) {
-            WingsTrail.record(player.getUUID(), tips[0], tips[1], time);
+            WingsTrail.record(player.getUUID(), tips[0], tips[1], time, skin);
         }
-    }
-
-    /** Un sommet de la forme, sa normale tournee comme l'aile a cet endroit. */
-    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, Shape shape, float u, float v, int light,
-                               int r, int g, int b, int alpha, Vector3f scratch) {
-        shape.point(u, v, scratch);
-        float a = shape.angle(u);
-        vc.addVertex(pose.pose(), scratch.x(), scratch.y(), scratch.z())
-                .setColor(r, g, b, alpha)
-                .setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(light)
-                .setNormal(pose, -shape.side * Mth.sin(a), 0.0F, Mth.cos(a));
     }
 }

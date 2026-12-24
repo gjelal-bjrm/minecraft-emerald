@@ -39,6 +39,30 @@ public final class ModRenderTypes extends RenderType {
     static final RenderType GLOW_AROUND = glow(WHITE, true);
     static final RenderType GLOW_ON = glow(WHITE, false);
 
+    /** Les ailes (cahier §123) : comme les types du jeu, mais LISSES -- lui ne sait que prendre le pixel le plus proche. */
+    enum Wing { SOLID, GLOW, VEIL, AURA }
+
+    private static final java.util.Map<ResourceLocation, RenderType[]> WINGS = new java.util.HashMap<>();
+
+    static RenderType wing(ResourceLocation texture, Wing kind) {
+        RenderType[] types = WINGS.computeIfAbsent(texture, k -> new RenderType[Wing.values().length]);
+        if (types[kind.ordinal()] == null) {
+            boolean solid = kind == Wing.SOLID;
+            CompositeState.CompositeStateBuilder state = CompositeState.builder()
+                    .setShaderState(solid ? RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER
+                            : kind == Wing.GLOW || kind == Wing.AURA ? RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER : RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(texture, true, solid || texture.getPath().startsWith("wing_paint/")))
+                    .setTransparencyState(solid ? NO_TRANSPARENCY : TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(LIGHTMAP)
+                    .setOverlayState(OVERLAY)
+                    .setWriteMaskState(solid ? COLOR_DEPTH_WRITE : COLOR_WRITE);     // sans profondeur, le ciel des shaders passe devant
+            types[kind.ordinal()] = create("emeraldweapons_wing_" + kind.name().toLowerCase(java.util.Locale.ROOT), DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS, 262144, true, !solid, state.createCompositeState(solid));
+        }
+        return types[kind.ordinal()];
+    }
+
     /** Les effets des armes (cahier §120) : la planche de tools/weapon_fx.py, en pleine lumiere. */
     static final ResourceLocation FX_SHEET = ResourceLocation.fromNamespaceAndPath(
             com.emerald.main.EmeraldWeaponsMod.MODID, "textures/fx/weapons.png");

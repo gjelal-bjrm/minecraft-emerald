@@ -37,6 +37,16 @@ public final class PhotoClient {
     private PhotoClient() {
     }
 
+    /** Les ailes +20 et leur effet tiennent dans l'image : la camera recule. */
+    @SubscribeEvent
+    public static void onDistance(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
+        String hands = PhotoAutomaton.enabled() ? PhotoAutomaton.handsView() : null;
+        net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
+        if (hands != null && me != null && WingsClient.level(me) > 0) {
+            event.setDistance(hands.startsWith("vol") ? 6.0F : 7.0F);
+        }
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         if (!PhotoAutomaton.enabled() || stopping) {
@@ -75,9 +85,16 @@ public final class PhotoClient {
                     : back ? net.minecraft.client.CameraType.THIRD_PERSON_BACK
                     : net.minecraft.client.CameraType.FIRST_PERSON);
             mc.options.keyUse.setDown(hands.endsWith("leve"));
+            if (hands.startsWith("dos") || hands.startsWith("face")) {
+                mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.getYRot();
+            }
+            if (hands.startsWith("dos34")) {
+                // de trois quarts : le corps tourne sous un regard fixe, c'est la que se juge le volume
+                mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.getYRot() - 58.0F;
+            }
             // en planche : S tenu jusqu'a la prise (lachee, elle repart seule, comme dans Jak 3), Z pendant la
             // rafale d'elan seulement (cahier §100)
-            boolean going = hands.endsWith("avance") && burst >= 0;
+            boolean going = (hands.endsWith("avance") || hands.contains("course")) && burst >= 0;
             mc.options.keyUp.setDown(going);
             mc.options.keyDown.setDown(hands.startsWith("planche") && !going);
             if (hands.startsWith("vol")) {
