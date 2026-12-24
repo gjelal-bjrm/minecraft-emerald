@@ -1587,6 +1587,10 @@ public final class ArcenciumAutotest {
     private static void cold(ServerLevel level, BlockPos spawn) {
         line("--- le Grand Froid de l'Aurore");
         BlockPos ground = surface(level, spawn.getX() + 12, spawn.getZ() - 12);
+        // le village a ses propres feux : on s'en ecarte, sinon le cobaye a chaud, et c'est normal
+        for (int step = 1; step <= 12 && AuroreCold.nearFire(level, ground); step++) {
+            ground = surface(level, spawn.getX() + 12 + 8 * step, spawn.getZ() - 12 - 8 * step);
+        }
         FakePlayer out = fake(level, "froid-dehors", ground);
         FakePlayer under = fake(level, "froid-sous-terre", new BlockPos(ground.getX(), level.getMinBuildHeight() + 12, ground.getZ()));
         long t0 = (level.getGameTime() / 40 + 1) * 40;
@@ -1597,7 +1601,9 @@ public final class ArcenciumAutotest {
         int outside = out.getTicksFrozen();
         int below = under.getTicksFrozen();
         check("dehors, le gel monte (60 tiques : " + outside + ") ; sous terre, rien",
-                outside >= 140 && below == 0, "dehors " + outside + ", sous terre " + below);
+                outside >= 140 && below == 0, "dehors " + outside + ", sous terre " + below + " ; en " + ground.toShortString() + " sur "
+                        + level.getBlockState(ground.below()).getBlock() + ", ciel " + level.getBrightness(net.minecraft.world.level.LightLayer.SKY, ground.above())
+                        + ", feu proche " + AuroreCold.nearFire(level, ground));
         // un feu de camp allume a deux blocs : on se rechauffe
         BlockPos fire = ground.east(2);
         level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), 3);
