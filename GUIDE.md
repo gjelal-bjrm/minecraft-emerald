@@ -1022,8 +1022,11 @@ Toutes commencent par `/arcencium` et demandent le niveau opérateur.
 | Commande | Ce qu'elle fait |
 |---|---|
 | `setup` | Nouvelle partie. Si le monde a une ville : la Lame est replantée, le mode est à revoter, et les joueurs sont ramenés dans leurs appartements. Sans ville, la partie repart au village |
-| `weather <nom> [secondes]` | Déclenche une météo tout de suite, sans préavis |
+| `weather <nom> [secondes]` | Déclenche une météo tout de suite, sans préavis : `orage`, `nuit`, `meteores`, `dechirure`, `eclipse`, `aurore`, `battue`, `heure_doree`, `embellie` |
 | `weather stop` | Arrête la météo en cours |
+| `faille <sorte>` | Ouvre une faille de la Déchirure devant vous, sans attendre la météo : `utile`, `sanctuaire`, `village` ou `geode` (vertes), `repaire` ou `garnison` (rouges), `ciel` (bleue) |
+| `fissure [petite\|moyenne\|grande\|abime]` | Fend le sol près de vous, comme sous la Pluie de Météores |
+| `finale [boss]` | Dresse l'arène du boss à 120 blocs devant vous, avec le boss voulu (`ignis`, `ender_guardian`, `netherite_monstrosity`, `ancient_remnant`) ou tiré au sort ; `finale win` et `finale lose` jouent les deux fins. À faire dans un monde d'essai : l'arène remplace le terrain |
 | `skip <minutes>` | Avance le chronomètre — pour voir la Marée sans jouer 36 minutes |
 | `find` | Donne les coordonnées de la Lame du Serment |
 | `sanctuary [1-3] [sables\|givre\|braises]` | Bâtit un Sanctuaire d'Ancre là où vous êtes, au palier demandé (butin plus riche au 3), dans le thème demandé (tiré au sort sans thème) |

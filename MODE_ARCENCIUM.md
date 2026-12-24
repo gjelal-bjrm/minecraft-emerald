@@ -11007,7 +11007,9 @@ les bruits du dehors s'etouffent, et les rails d'une mine ne gresillent plus.
 `orage nuit meteores dechirure eclipse aurore battue doree embellie`. Dans le jeu : `nom@meteo:orage`, avec les suffixes `_ciel`,
 `_2`, `_sol`, `_abri` (dans une cabane), `_grotte` (sous terre), `_eau` ; `nom@meteo:meteores_fissure`, `_cede`, `_gouffre` (la fente
 s'ouvre d'elle-meme sur le sol le plus plat des environs) ; `nom@meteo:orage_charge`, `orage_eclair`, `nuit_eclair`, `nuit_onde` (la
-foudre a dix pas) ; et `nom@faille:geode_6_-2/repaire_11_3/ciel_16_-5`. Au banc, la fente :
+foudre a dix pas) ; et `nom@faille:geode_6_-2/repaire_11_3/ciel_16_-5`. UNE VUE A SUFFIXE NE LANCE PAS SA METEO : elle
+photographie celle qui est en cours. Mettre d'abord la vue nue (`a@meteo:orage;b@meteo:orage_eclair`), sinon la foudre tombe d'un ciel
+bleu. Au banc, la fente :
 `FENTE=largeur:distance:graine:hauteur bash tools/arena_bench.sh sortie.png 1 1600 "f_d30_n@meteores+fente~26@100@1@0@0"`, le nombre
 apres `~` etant son age en tiques ; la foudre, `FOUDRE=distance:couleur:graine:hauteur` avec `orage+foudre~3` ou `orage+charge~40`.
 
@@ -11040,5 +11042,9 @@ variantsandventures curios` (Cataclysm a besoin de `lionfishapi` sans le declare
 - Un essai qui fait naitre un monstre NATUREL depend des autres mods : dans la plaine de neige des bancs, Variants & Ventures met une de
   ses creatures a la place de huit zombies sur dix, et rend « rien » a qui l'avait demande. L'essai ne passait que par chance ; il fait
   naitre le sien par EVENT. Trois suppositions fausses avant de faire ecrire a l'essai ce qu'il voyait : commencer par la.
+- LE NOIR DE L'ECLIPSE RESTAIT SUR LA METEO SUIVANTE quand la commande les enchaine sans calme : il s'eteignait avec l'intensite,
+  commune a toutes les meteos, et la suivante la tenait a 1. Le sol n'avait plus ni couleur ni texture (6 sur 255, contre 44) ; sous
+  un pack de shaders cela passait pour une ambiance. Chaque effet a son propre declin (`EclipseClient.ebb`). Et c'est la photo SANS
+  shader, mesuree et non regardee, qui l'a montre.
 - Un trait casse vu d'en dessous revient sans cesse sur lui-meme : si ses troncons partagent leur bord au coude, il s'y noue en
   papillon. La ou il fait demi-tour, chaque troncon garde le sien (`Lightning.draw`).

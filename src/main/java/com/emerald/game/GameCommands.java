@@ -160,6 +160,10 @@ public class GameCommands {
                                 com.mojang.brigadier.arguments.StringArgumentType.string())
                         .executes(ctx -> raiseFinale(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "boss"))));
+        // « finale ignis » : le nom court, que la touche de completion propose, au lieu de l'identifiant entre guillemets
+        for (String id : Finale.bosses()) {
+            finaleNode.then(Commands.literal(id.substring(id.indexOf(':') + 1)).executes(ctx -> raiseFinale(ctx.getSource(), id)));
+        }
         root.then(finaleNode);
 
         // -------------------------------------------------------------- autel

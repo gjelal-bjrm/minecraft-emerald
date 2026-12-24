@@ -808,6 +808,16 @@ public final class ArcenciumAutotest {
         }
         check("quatre boss geants : huit blocs de haut au moins (un joueur en fait 1,8), six cents PV au moins",
                 giants && sizes.size() == 4, String.join(" ; ", sizes));
+        // LA COMMANDE D'ESSAI : « finale ignis », sans guillemets ni identifiant
+        var trial = server.getCommands().getDispatcher().getRoot().getChild("arcencium").getChild("finale");
+        List<String> named = new ArrayList<>();
+        for (String id : Finale.bosses()) {
+            var node = trial.getChild(id.substring(id.indexOf(':') + 1));
+            if (node != null && node.getCommand() != null) {
+                named.add(node.getName());
+            }
+        }
+        check("la commande d'essai appelle chacun des quatre boss par son nom court", named.size() == 4, String.join(", ", named));
     }
 
     // ============================================================ 12 bis. les quatre arenes, leurs dangers (cahier §133)

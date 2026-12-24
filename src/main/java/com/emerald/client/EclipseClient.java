@@ -77,6 +77,12 @@ public final class EclipseClient {
 
     private static float dark;
     private static boolean ours;
+    /**
+     * Ce qui reste de l'Eclipse, de 1 a 0. Elle a son declin A ELLE : celui de WeatherClient est commun a toutes les meteos, et une
+     * autre lancee par-dessus (la commande) le tenait a 1. La suivante se jouait alors tout entiere dans le noir de l'Eclipse ; avec
+     * un pack de shaders on le voyait mal, sans lui le sol n'avait plus ni couleur ni texture.
+     */
+    private static float ebb;
 
     // ================================================================ les sons
 
@@ -185,16 +191,20 @@ public final class EclipseClient {
             return;
         }
         boolean on = WeatherClient.current() == Weather.ECLIPSE;
-        float fade = WeatherClient.intensity();
-        if (on || (ours && fade > 0.01F)) {
+        if (on) {
+            ebb = Math.max(WeatherClient.intensity(), 0.2F);
+        } else if (!mc.isPaused()) {
+            ebb = Math.max(0.0F, ebb - 0.015F);
+        }
+        // tant qu'il en reste : coupe a la fin de son declin, le noir -- qui le suit de loin -- s'arretait d'un coup
+        if (on || (ours && (ebb > 0.0F || dark > 0.01F))) {
             if (!player.hasEffect(MobEffects.DARKNESS)) {
                 // cachee : ni icone, ni particule ; elle ne vit que chez ce client
                 player.forceAddEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 60 * 30, 0, true, false, false), null);
             }
             ours = true;
             if (!mc.isPaused()) {
-                float target = target(mc.level, player) * (on ? Math.max(fade, 0.2F) : fade);
-                dark += (target - dark) * 0.05F;
+                dark += (target(mc.level, player) * ebb - dark) * 0.05F;
             }
             if (on && !mc.isPaused() && mc.level.getGameTime() % 100 == 0) {
                 stopNature(mc);
