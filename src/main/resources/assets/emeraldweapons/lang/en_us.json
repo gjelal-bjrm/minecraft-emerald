@@ -1,4 +1,5 @@
 {
+  "subtitles.emeraldweapons.weapon": "An Arcencium weapon strikes",
   "entity.emeraldweapons.jak_vehicle": "Haven vehicle",
   "entity.emeraldweapons.jak_vehicle.cara": "Haven car A",
   "entity.emeraldweapons.jak_vehicle.carb": "Haven car B",
@@ -621,6 +622,7 @@
   "mine.emeraldweapons.aurore.chamber.cave": "The rock opens. An Aurora mist, and its twin in a cave, %s blocks away.",
   "mine.emeraldweapons.aurore.chamber.surface": "The rock opens. An Aurora mist, and its twin in daylight, %s blocks above.",
   "mine.emeraldweapons.aurore.recall": "A recall mist opens right beside you: it holds for 45 seconds, step in whenever you want to return to daylight.",
+  "mine.emeraldweapons.aurore.veil": "Stay in the veil for a second to leave; walking through does nothing.",
   "block.emeraldweapons.golden_gate": "Golden Gate",
   "weather.emeraldweapons.vein.gate": "Gate",
   "weather.emeraldweapons.gate.opened": "A Golden Gate opens %s blocks away: it leads to the village workshop, and back.",
@@ -934,6 +936,7 @@
   "item.emeraldweapons.arcencium_shield": "Arcencium Shield",
   "item.emeraldweapons.arcencium_shield.parade": "Instant parry: blocks as soon as it is raised",
   "item.emeraldweapons.arcencium_shield.riposte": "Prismatic riposte: a blocked hit returns one heart of damage and knocks back (once per second)",
+  "item.emeraldweapons.arcencium_shield.lumiere": "Glows like a torch while held (with shaders)",
   "weather.emeraldweapons.aurore.cold": "The Great Cold is setting in: take shelter under a roof, underground or near a fire.",
   "weather.emeraldweapons.aurore.cold.frozen": "You are freezing! Underground, under a roof or near a fire, quick.",
   "block.emeraldweapons.arc_portal": "Arcencium portal",

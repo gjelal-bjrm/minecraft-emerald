@@ -5,6 +5,8 @@ import com.emerald.main.EmeraldWeaponsMod;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -187,6 +189,21 @@ public final class PhotoAutomaton {
         /** Une prise de la vitrine de blocs. */
         boolean showcase() {
             return "vitrine".equals(this.biome.getNamespace());
+        }
+
+        /** Les lueurs d'amelioration et de rarete, cote a cote sur des mannequins (cahier §116). */
+        boolean glow() {
+            return "lueur".equals(this.biome.getNamespace());
+        }
+
+        /** Les effets des armes, figes a un age (cahier §120). */
+        boolean effect() {
+            return "effet".equals(this.biome.getNamespace());
+        }
+
+        /** Le sous-sol de l'Aurore : la Chambre, son filon, un passage, un puits (cahier §119). */
+        boolean aurore() {
+            return "aurore".equals(this.biome.getNamespace());
         }
 
         /** Une prise d'un objet en main. */
@@ -450,6 +467,9 @@ public final class PhotoAutomaton {
         }
         // on laisse le monde se generer et se dessiner, puis le client prend la photo
         ++waited;
+        if (effectStep != null) {
+            effectStep.accept(waited);
+        }
         if (shot.wings() && handsView != null && handsView.startsWith("vol")) {
             orbit(player);
         }
@@ -472,6 +492,8 @@ public final class PhotoAutomaton {
                     waited >= MAX_WAIT ? " (terrain pas entierement dessine)" : "");
             pending = null;
             pendingGui = false;
+            effectStep = null;
+            com.emerald.fx.WeaponFx.photoAge = -1;
             holdUntil = 0;
             handsView = null;
             index++;
@@ -778,6 +800,391 @@ public final class PhotoAutomaton {
         bag.set(110, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_INGOT, 2));
         bag.set(116, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD, 11));
         bag.set(119, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
+    }
+
+    /**
+     * LES LUEURS (cahier §116). « armes_0 » : six mannequins, l'arme de +0 a +5 ; « armes_5 » : de +5
+     * a +10. « armures_0 », « armures_5 » : l'armure d'Arcencium, de meme. « raretes » : rang 6, 7, 8,
+     * au +0 puis au +10 ; « armures_raretes » : de meme, l'armure. « main_7 », « main_7_8 » : dans la main
+     * du joueur, au cran 7, rang 8. L'arme : EMERALDWEAPONS_PHOTOS_MAIN, ou l'epee d'emeraude.
+     */
+    private static boolean placeGlow(ServerLevel level, ServerPlayer player, Shot shot) {
+        if (stage == null) {
+            placeShowcase(level, player, new Shot(shot.name(), ResourceLocation.fromNamespaceAndPath("vitrine", "face"), 0));
+        }
+        run(level.getServer(), "time set " + (shot.height() > 0 ? shot.height() : 13200));
+        net.minecraft.world.item.Item weapon = BuiltInRegistries.ITEM.get(ResourceLocation.parse(
+                HELD.isEmpty() ? "emeraldweapons:emerald_sword" : HELD));
+        String[] parts = shot.biome().getPath().split("_");
+        for (net.minecraft.world.entity.Entity old : level.getEntities((net.minecraft.world.entity.Entity) null,
+                new net.minecraft.world.phys.AABB(stage).inflate(12), e -> !(e instanceof ServerPlayer))) {
+            old.discard();
+        }
+        if ("main".equals(parts[0])) {
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.getInventory().selected = 0;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, glowing(weapon,
+                    Integer.parseInt(parts[1]), parts.length > 2 ? Integer.parseInt(parts[2]) : 0));
+            player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            player.teleportTo(level, stage.getX() + 0.5, stage.getY(), stage.getZ() - 2.5, 180.0F, 4.0F);
+            handsView = null;
+            pendingGui = true;
+            return true;
+        }
+        boolean iron = "fer".equals(parts[0]);
+        boolean armour = "armures".equals(parts[0]) || iron;
+        if ("glaive".equals(parts[0]) || "arc".equals(parts[0]) || "sceptre".equals(parts[0]) || "bouclier".equals(parts[0])) {
+            weapon = ("glaive".equals(parts[0]) ? com.emerald.item.ModItems.ARCENCIUM_GLAIVE.get()
+                    : "bouclier".equals(parts[0]) ? com.emerald.item.ModItems.ARCENCIUM_SHIELD.get()
+                    : "arc".equals(parts[0]) ? com.emerald.item.ModItems.ARCENCIUM_BOW.get()
+                    : com.emerald.item.ModItems.ARCENCIUM_SCEPTER.get());
+        }
+        boolean ranks = "raretes".equals(parts[parts.length - 1]);
+        for (int i = 0; i < 6; i++) {
+            int plus = ranks ? (i < 3 ? 0 : 10) : Integer.parseInt(parts[1]) + i;
+            int rank = ranks ? 6 + i % 3 : 0;
+            net.minecraft.world.entity.decoration.ArmorStand stand = new net.minecraft.world.entity.decoration.ArmorStand(level,
+                    stage.getX() + 0.5 - (i - 2.5) * 1.75, stage.getY(), stage.getZ() + 1.5);
+            net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+            stand.addAdditionalSaveData(tag);
+            tag.putBoolean("ShowArms", true);
+            tag.putBoolean("NoBasePlate", true);
+            stand.readAdditionalSaveData(tag);
+            stand.setNoGravity(true);
+            float yaw = armour ? 180.0F : 90.0F;
+            stand.setYRot(yaw);
+            stand.setYBodyRot(yaw);
+            stand.setYHeadRot(yaw);
+            if (armour) {
+                stand.setRightArmPose(new net.minecraft.core.Rotations(-8.0F, 0.0F, 12.0F));
+                stand.setLeftArmPose(new net.minecraft.core.Rotations(-8.0F, 0.0F, -12.0F));
+                stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, glowing(iron ? net.minecraft.world.item.Items.IRON_HELMET : com.emerald.item.ModItems.ARCENCIUM_HELMET.get(), plus, rank));
+                stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, glowing(iron ? net.minecraft.world.item.Items.DIAMOND_CHESTPLATE : com.emerald.item.ModItems.ARCENCIUM_CHESTPLATE.get(), plus, rank));
+                stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, glowing(iron ? net.minecraft.world.item.Items.NETHERITE_LEGGINGS : com.emerald.item.ModItems.ARCENCIUM_LEGGINGS.get(), plus, rank));
+                stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, glowing(iron ? net.minecraft.world.item.Items.IRON_BOOTS : com.emerald.item.ModItems.ARCENCIUM_BOOTS.get(), plus, rank));
+            } else {
+                stand.setRightArmPose(new net.minecraft.core.Rotations(-62.0F, 0.0F, 0.0F));
+                stand.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, glowing(weapon, plus, rank));
+            }
+            level.addFreshEntity(stand);
+        }
+        player.setGameMode(GameType.SPECTATOR);
+        player.teleportTo(level, stage.getX() + 0.5, stage.getY() + 1.35 - player.getEyeHeight(), stage.getZ() - 2.2, 0.0F, 3.0F);
+        handsView = null;
+        pendingSettle = 70;
+        LOGGER.info("photos : {} (lueurs, {})", shot.name(), shot.biome().getPath());
+        return true;
+    }
+
+    /** Ce que la prise en cours rejoue a chaque tique. */
+    @Nullable
+    private static java.util.function.IntConsumer effectStep;
+
+    /**
+     * LES EFFETS DES ARMES (cahier §120), sur des zombies immobiles. « impact_3_5 » : couleur 3, fige a cinq
+     * tiques ; de meme coup, gemme, rage. « onde_9 », « foudre_4 », « curee_6 », « ruee_5 », « eclat_6 »,
+     * « soin_10 », « ecran_15 », « marque_12 » : l'age seul. « traits », « fleches » : des tirs qui traversent
+     * l'image ; « tir » : le sceptre en premiere personne.
+     */
+    private static boolean placeEffect(ServerLevel level, ServerPlayer player, Shot shot) {
+        if (stage == null) {
+            placeShowcase(level, player, new Shot(shot.name(), ResourceLocation.fromNamespaceAndPath("vitrine", "face"), 0));
+        }
+        run(level.getServer(), "time set " + (shot.height() > 0 ? shot.height() : 14500));
+        for (net.minecraft.world.entity.Entity old : level.getEntities((net.minecraft.world.entity.Entity) null,
+                new net.minecraft.world.phys.AABB(stage).inflate(24), e -> !(e instanceof ServerPlayer))) {
+            old.discard();
+        }
+        String[] parts = shot.biome().getPath().split("_");
+        String view = parts[0];
+        int colour = parts.length > 2 ? Integer.parseInt(parts[1]) : 7;
+        int age = parts.length > 1 ? Integer.parseInt(parts[parts.length - 1]) : -1;
+        net.minecraft.world.phys.Vec3 mid = new net.minecraft.world.phys.Vec3(stage.getX() + 0.5, stage.getY(), stage.getZ() + 1.5);
+        handsView = null;
+        pendingSettle = 70;
+        if ("tir".equals(view)) {
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.getInventory().selected = 0;
+            net.minecraft.world.item.ItemStack scepter = new net.minecraft.world.item.ItemStack(com.emerald.item.ModItems.ARCENCIUM_SCEPTER.get());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, scepter);
+            player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            player.teleportTo(level, stage.getX() + 0.5, stage.getY(), stage.getZ() - 2.5, 160.0F, -4.0F);
+            handsView = "repos";
+            pendingGui = true;
+            effectStep = t -> com.emerald.weapons.ArcenciumScepterItem.tryFire(player, scepter);
+            return true;
+        }
+        if (view.startsWith("geste") || view.startsWith("leve")) {
+            // LE GESTE DU SCEPTRE fige a l'instant demande : geste_2, gesteface_2 (le tir) ; leve_4, leveface_7 (l'onde)
+            net.minecraft.world.item.ItemStack staff = new net.minecraft.world.item.ItemStack(com.emerald.item.ModItems.ARCENCIUM_SCEPTER.get());
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.getInventory().selected = 0;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, staff);
+            player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            player.teleportTo(level, stage.getX() + 0.5, stage.getY(), stage.getZ() - 2.5, 160.0F, -4.0F);
+            handsView = view.endsWith("face") ? "face" : "repos";
+            pendingGui = true;
+            com.emerald.fx.WeaponFx.photoAge = age;
+            boolean wave = view.startsWith("leve");
+            effectStep = t -> {
+                if (t == 30) {
+                    net.minecraft.world.phys.Vec3 look = player.getLookAngle();
+                    com.emerald.fx.WeaponFx.send(level, wave ? com.emerald.fx.WeaponFx.Kind.CONCORD : com.emerald.fx.WeaponFx.Kind.CAST,
+                            wave ? player.position() : player.getEyePosition().add(look.scale(1.15)).add(com.emerald.weapons.ArcenciumScepterItem.toHand(look)),
+                            look, 4, wave ? 10.0F : 1.0F, player);
+                }
+            };
+            return true;
+        }
+        if ("tension".equals(view)) {                         // l'arc bande : de l'oeil, ou de face (tension_1)
+            player.setGameMode(GameType.SURVIVAL);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.getInventory().selected = 0;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.emerald.item.ModItems.ARCENCIUM_BOW.get()));
+            player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW, 64));
+            player.teleportTo(level, stage.getX() + 0.5, stage.getY(), stage.getZ() - 2.5, 160.0F, -4.0F);
+            handsView = age > 0 ? "face_leve" : "leve";
+            pendingGui = true;
+            pendingSettle = 90;
+            return true;
+        }
+        if ("lanternes".equals(view)) {
+            var lantern = com.emerald.block.ModBlocks.ARCENCIUM_LANTERN.get().defaultBlockState();
+            BlockPos at = stage.offset(0, 0, 1);
+            level.setBlock(at.offset(1, 0, 0), lantern, 3);
+            level.setBlock(at.offset(-1, 3, 0), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+            level.setBlock(at.offset(-1, 2, 0), lantern.setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true), 3);
+            player.setGameMode(GameType.SPECTATOR);
+            player.teleportTo(level, mid.x + 0.6, mid.y + 1.7 - player.getEyeHeight(), mid.z - 2.6, 8.0F, 12.0F);
+            effectStep = t -> {
+                if (t == 69) {
+                    LOGGER.info("photos : lanternes {}", level.getBlockState(at.offset(1, 0, 0)));
+                }
+            };
+            return true;
+        }
+        boolean wide = "onde".equals(view) || "foudre".equals(view) || "curee".equals(view) || "ruee".equals(view) || "traits".equals(view)
+                || "fleches".equals(view);
+        double back = "onde".equals(view) ? 13.0 : wide ? 8.5 : 4.2;
+        double high = "onde".equals(view) ? 7.0 : wide ? 3.2 : 1.9;
+        player.setGameMode(GameType.SPECTATOR);
+        player.teleportTo(level, mid.x, mid.y + high - player.getEyeHeight(), mid.z - back, 0.0F, "onde".equals(view) ? 24.0F : wide ? 10.0F : 12.0F);
+        net.minecraft.world.phys.Vec3 right = new net.minecraft.world.phys.Vec3(-1, 0, 0);
+        if ("traits".equals(view)) {
+            effectStep = t -> {
+                if (t % 3 == 0) {
+                    com.emerald.entity.PrismaticBoltEntity bolt = new com.emerald.entity.PrismaticBoltEntity(level, player);
+                    bolt.setPos(mid.add(9.0, 0.7 + 0.75 * (t / 3 % 5), t / 3 % 2));
+                    bolt.setNote(t / 3 % 8);
+                    bolt.shoot(-1, 0, 0, 1.9F, 0.0F);
+                    level.addFreshEntity(bolt);
+                }
+            };
+            return true;
+        }
+        if ("fleches".equals(view)) {
+            effectStep = t -> {
+                if (t % 4 == 0) {
+                    int cran = t / 4 % 5 + 1;
+                    net.minecraft.world.entity.projectile.Arrow arrow = new net.minecraft.world.entity.projectile.Arrow(level, mid.x + 12.0,
+                            mid.y + 0.6 + 0.75 * cran, mid.z, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+                    arrow.shoot(-1, 0.02, 0, 2.7F, 0.0F);
+                    level.addFreshEntity(arrow);
+                    com.emerald.fx.WeaponFx.send(level, com.emerald.fx.WeaponFx.Kind.ARROW, arrow.position(), arrow.getDeltaMovement(), cran, 1.0F, arrow);
+                }
+            };
+            return true;
+        }
+        net.minecraft.world.entity.monster.Zombie dummy = new net.minecraft.world.entity.monster.Zombie(level);
+        dummy.setNoAi(true);
+        dummy.setSilent(true);
+        dummy.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
+        dummy.moveTo(mid.x, mid.y, mid.z, 150.0F, 0.0F);
+        dummy.setYHeadRot(150.0F);
+        dummy.setYBodyRot(150.0F);
+        level.addFreshEntity(dummy);
+        com.emerald.fx.WeaponFx.photoAge = age;
+        com.emerald.fx.WeaponFx.Kind kind = switch (view) {
+            case "impact" -> com.emerald.fx.WeaponFx.Kind.BOLT_HIT;
+            case "coup" -> com.emerald.fx.WeaponFx.Kind.SLASH;
+            case "gemme" -> com.emerald.fx.WeaponFx.Kind.GEM;
+            case "rage" -> com.emerald.fx.WeaponFx.Kind.RAGE;
+            case "onde" -> com.emerald.fx.WeaponFx.Kind.CONCORD;
+            case "foudre" -> com.emerald.fx.WeaponFx.Kind.THUNDER;
+            case "curee" -> com.emerald.fx.WeaponFx.Kind.CULL;
+            case "ruee" -> com.emerald.fx.WeaponFx.Kind.DASH;
+            case "eclat" -> com.emerald.fx.WeaponFx.Kind.BURST;
+            case "soin" -> com.emerald.fx.WeaponFx.Kind.HEAL;
+            case "ecran" -> com.emerald.fx.WeaponFx.Kind.WARD;
+            default -> com.emerald.fx.WeaponFx.Kind.MARK;
+        };
+        effectStep = t -> {
+            if (t != 30) {
+                return;                   // le temps que le terrain soit la
+            }
+            net.minecraft.world.phys.Vec3 body = com.emerald.fx.WeaponFx.middle(dummy);
+            net.minecraft.world.phys.Vec3 away = new net.minecraft.world.phys.Vec3(-0.75, 0.0, 0.65);
+            switch (kind) {
+                case BOLT_HIT -> com.emerald.fx.WeaponFx.send(level, kind, body.add(0, 0, -0.35), new net.minecraft.world.phys.Vec3(0.4, 0.1, -1), colour, 0.9F, null);
+                case SLASH, RAGE -> com.emerald.fx.WeaponFx.send(level, kind, body, away, colour, 1.0F, null);
+                case GEM -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), away, colour, dummy.getBbHeight(), dummy);
+                case CONCORD -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), net.minecraft.world.phys.Vec3.ZERO, 7, 10.0F, null);
+                case CULL -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), net.minecraft.world.phys.Vec3.ZERO, 5, 5.0F, null);
+                case DASH -> com.emerald.fx.WeaponFx.send(level, kind, mid.add(6.0, 1.0, 0.0), right.scale(12.0), 3, 1.0F, null);
+                case BURST -> com.emerald.fx.WeaponFx.send(level, kind, body, net.minecraft.world.phys.Vec3.ZERO, 7, 0.7F, null);
+                default -> com.emerald.fx.WeaponFx.send(level, kind, dummy.position(), net.minecraft.world.phys.Vec3.ZERO, 7, 1.0F, dummy);
+            }
+        };
+        LOGGER.info("photos : {} (effet {})", shot.name(), shot.biome().getPath());
+        return true;
+    }
+
+    /**
+     * LE SOUS-SOL DE L'AURORE (cahier §119), dans une masse de pierre batie pour l'essai. « chambre » l'ouvre
+     * et la prend depuis son entree, « retour » depuis le fond ; « filon » : ce qu'on voit en sortant de
+     * l'arche jumelle, « arrivee » : l'arche vue du filon ; « couloir », « escalier », « salle » : les
+     * passages ; « puits » : la colonne de lumiere.
+     */
+    private static boolean placeAurore(ServerLevel level, ServerPlayer player, Shot shot) {
+        String view = shot.biome().getPath();
+        String[] xz = (ORIGIN.isEmpty() ? "9000,9000" : ORIGIN).split(",");
+        BlockPos base = new BlockPos(Integer.parseInt(xz[0].trim()), 18, Integer.parseInt(xz[1].trim()));
+        if (auroreRock == null) {
+            auroreRock = base;
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-14, -14, -44), base.offset(44, 20, 62))) {
+                level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2 | 16);
+            }
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-1, 1, 42), base.offset(0, 2, 43))) {
+                level.setBlock(pos, Blocks.DIAMOND_ORE.defaultBlockState(), 2);
+            }
+        }
+        player.setGameMode(GameType.SPECTATOR);
+        handsView = null;
+        pendingSettle = 110;
+        net.minecraft.world.phys.Vec3 eye;
+        float yaw = 0.0F;
+        float pitch = 4.0F;
+        switch (view) {
+            case "chambre" -> {
+                pocket(level, base);
+                player.teleportTo(level, base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0.0F, 0.0F);
+                com.emerald.weather.WeatherEffects.guideForTest(player, base.offset(0, 1, 42));
+                LOGGER.info("photos : chambre d'Aurore ouverte {}", com.emerald.mine.AuroreChamber.open(level, player));
+                eye = Vec3.atBottomCenterOf(base).add(0.0, 1.62, 1.0);
+            }
+            case "retour" -> {
+                eye = Vec3.atBottomCenterOf(base).add(2.4, 2.2, 6.0);
+                yaw = 150.0F;
+                pitch = 14.0F;
+            }
+            case "filon", "arrivee" -> {
+                BlockPos twin = null;
+                for (BlockPos mist : com.emerald.mine.AuroreCaves.mists()) {
+                    if (twin == null || mist.getZ() > twin.getZ()) {
+                        twin = mist;
+                    }
+                }
+                if (twin == null) {
+                    return false;
+                }
+                Direction facing = level.getBlockState(twin).getValue(com.emerald.block.ArcPortalBlock.FACING);
+                Vec3 out = com.emerald.block.ArcPortals.exit(twin, facing);
+                boolean back = "arrivee".equals(view);
+                eye = out.add(back ? facing.getStepX() * 4.0 : 0.0, 1.62, back ? facing.getStepZ() * 4.0 : 0.0);
+                yaw = back ? facing.getOpposite().toYRot() : facing.toYRot();
+            }
+            case "voile" -> {
+                // l'essai du depart, avec un vrai joueur : dix tiques dedans puis dehors, rien ; une seconde, on part
+                BlockPos arch = com.emerald.mine.AuroreCaves.mists().stream().min(java.util.Comparator.comparingInt(BlockPos::getZ)).orElse(null);
+                if (arch == null) {
+                    return false;
+                }
+                Direction facing = level.getBlockState(arch).getValue(com.emerald.block.ArcPortalBlock.FACING);
+                Vec3 inside = Vec3.atBottomCenterOf(arch);
+                Vec3 front = inside.add(facing.getStepX() * 3.0, 0.0, facing.getStepZ() * 3.0);
+                player.setGameMode(GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                player.onUpdateAbilities();
+                pendingSettle = 170;
+                effectStep = t -> {
+                    switch (t) {
+                        case 20, 60 -> player.teleportTo(level, inside.x, inside.y, inside.z, facing.toYRot(), 0.0F);
+                        case 30 -> player.teleportTo(level, front.x, front.y, front.z, facing.toYRot(), 0.0F);
+                        case 55 -> LOGGER.info("voile : traverse en dix tiques, parti {} (attendu false)", player.isPassenger());
+                        case 70 -> LOGGER.info("voile : arrete depuis dix tiques, parti {} (attendu false)", player.isPassenger());
+                        case 90 -> LOGGER.info("voile : arrete depuis trente tiques, parti {} (attendu true)", player.isPassenger());
+                        case 165 -> LOGGER.info("voile : a l'arrivee, reparti {} (attendu false), a {} blocs du depart", player.isPassenger(),
+                                Math.round(player.position().distanceTo(inside)));
+                        default -> {
+                        }
+                    }
+                };
+                eye = front.add(0.0, 1.62, 0.0);
+            }
+            case "mur", "torche", "bouclier" -> {
+                // une galerie sans lumiere, le joueur debout : les mains vides, une torche, le bouclier
+                for (BlockPos pos : BlockPos.betweenClosed(base.offset(26, 0, -40), base.offset(30, 3, -28))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                player.setGameMode(GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                player.onUpdateAbilities();
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+                player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, "mur".equals(view) ? net.minecraft.world.item.ItemStack.EMPTY
+                        : new net.minecraft.world.item.ItemStack("torche".equals(view) ? net.minecraft.world.item.Items.TORCH
+                        : com.emerald.item.ModItems.ARCENCIUM_SHIELD.get()));
+                handsView = "repos";
+                pendingGui = true;
+                eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(base.offset(28, 0, -29)).add(0.0, 1.62, 0.0);
+                yaw = 180.0F;
+            }
+            case "puits" -> {
+                BlockPos floor = base.offset(28, 0, 10);
+                for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-6, 1, -6), floor.offset(6, 13, 6))) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+                com.emerald.mine.AuroreCaves.wellForTest(floor, 13);
+                eye = Vec3.atBottomCenterOf(floor).add(0.0, 3.0, -5.5);
+                pitch = -8.0F;
+            }
+            default -> {
+                int row = "couloir".equals(view) ? 0 : "escalier".equals(view) ? 1 : 2;
+                BlockPos from = base.offset(row * 20 - 4, 0, -10);
+                pocket(level, from);
+                player.teleportTo(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 180.0F, 0.0F);
+                LOGGER.info("photos : {} ouvert {}", view, com.emerald.mine.Breakthrough.open(level, player, from.north(),
+                        com.emerald.mine.Breakthrough.Shape.valueOf(view.toUpperCase(java.util.Locale.ROOT))));
+                level.setBlock(from.north(), Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(from.north().above(), Blocks.AIR.defaultBlockState(), 3);
+                eye = Vec3.atBottomCenterOf(from).add(0.0, 1.62, 0.3);
+                yaw = 180.0F;
+                pitch = row == 1 ? 25.0F : 4.0F;
+            }
+        }
+        player.teleportTo(level, eye.x, eye.y - player.getEyeHeight(), eye.z, yaw, pitch);
+        LOGGER.info("photos : {} (aurore, {})", shot.name(), view);
+        return true;
+    }
+
+    private static BlockPos auroreRock;
+
+    private static void pocket(ServerLevel level, BlockPos feet) {
+        level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(feet.above(), Blocks.AIR.defaultBlockState(), 3);
+    }
+
+    private static net.minecraft.world.item.ItemStack glowing(net.minecraft.world.item.Item item, int plus, int rank) {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
+        com.emerald.item.Upgrade.set(stack, plus);
+        com.emerald.item.GearRarity.set(stack, com.emerald.item.GearRarity.values()[rank]);
+        return stack;
     }
 
     private static boolean placeHands(ServerLevel level, ServerPlayer player, Shot shot) {
@@ -2190,6 +2597,15 @@ public final class PhotoAutomaton {
     private static boolean place(MinecraftServer server, ServerLevel level, ServerPlayer player, Shot shot) {
         if (shot.showcase()) {
             return placeShowcase(level, player, shot);
+        }
+        if (shot.glow()) {
+            return placeGlow(level, player, shot);
+        }
+        if (shot.effect()) {
+            return placeEffect(level, player, shot);
+        }
+        if (shot.aurore()) {
+            return placeAurore(level, player, shot);
         }
         if (shot.hands()) {
             return placeHands(level, player, shot);

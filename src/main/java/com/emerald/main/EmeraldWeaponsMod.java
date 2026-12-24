@@ -29,6 +29,7 @@ public class EmeraldWeaponsMod {
         modEventBus.addListener(this::addItemsToCreativeTab);
         com.emerald.effects.ModEffects.EFFECTS.register(modEventBus);
         com.emerald.particles.ModParticles.PARTICLES.register(modEventBus);
+        com.emerald.init.ModSounds.SOUNDS.register(modEventBus);
         // chez le client seulement : un serveur dedie n'a pas les classes d'affichage, et s'arretait au
         // chargement des que ModClient en nommait une
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {

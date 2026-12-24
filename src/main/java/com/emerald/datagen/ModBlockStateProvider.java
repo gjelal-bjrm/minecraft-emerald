@@ -66,26 +66,14 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .texture("layer0", glass);
 
         // --- lanterne : posee / suspendue
-        ResourceLocation lanternTex = modLoc("block/arcencium_lantern");
-        ModelFile lantern = models().withExistingParent("arcencium_lantern", mcLoc("block/template_lantern"))
-                .texture("lantern", lanternTex).renderType("cutout");
-        ModelFile hanging = models().withExistingParent("arcencium_lantern_hanging", mcLoc("block/template_hanging_lantern"))
-                .texture("lantern", lanternTex).renderType("cutout");
+        // tools/lantern_model.py ecrit les modeles, l'image et l'objet (cahier §121)
+        ModelFile lantern = models().getExistingFile(modLoc("block/arcencium_lantern"));
+        ModelFile hanging = models().getExistingFile(modLoc("block/arcencium_lantern_hanging"));
         getVariantBuilder(ModBlocks.ARCENCIUM_LANTERN.get()).forAllStatesExcept(state ->
                         ConfiguredModel.builder()
                                 .modelFile(state.getValue(LanternBlock.HANGING) ? hanging : lantern)
                                 .build(),
                 LanternBlock.WATERLOGGED);
-        // L'ICONE a sa propre texture, en seize sur seize.
-        //
-        // On pointait « layer0 » sur la texture du BLOC, qui fait seize par
-        // quarante-huit -- la lanterne y est dessinee en trois bandes que le
-        // gabarit recolle en volume. Ecrasee dans une case d'inventaire, elle
-        // donnait une barre coloree. Le jeu lui-meme ne s'y prend pas
-        // autrement : sa lanterne a une texture d'objet distincte.
-        itemModels().withExistingParent("arcencium_lantern", mcLoc("item/generated"))
-                .texture("layer0", modLoc("item/arcencium_lantern"));
-
         // --- vegetal
         // tools/plants_texture.py : chaque plante a une couche « _glow » animee, rendue emissive
         turned(ModBlocks.PRISMATIC_GRASS_BLOCK, grass(""), grass("_1"), grass("_2"));

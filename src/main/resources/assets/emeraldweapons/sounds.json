@@ -1,0 +1,98 @@
+{
+  "weapon.scepter_cast": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/scepter_cast",
+      "emeraldweapons:weapon/scepter_cast_1",
+      "emeraldweapons:weapon/scepter_cast_2",
+      "emeraldweapons:weapon/scepter_cast_3"
+    ]
+  },
+  "weapon.scepter_heavy": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/scepter_heavy"
+    ]
+  },
+  "weapon.scepter_hit": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/scepter_hit",
+      "emeraldweapons:weapon/scepter_hit_1",
+      "emeraldweapons:weapon/scepter_hit_2"
+    ]
+  },
+  "weapon.scepter_heal": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/scepter_heal"
+    ]
+  },
+  "weapon.scepter_wave": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/scepter_wave"
+    ]
+  },
+  "weapon.sword_hit": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/sword_hit",
+      "emeraldweapons:weapon/sword_hit_1",
+      "emeraldweapons:weapon/sword_hit_2"
+    ]
+  },
+  "weapon.sword_element": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/sword_element"
+    ]
+  },
+  "weapon.sword_thunder": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/sword_thunder",
+      "emeraldweapons:weapon/sword_thunder_1"
+    ]
+  },
+  "weapon.glaive_hit": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/glaive_hit",
+      "emeraldweapons:weapon/glaive_hit_1",
+      "emeraldweapons:weapon/glaive_hit_2"
+    ]
+  },
+  "weapon.glaive_cull": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/glaive_cull"
+    ]
+  },
+  "weapon.glaive_dash": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/glaive_dash"
+    ]
+  },
+  "weapon.bow_charge": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/bow_charge"
+    ]
+  },
+  "weapon.bow_release": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/bow_release",
+      "emeraldweapons:weapon/bow_release_1"
+    ]
+  },
+  "weapon.bow_burst": {
+    "subtitle": "subtitles.emeraldweapons.weapon",
+    "sounds": [
+      "emeraldweapons:weapon/bow_burst",
+      "emeraldweapons:weapon/bow_burst_1"
+    ]
+  }
+}

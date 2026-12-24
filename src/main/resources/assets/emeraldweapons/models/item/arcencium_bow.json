@@ -4,10 +4,109 @@
     "layer0": "emeraldweapons:item/arcencium_bow"
   },
   "overrides": [
-    { "predicate": { "pulling": 1 },                "model": "emeraldweapons:item/arcencium_bow_pulling_0" },
-    { "predicate": { "pulling": 1, "pull": 0.36 },  "model": "emeraldweapons:item/arcencium_bow_pulling_1" },
-    { "predicate": { "pulling": 1, "pull": 0.56 },  "model": "emeraldweapons:item/arcencium_bow_pulling_2" },
-    { "predicate": { "pulling": 1, "pull": 0.76 },  "model": "emeraldweapons:item/arcencium_bow_pulling_3" },
-    { "predicate": { "pulling": 1, "pull": 0.99 },  "model": "emeraldweapons:item/arcencium_bow_pulling_4" }
-  ]
+    {
+      "predicate": {
+        "pulling": 1
+      },
+      "model": "emeraldweapons:item/arcencium_bow_pulling_0"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.36
+      },
+      "model": "emeraldweapons:item/arcencium_bow_pulling_1"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.56
+      },
+      "model": "emeraldweapons:item/arcencium_bow_pulling_2"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.76
+      },
+      "model": "emeraldweapons:item/arcencium_bow_pulling_3"
+    },
+    {
+      "predicate": {
+        "pulling": 1,
+        "pull": 0.99
+      },
+      "model": "emeraldweapons:item/arcencium_bow_pulling_4"
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -80,
+        260,
+        -40
+      ],
+      "translation": [
+        -1,
+        -2,
+        2.5
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        -80,
+        -280,
+        40
+      ],
+      "translation": [
+        -1,
+        -2,
+        2.5
+      ],
+      "scale": [
+        1.4,
+        1.4,
+        1.4
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.82,
+        0.82,
+        0.82
+      ]
+    }
+  }
 }

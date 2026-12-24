@@ -39,11 +39,8 @@ public class Jak3ClientEvents {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        // Le trait du sceptre n'a pas de modele : sa trainee de particules EST
-        // son rendu. NoopRenderer suffit, mais il faut l'enregistrer, sinon le
-        // jeu refuse de charger l'entite.
-        event.registerEntityRenderer(Jak3Registry.PRISMATIC_BOLT.get(),
-                net.minecraft.client.renderer.entity.NoopRenderer::new);
+        // le trait du sceptre est dessine par ArcFx, apres l'eau et les nuages (cahier §120)
+        event.registerEntityRenderer(Jak3Registry.PRISMATIC_BOLT.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
 
         event.registerBlockEntityRenderer(
                 com.emerald.block.entity.ModBlockEntities.ARCENCIUM_CHEST.get(),

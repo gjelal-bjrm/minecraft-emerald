@@ -1039,6 +1039,11 @@ public final class WeatherEffects {
     /** Le filon que la boussole designe a ce joueur, ou rien. */
     private static final java.util.Map<java.util.UUID, BlockPos> guided = new java.util.HashMap<>();
 
+    /** Pour les photos et le banc : le filon que la boussole designe a ce joueur. */
+    public static void guideForTest(ServerPlayer player, BlockPos vein) {
+        guided.put(player.getUUID(), vein);
+    }
+
     @javax.annotation.Nullable
     public static BlockPos guidedVein(ServerPlayer player) {
         return guided.get(player.getUUID());

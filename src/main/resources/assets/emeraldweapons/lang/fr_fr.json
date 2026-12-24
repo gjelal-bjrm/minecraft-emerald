@@ -1,4 +1,5 @@
 {
+  "subtitles.emeraldweapons.weapon": "Une arme d'Arcencium frappe",
   "entity.emeraldweapons.jak_vehicle": "Véhicule de Haven",
   "entity.emeraldweapons.jak_vehicle.cara": "Voiture de Haven A",
   "entity.emeraldweapons.jak_vehicle.carb": "Voiture de Haven B",
@@ -621,6 +622,7 @@
   "mine.emeraldweapons.aurore.chamber.cave": "La roche s'ouvre. Une brume d'Aurore, et sa jumelle dans une grotte, à %s blocs.",
   "mine.emeraldweapons.aurore.chamber.surface": "La roche s'ouvre. Une brume d'Aurore, et sa jumelle au jour, %s blocs au-dessus.",
   "mine.emeraldweapons.aurore.recall": "Une brume de rappel s'ouvre juste à côté de vous : elle tient 45 secondes, entrez-y quand vous voulez remonter au jour.",
+  "mine.emeraldweapons.aurore.veil": "Restez une seconde dans le voile pour partir ; le traverser ne fait rien.",
   "block.emeraldweapons.golden_gate": "Porte dorée",
   "weather.emeraldweapons.vein.gate": "Porte",
   "weather.emeraldweapons.gate.opened": "Une Porte dorée s'ouvre à %s blocs : elle mène à l'atelier du village, et vous ramène.",
@@ -934,6 +936,7 @@
   "item.emeraldweapons.arcencium_shield": "Bouclier d'Arcencium",
   "item.emeraldweapons.arcencium_shield.parade": "Parade immédiate : il pare dès qu'il est levé",
   "item.emeraldweapons.arcencium_shield.riposte": "Riposte prismatique : un coup paré renvoie un cœur de dégâts et repousse (une fois par seconde)",
+  "item.emeraldweapons.arcencium_shield.lumiere": "Éclaire comme une torche quand on le tient (avec les shaders)",
   "weather.emeraldweapons.aurore.cold": "Le Grand Froid vous gagne : mettez-vous à l'abri sous un toit, sous terre ou près d'un feu.",
   "weather.emeraldweapons.aurore.cold.frozen": "Vous gelez ! Sous terre, sous un toit ou près d'un feu, vite.",
   "block.emeraldweapons.arc_portal": "Portail d'Arcencium",

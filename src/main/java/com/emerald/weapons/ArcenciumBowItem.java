@@ -2,12 +2,9 @@ package com.emerald.weapons;
 
 import com.emerald.artifact.Artifact;
 import com.emerald.artifact.Artifacts;
-import com.emerald.particles.ModParticles;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import com.emerald.fx.WeaponFx;
+import com.emerald.init.ModSounds;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -94,17 +91,6 @@ public class ArcenciumBowItem extends BowItem {
         return 1.8 + 0.72 * stage;
     }
 
-    /** Particule de la couleur du cristal atteint (bleu = flocons vanilla). */
-    public static ParticleOptions stageParticle(int stage) {
-        return switch (stage) {
-            case 1 -> ModParticles.CRYSTAL_RED.get();
-            case 2 -> ModParticles.CRYSTAL_ORANGE.get();
-            case 3 -> ParticleTypes.SNOWFLAKE;
-            case 4 -> ModParticles.CRYSTAL_PINK.get();
-            default -> ModParticles.CRYSTAL_GREEN.get();
-        };
-    }
-
     @Override
     public int getEnchantmentValue() {
         return 22;
@@ -115,7 +101,7 @@ public class ArcenciumBowItem extends BowItem {
         return true;
     }
 
-    /** Feedback de charge : carillon + particules au passage exact de chaque cran. */
+    /** Un son de charge par cran atteint ; les cercles devant l'archer sont dessines par client/ArcFx (cahier §120). */
     @Override
     public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remaining) {
         if (!(level instanceof ServerLevel server)) return;
@@ -123,16 +109,7 @@ public class ArcenciumBowItem extends BowItem {
         int stage = stageForTicks(ticks, stack);
         if (stage == 0 || ticks != ticksForStage(stage, stack)) return;
 
-        float pitch = 0.7F + 0.12F * stage;
-        server.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
-                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, pitch);
-        Vec3 p = entity.getEyePosition().add(entity.getLookAngle().scale(0.8));
-        server.sendParticles(stageParticle(stage), p.x, p.y - 0.2, p.z, 6, 0.15, 0.15, 0.15, 0.02);
-        if (stage >= MAX_STAGE) {
-            server.sendParticles(ParticleTypes.END_ROD, p.x, p.y - 0.2, p.z, 10, 0.25, 0.25, 0.25, 0.03);
-            server.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
-                    SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.7F, 1.6F);
-        }
+        WeaponFx.sound(server, entity.position(), ModSounds.BOW_CHARGE.get(), 0.55F + 0.07F * stage, 0.80F + 0.10F * stage);
     }
 
     @Override
@@ -149,14 +126,18 @@ public class ArcenciumBowItem extends BowItem {
             shootPrismatic(server, player, stack, projectiles, stage);
         }
 
-        float pitch = 1.0F / (level.getRandom().nextFloat() * 0.4F + 1.2F) + 0.08F * stage;
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, pitch);
-        if (stage >= MAX_STAGE) {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.8F, 1.4F);
+        if (level instanceof ServerLevel server) {
+            WeaponFx.sound(server, player.position(), ModSounds.BOW_RELEASE.get(), 0.7F + 0.08F * stage,
+                    0.88F + 0.05F * stage + 0.06F * level.getRandom().nextFloat());
         }
         player.awardStat(Stats.ITEM_USED.get(this));
+    }
+
+    /** La trainee de la fleche, a partir du premier cran. */
+    private static void follow(ServerLevel level, Projectile arrow, int stage) {
+        if (stage >= 1) {
+            WeaponFx.send(level, WeaponFx.Kind.ARROW, arrow.position(), arrow.getDeltaMovement(), stage, 1.0F, arrow);
+        }
     }
 
     /** Marque une fleche a infléchir : voir ArcenciumBowEvents.steerHoming. */
@@ -185,6 +166,7 @@ public class ArcenciumBowItem extends BowItem {
                     }
                     this.shootProjectile(player, shard, i, velocity, 1.0F, angle, null);
                     level.addFreshEntity(shard);
+                    follow(level, shard, stage);
                 }
                 continue;
             }
@@ -204,7 +186,14 @@ public class ArcenciumBowItem extends BowItem {
             }
             this.shootProjectile(player, projectile, i, velocity, 1.0F, 0.0F, null);
             level.addFreshEntity(projectile);
+            follow(level, projectile, stage);
         }
         bow.hurtAndBreak(1, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
+    }
+
+    /** L'usure ou la Rage changent a chaque coup : sans ceci, le jeu ressortait l'arme de la poche a chaque fois. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack before, ItemStack after, boolean slotChanged) {
+        return slotChanged || !before.is(after.getItem());
     }
 }

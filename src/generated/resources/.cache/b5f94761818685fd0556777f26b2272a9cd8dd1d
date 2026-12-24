@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-23T22:15:01.4075624	Block States: emeraldweapons
+// 1.21.1	2026-12-24T09:13:49.1027387	Block States: emeraldweapons
 eb55bd004ae02893e59a6a03081e0dd627d09be8 assets/emeraldweapons/blockstates/arcencium_bricks.json
 f65d672d9a4f7321257a1528f39d5fe96a3196d1 assets/emeraldweapons/blockstates/arcencium_brick_slab.json
 f9627c5eb1711c4a7f39a2841ad208b8f467f117 assets/emeraldweapons/blockstates/arcencium_brick_stairs.json
@@ -62,8 +62,6 @@ bcde538eea52cdf35a1668cf2d33a15a16619092 assets/emeraldweapons/models/block/arce
 a57dbbc873a011ba0e4459399c019f353b8f175e assets/emeraldweapons/models/block/arcencium_brick_wall_post.json
 6f637b63c7ea0ce8cde476ea422cfaddfa37e565 assets/emeraldweapons/models/block/arcencium_brick_wall_side.json
 918af638a3506d12aacbc1f4728312ca369a2ef3 assets/emeraldweapons/models/block/arcencium_brick_wall_side_tall.json
-ff4e69f6ac53ce410b9d0f6b0a40594c45ccbbec assets/emeraldweapons/models/block/arcencium_lantern.json
-d745732c8686ba4ea16de4abffeeb1abceb31d76 assets/emeraldweapons/models/block/arcencium_lantern_hanging.json
 c5d2ec23e1cab3c1dee1cb940f9fe15de2a43c19 assets/emeraldweapons/models/block/chiseled_arcencium.json
 0d7a4324ef7031cdd60dfca0d5c5c4f3943ec76b assets/emeraldweapons/models/block/chiseled_arcencium_1.json
 64ac69bc2be18cf96ab6e4c153d616d577a33404 assets/emeraldweapons/models/block/chiseled_arcencium_2.json
@@ -179,7 +177,6 @@ a1f37bf8ad6fe9462c2375572742d15d40e92769 assets/emeraldweapons/models/block/vein
 5a405fca831dc24282fc1833ab88ea2b5536ca79 assets/emeraldweapons/models/item/arcencium_brick_slab.json
 aa8bf1db2079312716ca0b87979673d9e0fc90a7 assets/emeraldweapons/models/item/arcencium_brick_stairs.json
 794814864aa1e85fc0ef879f2f807f5409a31412 assets/emeraldweapons/models/item/arcencium_brick_wall.json
-32b329d17b80daf96fbf693cdddf21b1f2c0d9f7 assets/emeraldweapons/models/item/arcencium_lantern.json
 139bd11cb2139fd91b62efcb8c9c633f7531d807 assets/emeraldweapons/models/item/chiseled_arcencium.json
 75ffa68cc7210548d7590564f7f4482edec23ff6 assets/emeraldweapons/models/item/corrupted_bricks.json
 f50dc1dde80796b5ba0dd5c90cb45de1dad4f1a9 assets/emeraldweapons/models/item/corrupted_brick_slab.json

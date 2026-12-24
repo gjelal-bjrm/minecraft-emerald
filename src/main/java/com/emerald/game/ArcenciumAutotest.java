@@ -138,6 +138,8 @@ public final class ArcenciumAutotest {
             cold(level, spawn);
             battue(level, spawn);
             arches(level, spawn);
+        passages(level, spawn);
+        weaponEffects(level, spawn);
             opening(level);
             eclipse(level, spawn);
             bestiary(level);
@@ -1757,6 +1759,114 @@ public final class ArcenciumAutotest {
                         + " a deux blocs, et s'en va a la fin de son temps",
                 arch && cleared && recall.distSqr(tunnel) <= 9.0,
                 "arche " + recall + " (" + arch + "), retiree " + cleared);
+    }
+
+    // ================================================================ 8. les passages, les effets d'armes
+
+    /** Les passages de l'Aurore (cahier §119), quarante fois : ils s'ouvrent, et la suite ne fait rien tomber. */
+    private static void passages(ServerLevel level, BlockPos spawn) {
+        line("--- les passages de l'Aurore : couloir, escalier, cheminee, salle");
+        BlockPos rock = new BlockPos(spawn.getX() + 90, level.getMinBuildHeight() + 36, spawn.getZ() - 90);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        FakePlayer digger = fake(level, "passages", rock);
+        int opened = 0;
+        int narrow = 0;
+        String crash = null;
+        for (int run = 0; run < 40 && crash == null; run++) {
+            for (BlockPos pos : BlockPos.betweenClosed(rock.offset(-22, -14, -22), rock.offset(22, 14, 22))) {
+                if (level.getBlockState(pos) != stone) {
+                    level.setBlock(pos, stone, 18);
+                }
+            }
+            level.setBlock(rock, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+            level.setBlock(rock.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+            digger.setYRot(90.0F * (run / 4 % 4));
+            net.minecraft.core.Direction ahead = digger.getDirection();
+            var shape = com.emerald.mine.Breakthrough.Shape.values()[run % 4];
+            if (!com.emerald.mine.Breakthrough.open(level, digger, rock.relative(ahead), shape)) {
+                continue;
+            }
+            opened++;
+            try {
+                for (int t = 0; t < 120; t++) {
+                    com.emerald.mine.Breakthrough.onLevelTick(
+                            new net.neoforged.neoforge.event.tick.LevelTickEvent.Post(() -> true, level));
+                }
+            } catch (RuntimeException e) {
+                crash = shape + " : " + e;
+            }
+            if (shape == com.emerald.mine.Breakthrough.Shape.COULOIR) {
+                BlockPos in = rock.relative(ahead, 4);
+                for (int w = -1; w <= 1; w++) {
+                    if (!level.getBlockState(in.relative(ahead.getClockWise(), w)).getCollisionShape(level, in).isEmpty()) {
+                        narrow++;
+                    }
+                }
+            }
+        }
+        check("quarante passages s'ouvrent sans rien faire tomber (une Poche peut naitre au bout)",
+                opened == 40 && crash == null, opened + " ouverts, " + (crash == null ? "aucune erreur" : crash));
+        check("le couloir fait trois blocs de large", narrow == 0, narrow + " blocs dans le passage");
+    }
+
+    /** Les effets d'armes (cahier §120) : la gamme du sceptre, et tous les coups d'epee, de glaive et d'arc. */
+    private static void weaponEffects(ServerLevel level, BlockPos spawn) {
+        line("--- les effets d'armes : une couleur par tir, aucun coup ne tombe en erreur");
+        BlockPos feet = new BlockPos(spawn.getX(), 200, spawn.getZ() + 24);
+        FakePlayer hero = fake(level, "effets", feet);
+        var scepter = new net.minecraft.world.item.ItemStack(com.emerald.item.ModItems.ARCENCIUM_SCEPTER.get());
+        hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, scepter);
+        List<Integer> notes = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            hero.getPersistentData().remove("ArcenciumLastBolt");
+            com.emerald.weapons.ArcenciumScepterItem.tryFire(hero, scepter);
+            for (var bolt : level.getEntitiesOfClass(com.emerald.entity.PrismaticBoltEntity.class, new net.minecraft.world.phys.AABB(feet).inflate(8))) {
+                notes.add(bolt.note());
+                bolt.discard();
+            }
+        }
+        check("le sceptre change de couleur a chaque tir, l'arc-en-ciel au huitieme",
+                notes.equals(List.of(0, 1, 2, 3, 4, 5, 6, 7, 0)), notes.toString());
+        String crash = null;
+        int hits = 0;
+        try {
+            for (var weapon : List.of(com.emerald.item.ModItems.EMERALD_SWORD.get(), com.emerald.item.ModItems.ARCENCIUM_GLAIVE.get())) {
+                var stack = new net.minecraft.world.item.ItemStack(weapon);
+                hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                for (int i = 0; i < 300; i++) {
+                    Zombie foe = zombie(level, feet.south(2), 180.0F);
+                    level.addFreshEntity(foe);
+                    weapon.hurtEnemy(stack, foe, hero);
+                    foe.discard();
+                    hits++;
+                }
+                weapon.use(level, hero, net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+            for (int i = 0; i < 60; i++) {
+                Zombie foe = zombie(level, feet.south(3), 180.0F);
+                Zombie near = zombie(level, feet.south(5), 180.0F);
+                level.addFreshEntity(foe);
+                level.addFreshEntity(near);
+                var arrow = EntityType.ARROW.create(level);
+                arrow.setOwner(hero);
+                arrow.setPos(foe.position().add(0, 1, 0));
+                arrow.setDeltaMovement(0, 0, 2);
+                arrow.getPersistentData().putInt(com.emerald.weapons.ArcenciumBowItem.TAG_STAGE, 5);
+                com.emerald.weapons.ArcenciumBowEvents.onProjectileImpact(new net.neoforged.neoforge.event.entity.ProjectileImpactEvent(
+                        arrow, new net.minecraft.world.phys.EntityHitResult(foe)));
+                foe.discard();
+                near.discard();
+                hits++;
+            }
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, scepter);
+            scepter.getItem().use(level, hero, net.minecraft.world.InteractionHand.MAIN_HAND);
+        } catch (RuntimeException e) {
+            crash = e + " " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "");
+        }
+        check("six cent soixante coups d'epee, de glaive et de fleches : tous leurs effets passent",
+                crash == null && hits == 660, hits + " coups, " + (crash == null ? "aucune erreur" : crash));
+        check("le bouclier tenu en main eclaire comme une torche (14)",
+                com.emerald.item.ArcenciumShieldItem.HELD_LIGHT == 14, "" + com.emerald.item.ArcenciumShieldItem.HELD_LIGHT);
     }
 
     /** Un etabli a quatre blocs ou moins (la regle de la porte du village). */

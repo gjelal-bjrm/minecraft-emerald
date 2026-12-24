@@ -42,11 +42,15 @@ import java.util.UUID;
  * soi un passage s'ouvre BLOC PAR BLOC, en s'eloignant -- on voit la fissure
  * courir, on ne recoit pas un trou. Quatre formes :
  *
- *   le Couloir    1x2, 6 a 14 blocs droit devant      -> avancer vite
- *   l'Escalier    descend d'un bloc par bloc, 5 a 10   -> descendre sans sauter
+ *   le Couloir    3x3, 6 a 14 blocs droit devant      -> avancer vite
+ *   l'Escalier    trois de large, de vraies marches    -> descendre et remonter sans sauter
  *   la Cheminee   2x2 sur 6 a 12 blocs, qui tombe dans une chambre a l'eau,
  *                 d'ou repart un couloir              -> descendre d'un coup
- *   la Salle      5x4x5                                -> respirer, poser une base
+ *   la Salle      une geode de onze blocs (Geode)     -> respirer, poser une base
+ *
+ * LARGES (24 dec., cahier §119) : un bloc sur deux et sans lumiere, « dans des petites zones, pas
+ * pratique ». Ils ont trois blocs de large et du lichen qui eclaire ; la ou la roche manque, on
+ * retombe sur les anciennes tailles.
  *
  * « CA CASSE DES FILONS » : la percee suit une faille, et les minerais qu'elle
  * croise restent dans ses parois, exposes -- plus deux a quatre qu'elle y
@@ -140,11 +144,24 @@ public final class Breakthrough {
      */
     public static boolean open(ServerLevel level, ServerPlayer player, BlockPos from, Shape shape) {
         Direction facing = player.getDirection();
-        Plan plan = plan(level, from, facing, shape);
+        // le passage part du sol du mineur, meme s'il a casse le bloc a hauteur de ses yeux
+        BlockPos start = from.getY() == player.blockPosition().getY() + 1 ? from.below() : from;
+        Plan plan = shape == Shape.SALLE ? geode(level, start, facing) : wide(level, start, facing, shape);
+        if (plan == null) {
+            plan = plan(level, from, facing, shape);
+        }
         if (plan == null) {
             return false;
         }
-        digs.add(new Dig(level, plan.slices, plan.water, facing, carved -> finishBreakthrough(level, carved, facing)));
+        Plan chosen = plan;
+        digs.add(new Dig(level, plan.slices, plan.water, facing, carved -> {
+            if (chosen.room != null) {
+                Geode.dress(level, chosen.room, 3, 0);
+            } else if (chosen.wide) {
+                furnish(level, carved, chosen.steps, facing);
+            }
+            finishBreakthrough(level, carved, facing);
+        }));
         // LE CRAQUEMENT, puis le grondement : on entend la roche ceder avant de
         // la voir s'ouvrir
         level.playSound(null, from, SoundEvents.DEEPSLATE_BREAK, SoundSource.BLOCKS, 1.2F, 0.6F);
@@ -160,7 +177,90 @@ public final class Breakthrough {
 
     // ---------------------------------------------------------------- le plan
 
-    private record Plan(ArrayDeque<List<BlockPos>> slices, List<BlockPos> water) {
+    private record Plan(ArrayDeque<List<BlockPos>> slices, List<BlockPos> water, boolean wide, List<BlockPos> steps,
+                        @Nullable Geode.Room room) {
+    }
+
+    /** Le Couloir et l'Escalier, trois blocs de large ; null si la roche manque, ou pour une autre forme. */
+    @Nullable
+    private static Plan wide(ServerLevel level, BlockPos from, Direction facing, Shape shape) {
+        if (shape != Shape.COULOIR && shape != Shape.ESCALIER) {
+            return null;
+        }
+        RandomSource random = level.random;
+        Direction right = facing.getClockWise();
+        boolean down = shape == Shape.ESCALIER;
+        int length = down ? 6 + random.nextInt(6) : 7 + random.nextInt(8);
+        ArrayDeque<List<BlockPos>> slices = new ArrayDeque<>();
+        List<BlockPos> footprint = new ArrayList<>();
+        List<BlockPos> steps = new ArrayList<>();
+        // deux blocs de palier au bout de l'escalier
+        for (int i = 0; i <= length + (down ? 2 : 0); i++) {
+            int drop = down ? Math.min(i, length) : 0;
+            List<BlockPos> slice = new ArrayList<>();
+            for (int w = -1; w <= 1; w++) {
+                BlockPos foot = from.relative(facing, i).relative(right, w).below(drop);
+                for (int h = 0; h < (down ? 4 : 3); h++) {
+                    // la voute est irreguliere : ses coins manquent une fois sur deux
+                    if (w != 0 && h == (down ? 3 : 2) && random.nextBoolean()) {
+                        continue;
+                    }
+                    slice.add(foot.above(h));
+                }
+                if (down && i > 0 && i <= length) {
+                    steps.add(foot);
+                }
+            }
+            slices.add(slice);
+            footprint.addAll(slice);
+        }
+        return clear(level, footprint) ? new Plan(slices, List.of(), true, steps, null) : null;
+    }
+
+    /** La Salle : une geode, son entree dans l'axe du regard. */
+    @Nullable
+    private static Plan geode(ServerLevel level, BlockPos from, Direction facing) {
+        for (int radius = 5; radius >= 4; radius--) {
+            Geode.Room room = Geode.plan(from.relative(facing, radius), facing, radius, radius + 1, level.random);
+            if (!Geode.fits(level, room.cells())) {
+                continue;
+            }
+            java.util.TreeMap<Integer, List<BlockPos>> byDepth = new java.util.TreeMap<>();
+            for (BlockPos pos : room.cells()) {
+                byDepth.computeIfAbsent((pos.getX() - from.getX()) * facing.getStepX()
+                        + (pos.getZ() - from.getZ()) * facing.getStepZ(), k -> new ArrayList<>()).add(pos);
+            }
+            return new Plan(new ArrayDeque<>(byDepth.values()), List.of(), true, List.of(), room);
+        }
+        return null;
+    }
+
+    /** Les marches de l'escalier, et du lichen lumineux sur les parois, tous les quatre blocs environ. */
+    private static void furnish(ServerLevel level, Set<BlockPos> carved, List<BlockPos> steps, Direction facing) {
+        for (BlockPos pos : steps) {
+            if (level.getBlockState(pos).isAir() && Underground.natural(level.getBlockState(pos.below()))) {
+                level.setBlock(pos, (pos.getY() < 0 ? Blocks.COBBLED_DEEPSLATE_STAIRS : Blocks.STONE_STAIRS).defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.StairBlock.FACING, facing.getOpposite()), 3);
+            }
+        }
+        List<BlockPos> lights = new ArrayList<>();
+        List<BlockPos> cells = new ArrayList<>(carved);
+        Collections.shuffle(cells, new java.util.Random(level.random.nextLong()));
+        for (BlockPos pos : cells) {
+            if (!level.getBlockState(pos).isAir() || !carved.contains(pos.below())
+                    || lights.stream().anyMatch(l -> l.distSqr(pos) < 14.0)) {
+                continue;
+            }
+            for (Direction side : new Direction[]{facing.getClockWise(), facing.getCounterClockWise()}) {
+                BlockPos wall = pos.relative(side);
+                if (level.getBlockState(wall).isFaceSturdy(level, wall, side.getOpposite())) {
+                    level.setBlock(pos, Blocks.GLOW_LICHEN.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(side), true), 3);
+                    lights.add(pos);
+                    break;
+                }
+            }
+        }
     }
 
     /**
@@ -277,7 +377,7 @@ public final class Breakthrough {
         // LA VERIFICATION, avant le premier bloc
         List<BlockPos> footprint = new ArrayList<>();
         slices.forEach(footprint::addAll);
-        return clear(level, footprint) ? new Plan(slices, water) : null;
+        return clear(level, footprint) ? new Plan(slices, water, false, List.of(), null) : null;
     }
 
     // ------------------------------------------------------------ le chantier
@@ -288,9 +388,9 @@ public final class Breakthrough {
                 || !level.dimension().equals(Level.OVERWORLD)) {
             return;
         }
-        var it = digs.iterator();
-        while (it.hasNext()) {
-            Dig dig = it.next();
+        // SUR UNE COPIE : la fin d'un chantier peut en ouvrir un autre (la faille qui debouche sur une
+        // Poche), et la liste changeait sous l'iterateur -- le serveur tombait (24 dec., rapport 08:41)
+        for (Dig dig : List.copyOf(digs)) {
             if (dig.level != level) {
                 continue;
             }
@@ -299,8 +399,8 @@ public final class Breakthrough {
                 carve(dig, slice);
                 continue;
             }
+            digs.remove(dig);
             finish(dig);
-            it.remove();
         }
     }
 

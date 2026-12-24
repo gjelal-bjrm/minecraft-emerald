@@ -40,6 +40,12 @@ public class AuroreLightBlock extends Block {
         super(properties);
     }
 
+    /** Une seule colonne de lumiere : les faces entre deux blocs dessinaient des etages. */
+    @Override
+    protected boolean skipRendering(BlockState state, BlockState next, net.minecraft.core.Direction side) {
+        return next.is(this) || super.skipRendering(state, next, side);
+    }
+
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                            CollisionContext context) {

@@ -50,7 +50,7 @@ Ce mod enrichit l'expérience de jeu de fin de partie avec un matériau rare à 
 - **Marque Prismatique** (`prismatic_mark`, 8 s, + Glowing) posée par la Flèche Prismatique : les procs de l'épée sur une cible marquée sont doublés (`EmeraldWindblade.procMultiplier`)
 - Impacts gérés par `ArcenciumBowEvents` via `ProjectileImpactEvent` (stade stocké dans les persistent data de la flèche, pas d'entité custom)
 - Client : `ArcenciumBowClient` enregistre les prédicats `pull` (normalisé sur 50 ticks) / `pulling` ; le modèle a **5 overrides** de tension (un par cristal) au lieu des 3 vanilla
-- Textures générées par `tools/bow_designer.py --install` : repos + 5 états de tension, chacun animé 12 frames (corde prismatique, pulsation, particules)
+- Textures générées par `tools/bow_model.py` : repos + 5 états de tension, chacun animé 12 frames (corde prismatique, pulsation, particules)
 
 ### Palette du village d'Arcencium (47 blocs)
 Règle directrice : ~85 % de matière sourde, ~15 % d'accents colorés. Tout est enregistré dans `ModBlocks.VILLAGE_BLOCKS` (onglet créatif « Arcencium Blocks »), blockstates/modèles/loot tables/recettes/tags générés par datagen.

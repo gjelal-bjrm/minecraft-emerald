@@ -63,6 +63,10 @@ public class ModNetwork {
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.WeatherFxClient.accept(payload)));
 
+        registrar.playToClient(WeaponFxPayload.TYPE, WeaponFxPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.emerald.client.ArcFx.accept(payload)));
+
         registrar.playToClient(StormStrikePayload.TYPE, StormStrikePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.emerald.client.StormArcRenderer.accept(payload)));

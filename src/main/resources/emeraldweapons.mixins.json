@@ -8,6 +8,8 @@
   ],
   "client": [
     "CameraMixin",
+    "HumanoidModelMixin",
+    "ItemRendererMixin",
     "MobEffectInstanceMixin"
   ],
   "injectors": {

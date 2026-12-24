@@ -28,15 +28,16 @@ import java.util.WeakHashMap;
  * materiau [...] ne rends pas le bouclier trop puissant avec son pouvoir, rends-le juste
  * bien pour qu'on puisse le preferer au bouclier de base. »
  *
- * Le metal noir aux fissures d'arc-en-ciel de l'armure, sur la silhouette du bouclier du
- * jeu (tools/shield_texture.py). Trois choses de plus que le bouclier de bois, aucune
- * ecrasante :
+ * Un ecu en relief, or et acier sombre, une gemme et un trait d'arc-en-ciel (tools/shield_model.py,
+ * refait le 24 dec., cahier §118). Quatre choses de plus que le bouclier de bois, aucune ecrasante :
  *
  *   - LA PARADE IMMEDIATE : le bouclier du jeu ne pare qu'un quart de seconde apres
  *     avoir ete leve (ShieldItem.EFFECTIVE_BLOCK_DELAY) ; celui-ci pare des qu'il est
  *     leve. On relève au dernier moment, et ca passe ;
  *   - LA RIPOSTE PRISMATIQUE : un coup de melee pare renvoie un eclat a l'assaillant --
  *     un coeur de degats et une poussee -- au plus une fois par seconde ;
+ *   - IL ECLAIRE COMME UNE TORCHE en main, pour qu'on puisse le garder en minant
+ *     ({@link #getLightEmission}) ;
  *   - DEUX FOIS PLUS SOLIDE (672 contre 336), et il se repare a l'Arcencium.
  *
  * La hache le desarme comme n'importe quel bouclier.
@@ -54,6 +55,9 @@ public class ArcenciumShieldItem extends ShieldItem {
     /** Au-dela, ce n'est pas un coup de melee : pas de riposte. */
     private static final double RIPOSTE_REACH = 5.0;
 
+    /** La lumiere en main : celle d'une torche. */
+    public static final int HELD_LIGHT = 14;
+
     /** La derniere riposte de chaque porteur (tique du monde). */
     private static final Map<UUID, Long> LAST_RIPOSTE = new WeakHashMap<>();
 
@@ -70,6 +74,17 @@ public class ArcenciumShieldItem extends ShieldItem {
         return this.getDescriptionId();                 // pas de variante de couleur de banniere
     }
 
+    /**
+     * LA LUMIERE EN MAIN (24 dec., cahier §118). « Quand je mine, je prefere porter des torches [...] que le
+     * bouclier eclaire aussi. » Aucun mod de lumiere dynamique dans le profil : c'est Iris qui dit aux
+     * shaders ce que l'objet tenu eclaire. Il ajoute a chaque Item son IrisItemLightProvider, dont voici la
+     * methode, au nom et a la signature pres : sans Iris, elle ne sert a personne et ne gene personne.
+     */
+    @SuppressWarnings("unused")
+    public int getLightEmission(net.minecraft.world.entity.player.Player player, ItemStack stack) {
+        return HELD_LIGHT;
+    }
+
     @Override
     public boolean isValidRepairItem(ItemStack toRepair, ItemStack repair) {
         return repair.is(ModItems.ARCENCIUM_INGOT.get());
@@ -79,6 +94,7 @@ public class ArcenciumShieldItem extends ShieldItem {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.emeraldweapons.arcencium_shield.parade").withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("item.emeraldweapons.arcencium_shield.riposte").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("item.emeraldweapons.arcencium_shield.lumiere").withStyle(ChatFormatting.YELLOW));
     }
 
     // ================================================================ la parade immediate

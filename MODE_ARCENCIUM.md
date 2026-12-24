@@ -7394,7 +7394,7 @@ coffre (12 sept.) etaient ecrits a la main dans les tables : le generateur les p
 JSON (les boites de `ShieldModel` retournees comme le fait `scale(1, -1, -1)`, et les
 transformations d'affichage de `item/shield.json`), une texture de l'atlas des objets qui
 s'anime -- la matiere de l'armure (`refs/arcencium_material_ref.png`), fissures qui
-tournent, gemme prismatique au centre (`tools/shield_texture.py`). Recette : `A F A / A S A
+tournent, gemme prismatique au centre (refait au §118). Recette : `A F A / A S A
 / . A .` (cinq lingots, une fibre de Prisme, un bouclier ordinaire). Trois choses de plus
 que le bouclier de bois, aucune ecrasante :
 
@@ -10564,3 +10564,86 @@ douze : mods absents du banc). Photos : `nom@meteo:<meteo>`, et les suffixes `_2
 
 **A juger en jeu.** Les sons, le choc de gravite vu de face et la brume de la Battue (peu visible en
 photo) ne sont pas verifies a l'image.
+
+---
+
+## 116. Les ameliorations +1 a +10, en lumiere *(24 dec. 2026)*
+
+**Ce que le joueur a dit.** Une premiere refonte, opaque et mate, a ete rejetee : « c'etait mieux avant ».
+Moins voir l'effet le jour est accepte ; les petits carres, qui comptaient le niveau, ne plaisent pas.
+
+- Toujours en pleine lumiere. L'effet s'ajoute a l'arme, il ne la recouvre pas et ne la gonfle pas.
+- Chaque niveau a sa couleur : trois bleus (+1 a +3), trois violets (+4 a +6), trois ors (+7 a +9), un rose
+  prismatique (+10). Les carres ont disparu.
+- `item/UpgradeGlow` (regles), `client/WeaponGlow` (armes, bouclier), `client/UpgradeArmorLayer` (armures).
+- Sur la lame, l'effet n'ecrit pas la profondeur : sinon on voyait le paysage au travers.
+
+## 117. La pointe de l'epee *(24 dec. 2026)*
+
+La pointe arrondie est redessinee en pointe taillee (`tools/sword_tip.py`). Le reste de l'epee est intact.
+
+## 118. Le bouclier, refait, et qui eclaire *(24 dec. 2026)*
+
+- Modele et texture sortent de `tools/shield_model.py` : ecu en relief, cadre d'or, acier sombre, une rainure
+  arc-en-ciel et une gemme. Le dos, que le porteur voit en permanence, a le meme cadre et la meme rainure.
+- **Il eclaire comme une torche tenue en main** (`HELD_LIGHT = 14`). C'est Iris qui porte la lumiere des objets
+  en main : sans shaders, une torche en main n'eclaire pas, et le bouclier non plus.
+
+## 119. L'Aurore sous terre : des salles, et un voile ou l'on s'arrete *(24 dec. 2026)*
+
+- **Les salles** (`mine/Geode`) sont des geodes arrondies de dix a treize blocs, avec herbe prismatique,
+  fleurs, lanternes et minerais. L'arche est dans une niche au fond : elle ne barre plus le passage.
+- **Les passages** : trois blocs de large, un vrai escalier, des lichens lumineux.
+- **Le voile n'emporte que si l'on s'y arrete une seconde** (`DWELL`), sans miner ni s'accroupir. Le traverser
+  ne fait rien, et l'on ne repart pas en arrivant.
+- **Plantage repare**, present depuis le 5 sept. : un passage qui debouchait sur une Poche (une fois sur six)
+  modifiait la liste des chantiers pendant sa lecture, et le jeu tombait.
+
+## 120. Les effets des armes *(24 dec. 2026)*
+
+**Demande du joueur** (carte blanche) : les tirs du sceptre sont « basiques et moches » ; plus beaux, plus
+magiques, une couleur differente a chaque tir, un clic droit mieux anime, des sons ; puis toutes les armes.
+
+**Le principe.** Le serveur dit ce qui s'est passe (`fx/WeaponFx`, un paquet), le client le dessine
+(`client/ArcFx`, `client/FxPen`). Plus de poussiere ni d'eclair blanc du jeu. Les dessins sortent de
+`tools/weapon_fx.py`, les sons de `tools/weapon_sounds.py` : rien ne vient d'ailleurs.
+
+| Arme | Ce qu'on voit | Ce qu'on entend |
+|---|---|---|
+| Sceptre, tir | un cristal dans son sceau, rubans en helice ; sept couleurs, le huitieme arc-en-ciel | une detonation seche ; le huitieme, plus lourde |
+| Sceptre, clic droit | un sceau au sol, un cristal par couleur, un rideau d'aurore qui balaie le cercle | une aspiration, puis un souffle grave |
+| Epee | un croissant de la couleur suivante a chaque coup ; une forme par effet (flammes, ondes, soleil, serpents, cristaux) ; la foudre arc-en-ciel | l'air fendu, l'acier, le tonnerre |
+| Glaive | un croissant plus large et plus rouge a chaque cran de Rage ; trois lames pour la Curee ; un sillage pour la Ruee | plus grave et plus lourd |
+| Arc | un cercle par cran devant l'archer ; une trainee en helice ; un eclatement en cristaux | la tension, la corde, l'explosion |
+
+**Des bruits d'arme, pas de musique.** La premiere version jouait une gamme : « il s'agit d'une arme, pas d'un
+instrument ». Tout est refait en bruit filtre (claquement, decharge, choc grave), a hauteur tiree au sort a
+six pour cent pres. Jamais de note tenue.
+
+**Le geste du sceptre** (`client/ScepterGesture`, `mixin/HumanoidModelMixin`). Il restait statique : chaque tir
+l'usait, et le jeu le « ressortait de la poche » par-dessus son balancement (`shouldCauseReequipAnimation`,
+corrige sur les quatre armes). Il se cabre, fouette vers l'avant et revient ; pour l'onde, il se leve puis
+s'abat. Un tir repart de la pose du precedent ; les autres joueurs voient le bras bouger.
+
+**L'ordre du dessin.** Trois passes apres les particules : cristaux pleins, traits, lumiere. Dessines avant
+l'eau, les effets y percaient des trous sombres. Pres de l'oeil, tout s'efface (`FxPen.clear`).
+
+**L'arc bande** ne montre a l'archer qu'un cercle fin, vide au milieu, et un cristal par cran : les cinq
+sceaux empiles cachaient la cible. Les autres joueurs les voient toujours.
+
+**Rien ne change aux degats, aux soins ni aux delais.**
+
+## 121. La lanterne *(24 dec. 2026)*
+
+« Coupee a la moitie, avec du vide au milieu. » L'image de la lanterne du jeu empile trois images d'animation
+de 16 x 16 ; l'ancien outil les prenait pour un corps, une chaine et un dessus, et chaque face etait lue trois
+fois trop bas. `tools/lantern_model.py` ecrit maintenant son propre modele : socle et toit d'acier cercles
+d'or, quatre montants, un cristal arc-en-ciel en pleine lumiere, une vraie chaine.
+
+## 122. L'arc, refait *(24 dec. 2026)*
+
+« Petit, et beaucoup moins bien fait que les autres. » `tools/bow_model.py` : deux lames d'emeraude taillee
+(l'epee), or ouvrage (le glaive), gemmes (le sceptre). 48 pixels au lieu de 32, affiche une fois et demie plus
+grand vu de dehors. Bande, il plie, et ses cinq gemmes s'allument une a une, chacune de la couleur de son cran.
+
+Banc du 24 dec. : 84 OK, 1 KO connu (bestiaire de l'Eclipse, mods absents du serveur d'essai).

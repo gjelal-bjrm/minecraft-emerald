@@ -1,10 +1,9 @@
 package com.emerald.weapons;
 
 import com.emerald.entity.PrismaticBoltEntity;
-import com.emerald.particles.ModParticles;
+import com.emerald.fx.WeaponFx;
+import com.emerald.init.ModSounds;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -75,6 +74,21 @@ public class ArcenciumScepterItem extends Item {
     private static final String TAG_LAST_BOLT = "ArcenciumLastBolt";
     private static final String TAG_FATIGUE = "ArcenciumFatigue";
 
+    // --- les couleurs (cahier §120) : une par tir, sans effet sur les degats
+    private static final String TAG_NOTE = "ArcenciumNote";
+
+    /** Jamais deux fois tout a fait le meme bruit : six pour cent de part et d'autre. */
+    public static float vary(Level level) {
+        return 0.94F + 0.12F * level.random.nextFloat();
+    }
+
+    /** De l'axe du regard vers la tete du sceptre : un peu a droite, un peu plus bas. */
+    public static Vec3 toHand(Vec3 look) {
+        Vec3 flat = new Vec3(-look.z, 0.0, look.x);
+        Vec3 right = flat.lengthSqr() < 1.0e-6 ? Vec3.ZERO : flat.normalize();
+        return right.scale(0.34).add(0.0, -0.20, 0.0);
+    }
+
     public ArcenciumScepterItem(Properties properties) {
         super(properties);
     }
@@ -93,7 +107,7 @@ public class ArcenciumScepterItem extends Item {
         }
         player.getCooldowns().addCooldown(this, WAVE_COOLDOWN);
         player.awardStat(net.minecraft.stats.Stats.ITEM_USED.get(this));
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResultHolder.consume(stack);      // pas de balancement : le geste vient avec l'onde
     }
 
     /**
@@ -102,11 +116,8 @@ public class ArcenciumScepterItem extends Item {
      * Le recul est ce qui compte vraiment : il cree l'ouverture dont l'epeiste
      * a besoin. Les buffs ne font que prolonger cette ouverture.
      *
-     * L'onde se voit en trois temps, sans quoi le geste ne se ressent pas :
-     * un anneau qui s'ecarte reellement (particules lancees vers l'exterieur,
-     * pas posees en cercle fixe), un dome au-dessus du lanceur, et surtout une
-     * colonne montante sur CHAQUE allie protege -- c'est elle qui rend le
-     * soutien lisible pour toute l'equipe.
+     * Le sceau, le rideau et les cristaux sont dessines par client/ArcFx (cahier §120) ; un ecran
+     * d'aurore sur CHAQUE allie protege rend le soutien lisible pour toute l'equipe.
      */
     private void concordWave(Level level, Player caster, ItemStack stack) {
         // L'ONDE PROLONGEE elargit le cercle ET allonge les effets. Les deux
@@ -130,8 +141,8 @@ public class ArcenciumScepterItem extends Item {
                 ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, regen, 1));
                 ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, armour, 0));
                 allies++;
-                if (server != null) {
-                    shieldColumn(server, ally);
+                if (server != null && ally != caster) {
+                    WeaponFx.send(server, WeaponFx.Kind.WARD, ally.position(), Vec3.ZERO, WeaponFx.RAINBOW, 1.0F, ally);
                 }
             } else if (entity instanceof Mob mob) {
                 Vec3 away = mob.position().subtract(caster.position()).normalize();
@@ -139,78 +150,19 @@ public class ArcenciumScepterItem extends Item {
                 mob.push(0.0, 0.35, 0.0);          // un peu de souleve : le recul se voit
                 mob.hurtMarked = true;
                 if (server != null) {
-                    server.sendParticles(ModParticles.PRISM_MOTE.get(),
-                            mob.getX(), mob.getY() + mob.getBbHeight() * 0.5, mob.getZ(),
-                            6, 0.2, 0.3, 0.2, 0.06);
+                    WeaponFx.send(server, WeaponFx.Kind.BOLT_HIT, WeaponFx.middle(mob), away.scale(-1.0),
+                            level.random.nextInt(WeaponFx.RAINBOW), 0.8F, null);
                 }
             }
         }
 
-        playWaveSound(level, caster);
         if (server != null) {
-            expandingRing(server, caster);
-            dome(server, caster);
-            if (allies > 0) {
-                // une note de plus par allie protege : on entend qu'on a couvert du monde
-                level.playSound(null, caster.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
-                        SoundSource.PLAYERS, 0.9F, 1.0F + Math.min(0.5F, 0.1F * allies));
+            WeaponFx.send(server, WeaponFx.Kind.CONCORD, caster.position(), Vec3.ZERO, WeaponFx.RAINBOW, (float) radius, caster);
+            WeaponFx.sound(server, caster.position(), ModSounds.SCEPTER_WAVE.get(), 1.0F, 1.0F);
+            if (allies > 1) {
+                WeaponFx.sound(server, caster.position(), ModSounds.SCEPTER_HEAL.get(), 0.7F, 1.0F);
             }
         }
-    }
-
-    /**
-     * Trois couches sonores : la detonation qui porte, le corps cristallin, et
-     * le scintillement magique. Un seul echantillon vanilla sonne toujours
-     * comme un bruit de bloc -- c'est l'empilement qui fait la competence.
-     */
-    private static void playWaveSound(Level level, Player caster) {
-        var pos = caster.blockPosition();
-        level.playSound(null, pos, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.45F, 1.9F);
-        level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.3F, 0.9F);
-        level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.7F, 1.7F);
-    }
-
-    /** Anneau reellement en expansion : la vitesse est dans les particules. */
-    private static void expandingRing(ServerLevel server, Player caster) {
-        for (int i = 0; i < 120; i++) {
-            double a = i / 120.0 * Math.PI * 2;
-            double dx = Math.cos(a);
-            double dz = Math.sin(a);
-            server.sendParticles(ModParticles.PRISM_MOTE.get(),
-                    caster.getX() + dx * 1.2, caster.getY() + 0.25, caster.getZ() + dz * 1.2,
-                    0, dx, 0.06, dz, 0.85);
-        }
-    }
-
-    /** Voute au-dessus du lanceur : signale la zone couverte, vue de loin. */
-    private static void dome(ServerLevel server, Player caster) {
-        for (int i = 0; i < 70; i++) {
-            double t = i / 70.0;
-            double a = t * Math.PI * 6;
-            double lift = Math.sin(t * Math.PI * 0.5);
-            double r = WAVE_RADIUS * 0.55 * Math.cos(t * Math.PI * 0.5);
-            server.sendParticles(ModParticles.PRISM_MOTE.get(),
-                    caster.getX() + Math.cos(a) * r,
-                    caster.getY() + 0.4 + lift * 3.0,
-                    caster.getZ() + Math.sin(a) * r,
-                    1, 0.05, 0.05, 0.05, 0.01);
-        }
-    }
-
-    /** Colonne montante autour d'un allie : la marque visible de la protection. */
-    private static void shieldColumn(ServerLevel server, Player ally) {
-        for (int i = 0; i < 26; i++) {
-            double t = i / 26.0;
-            double a = t * Math.PI * 4;
-            double r = 0.75;
-            server.sendParticles(ModParticles.CRYSTAL_GREEN.get(),
-                    ally.getX() + Math.cos(a) * r,
-                    ally.getY() + t * 2.2,
-                    ally.getZ() + Math.sin(a) * r,
-                    1, 0.0, 0.04, 0.0, 0.01);
-        }
-        server.sendParticles(ModParticles.PRISM_MOTE.get(),
-                ally.getX(), ally.getY() + 1.1, ally.getZ(), 14, 0.4, 0.7, 0.4, 0.03);
     }
 
     // ---------------------------------------------------------- clic gauche
@@ -257,6 +209,9 @@ public class ArcenciumScepterItem extends Item {
         }
         PrismaticBoltEntity bolt = new PrismaticBoltEntity(level, player);
         bolt.setPower(power);
+        int note = player.getPersistentData().getInt(TAG_NOTE) % (WeaponFx.RAINBOW + 1);
+        player.getPersistentData().putInt(TAG_NOTE, note + 1);
+        bolt.setNote(note);
         bolt.shootFromRotation(player, player.getXRot(), player.getYRot(),
                 0.0F, BOLT_SPEED, BOLT_SPREAD);
         level.addFreshEntity(bolt);
@@ -274,16 +229,15 @@ public class ArcenciumScepterItem extends Item {
             twinBolt(server, player, power);
         }
 
-        // SHULKER_SHOOT est le seul echantillon vanilla qui sonne vraiment
-        // comme un tir d'energie ; CONDUIT_ATTACK_TARGET lui donne sa queue
-        // magique. L'amethyste sonnait comme un bloc qu'on tape, pas comme
-        // une arme qui part.
-        var pos = player.blockPosition();
-        // le tir s'affaiblit aussi a l'oreille : plus mat et plus grave
-        level.playSound(null, pos, SoundEvents.SHULKER_SHOOT, SoundSource.PLAYERS,
-                0.45F + 0.30F * power, 1.35F + 0.20F * power);
-        level.playSound(null, pos, SoundEvents.CONDUIT_ATTACK_TARGET, SoundSource.PLAYERS,
-                0.35F * power, 1.9F);
+        // Le huitieme tir est plus lourd, a l'oeil et a l'oreille. Affaibli, un tir s'entend moins.
+        if (level instanceof ServerLevel server) {
+            boolean chord = note == WeaponFx.RAINBOW;
+            Vec3 look = player.getLookAngle();
+            WeaponFx.send(server, WeaponFx.Kind.CAST, player.getEyePosition().add(look.scale(1.15)).add(toHand(look)), look, note,
+                    chord ? 1.6F : 0.75F + 0.25F * power, player);
+            WeaponFx.sound(server, player.position(), (chord ? ModSounds.SCEPTER_HEAVY : ModSounds.SCEPTER_CAST).get(),
+                    0.45F + 0.35F * power, vary(level));
+        }
         stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
     }
 
@@ -324,10 +278,10 @@ public class ArcenciumScepterItem extends Item {
 
         PrismaticBoltEntity twin = new PrismaticBoltEntity(level, player);
         twin.setPower(power);
+        twin.setNote((player.getPersistentData().getInt(TAG_NOTE) + 3) % WeaponFx.RAINBOW);
         twin.shoot(aim.x, aim.y, aim.z, BOLT_SPEED, 0.0F);
         level.addFreshEntity(twin);
-        level.playSound(null, player.blockPosition(), SoundEvents.CONDUIT_ATTACK_TARGET,
-                SoundSource.PLAYERS, 0.30F, 2.0F);
+        WeaponFx.sound(level, player.position(), ModSounds.SCEPTER_CAST.get(), 0.35F, 1.12F);
     }
 
     // ------------------------------------------------------------- divers
@@ -340,5 +294,11 @@ public class ArcenciumScepterItem extends Item {
     @Override
     public int getEnchantmentValue() {
         return 22;
+    }
+
+    /** L'usure ou la Rage changent a chaque coup : sans ceci, le jeu ressortait l'arme de la poche a chaque fois. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack before, ItemStack after, boolean slotChanged) {
+        return slotChanged || !before.is(after.getItem());
     }
 }

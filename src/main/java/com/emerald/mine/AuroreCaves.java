@@ -56,6 +56,10 @@ import java.util.UUID;
  * je dois contourner ». Ce sont des arches d'Arcencium (ArcPortals) : seul le voile
  * emporte, et une brume ne se leve que la ou son arche tient.
  *
+ * ON NE PART QUE SI L'ON S'ARRETE (24 dec., cahier §119). Le voile emportait des qu'on le touchait : « en
+ * essayant d'aller de l'autre cote, je reprenais le portail qui me faisait remonter ». Il faut maintenant
+ * rester dedans une seconde, sans miner ni s'accroupir ; le traverser ne fait rien.
+ *
  * LA FIN, ANNONCEE : a 45 s de la fin de l'Aurore, un message ; a 15 s, un
  * second. Puis chaque colonne s'eteint DE HAUT EN BAS, bloc par bloc, et chaque
  * brume se disperse. Deux garde-fous absolus : qui est encore dans une colonne
@@ -95,6 +99,8 @@ public final class AuroreCaves {
     /** Les avertissements, en tiques avant la fin. */
     private static final int WARN_FIRST = 45 * 20;
     private static final int WARN_SECOND = 15 * 20;
+    /** Le temps a rester dans un voile avant de partir. */
+    public static final int DWELL = 20;
     /** Le voyage : sa duree, et la hauteur de son arc. */
     private static final int TRANSIT_TICKS = 70;
     private static final double TRANSIT_ARC = 6.0;
@@ -133,9 +139,11 @@ public final class AuroreCaves {
     private static final Map<BlockPos, Direction> arches = new HashMap<>();
     private static final Map<BlockPos, BlockPos> links = new HashMap<>();
     private static final Map<UUID, Transit> transits = new HashMap<>();
-    /** Qui est dans le voile d'une brume CETTE tique (et laquelle), et qui l'etait a la precedente. */
+    /** Qui est dans le voile d'une brume CETTE tique (et laquelle), et depuis combien de tiques. */
     private static final Map<UUID, BlockPos> touching = new HashMap<>();
-    private static final Set<UUID> wasTouching = new HashSet<>();
+    private static final Map<UUID, Integer> dwelling = new HashMap<>();
+    /** Qui s'est trouve dans un voile sans y entrer (arrivee, rappel leve sur lui) : il doit d'abord en sortir. */
+    private static final Set<UUID> held = new HashSet<>();
     private static final Map<UUID, Long> arrivedAt = new HashMap<>();
     /** Les pieds des puits leves : pour le journal, et donc pour les essais. */
     private static final List<BlockPos> wellFloors = new ArrayList<>();
@@ -327,7 +335,7 @@ public final class AuroreCaves {
         // ET IL N'Y EST PAS DEJA. Meme posee a cote, la brume pourrait toucher
         // sa boite : on le declare « touchait deja », ce qui repousse le depart
         // au moment ou il en sortira et y reviendra de lui-meme.
-        wasTouching.add(player.getUUID());
+        held.add(player.getUUID());
         recallUntil = level.getGameTime() + RECALL_TICKS;
         player.sendSystemMessage(Component.translatable("mine.emeraldweapons.aurore.recall")
                 .withStyle(style -> style.withColor(0xFFD24A)));
@@ -436,6 +444,11 @@ public final class AuroreCaves {
         return null;
     }
 
+    /** Pour les photos : un puits se leve de ce sol. */
+    public static void wellForTest(BlockPos floor, int height) {
+        column(floor, height);
+    }
+
     /** Pour le banc d'essai : retire les brumes de rappel. */
     public static void clearRecallsForTest(ServerLevel level) {
         clearRecalls(level);
@@ -464,12 +477,17 @@ public final class AuroreCaves {
         if (a == null || b == null || a.anchor().equals(b.anchor())) {
             return false;
         }
+        placePair(level, a, b);
+        return true;
+    }
+
+    /** Une paire dont on a deja choisi les deux places. */
+    static void placePair(ServerLevel level, com.emerald.block.ArcPortals.Placement a, com.emerald.block.ArcPortals.Placement b) {
         links.put(a.anchor(), b.anchor());
         links.put(b.anchor(), a.anchor());
         placeMist(level, a);
         placeMist(level, b);
         active = true;
-        return true;
     }
 
     /** La plus grande grotte connue autour d'un point : son sol, ou rien. */
@@ -512,7 +530,8 @@ public final class AuroreCaves {
         warnedFirst = false;
         warnedSecond = false;
         touching.clear();
-        wasTouching.clear();
+        held.clear();
+        dwelling.clear();
         arrivedAt.clear();
     }
 
@@ -564,6 +583,15 @@ public final class AuroreCaves {
         return found;
     }
 
+    /** Une colonne de DEUX SUR DEUX : dans un seul bloc, on en sortait au premier pas de cote. */
+    private static void column(BlockPos floor, int height) {
+        for (int h = 1; h <= height; h++) {
+            for (int i = 0; i < 4; i++) {
+                rising.add(floor.offset(i & 1, h, i >> 1));
+            }
+        }
+    }
+
     /** Les puits : les plus grands vides d'abord, deux a quatre, jamais deux au meme endroit. */
     private static int raiseWells(ServerLevel level, List<Spot> spots) {
         List<Spot> pool = new ArrayList<>(spots);
@@ -588,9 +616,7 @@ public final class AuroreCaves {
             taken.add(spot.floor());
             wellFloors.add(spot.floor());
             int height = Math.min(spot.air(), COLUMN_CAP);
-            for (int h = 1; h <= height; h++) {
-                rising.add(spot.floor().above(h));
-            }
+            column(spot.floor(), height);
             raised++;
         }
         return raised;
@@ -746,7 +772,7 @@ public final class AuroreCaves {
                 }
                 player.setInvulnerable(false);
                 arrivedAt.put(player.getUUID(), level.getGameTime());
-                wasTouching.add(player.getUUID());            // il est dans la brume d'arrivee : pas de retour immediat
+                held.add(player.getUUID());            // il est dans la brume d'arrivee : pas de retour immediat
                 level.playSound(null, transit.exit, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.2F);
                 level.sendParticles(com.emerald.particles.ModParticles.PRISM_MOTE.get(),
                         transit.to.x, transit.to.y + 1.0, transit.to.z, 30, 0.6, 0.9, 0.6, 0.02);
@@ -762,22 +788,28 @@ public final class AuroreCaves {
         if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) {
             return;
         }
-        // les puits montent, un bloc par tique, avec une note qui grimpe
-        BlockPos up = rising.poll();
-        if (up != null && level.getBlockState(up).isAir()) {
+        // les puits montent, un etage par tique, avec une note qui grimpe
+        for (int n = 0; n < 4; n++) {
+            BlockPos up = rising.poll();
+            if (up == null) {
+                break;
+            }
+            if (!level.getBlockState(up).isAir()) {
+                continue;
+            }
             level.setBlock(up, ModBlocks.AURORE_LIGHT.get().defaultBlockState(), 3);
             lit.add(up);
-            if (up.getY() % 4 == 0) {
+            if (n == 0 && up.getY() % 4 == 0) {
                 level.playSound(null, up, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.AMBIENT, 0.6F,
                         1.0F + (up.getY() & 15) * 0.05F);
             }
         }
-        // et s'eteignent de meme, de haut en bas, HUIT PAR TIQUE.
+        // et s'eteignent de meme, de haut en bas, TRENTE-DEUX PAR TIQUE (huit etages).
         //
         // Un bloc par tique suffisait quand l'Aurore durait deux minutes ; a
         // cinq, les colonnes montent a plusieurs centaines de blocs et l'on
         // voyait des puits orphelins briller vingt secondes apres la fin.
-        for (int n = 0; n < 8; n++) {
+        for (int n = 0; n < 32; n++) {
             BlockPos down = fading.poll();
             if (down == null) {
                 break;
@@ -807,23 +839,33 @@ public final class AuroreCaves {
                 }
             }
         }
-        // les departs : qui vient d'ENTRER dans un voile, et n'en revient pas a l'instant
+        // LES DEPARTS : qui s'ARRETE dans un voile
+        held.retainAll(touching.keySet());
+        dwelling.keySet().retainAll(touching.keySet());
         if (active || !recalls.isEmpty()) {
             long now = level.getGameTime();
             for (Map.Entry<UUID, BlockPos> entry : touching.entrySet()) {
                 UUID id = entry.getKey();
-                if (wasTouching.contains(id) || transits.containsKey(id)
-                        || now - arrivedAt.getOrDefault(id, -1000L) < 60) {
+                ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+                if (player == null || held.contains(id) || now - arrivedAt.getOrDefault(id, -1000L) < 60
+                        || player.isShiftKeyDown() || player.swinging) {
+                    dwelling.remove(id);
                     continue;
                 }
-                ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-                if (player != null) {
+                int stayed = dwelling.merge(id, 1, Integer::sum);
+                if (stayed == 4) {
+                    player.displayClientMessage(Component.translatable("mine.emeraldweapons.aurore.veil")
+                            .withStyle(style -> style.withColor(0x9CE8FF)), true);
+                }
+                if (stayed % 5 == 0) {
+                    player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.AMBIENT, 0.6F, 0.8F + stayed * 0.04F);
+                }
+                if (stayed >= DWELL) {
+                    dwelling.remove(id);
                     depart(level, player, entry.getValue());
                 }
             }
         }
-        wasTouching.clear();
-        wasTouching.addAll(touching.keySet());
         touching.clear();
         tickTransits(level);
     }

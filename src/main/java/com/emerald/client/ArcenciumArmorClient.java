@@ -33,26 +33,8 @@ public class ArcenciumArmorClient {
 
     public static final ModelLayerLocation GLOW_OUTER = new ModelLayerLocation(MODEL, "outer");
     public static final ModelLayerLocation GLOW_INNER = new ModelLayerLocation(MODEL, "inner");
-    /**
-     * La coque de l'aura d'amelioration : un seul maillage, gonfle bien
-     * au-dela de l'armure.
-     *
-     * Elle doit deborder de TOUTES les pieces -- l'armure exterieure est
-     * gonflee d'un, les jambieres d'un demi -- pour que son bord ressorte
-     * autour de la silhouette. C'est ce bord, et non sa face, qui fait
-     * l'aura : vu de front, la coque ne teinte l'armure que faiblement ; vu a
-     * la silhouette, on voit ses flancs, hors du corps, contre le decor.
-     */
-    public static final ModelLayerLocation AURA_SHELL = new ModelLayerLocation(MODEL, "aura");
-    /**
-     * LES TROIS COQUES DU LISERE. L'armure exterieure est gonflee d'un ; le
-     * lisere ne montre que ce qui DEBORDE d'elle (voir ModRenderTypes.rim).
-     * Le debord est donc la difference : un tiers, deux tiers, un et demi
-     * -- un trait fin, un trait moyen, un voile large.
-     */
-    public static final ModelLayerLocation RIM_THIN = new ModelLayerLocation(MODEL, "rim_thin");
-    public static final ModelLayerLocation RIM_MID = new ModelLayerLocation(MODEL, "rim_mid");
-    public static final ModelLayerLocation RIM_WIDE = new ModelLayerLocation(MODEL, "rim_wide");
+    /** Les os seuls, sans gonflement : la lueur des pieces ameliorees s'y accroche (cahier §116). */
+    public static final ModelLayerLocation BONES = new ModelLayerLocation(MODEL, "bones");
 
     @SubscribeEvent
     public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
@@ -60,63 +42,39 @@ public class ArcenciumArmorClient {
                 HumanoidModel.createMesh(new CubeDeformation(1.15F), 0.0F), 64, 32));
         event.registerLayerDefinition(GLOW_INNER, () -> LayerDefinition.create(
                 HumanoidModel.createMesh(new CubeDeformation(0.65F), 0.0F), 64, 32));
-        event.registerLayerDefinition(AURA_SHELL, () -> LayerDefinition.create(
-                HumanoidModel.createMesh(new CubeDeformation(1.75F), 0.0F), 64, 32));
-        event.registerLayerDefinition(RIM_THIN, () -> LayerDefinition.create(
-                HumanoidModel.createMesh(new CubeDeformation(1.35F), 0.0F), 64, 32));
-        event.registerLayerDefinition(RIM_MID, () -> LayerDefinition.create(
-                HumanoidModel.createMesh(new CubeDeformation(1.7F), 0.0F), 64, 32));
-        event.registerLayerDefinition(RIM_WIDE, () -> LayerDefinition.create(
-                HumanoidModel.createMesh(new CubeDeformation(2.5F), 0.0F), 64, 32));
+        event.registerLayerDefinition(BONES, () -> LayerDefinition.create(
+                HumanoidModel.createMesh(CubeDeformation.NONE, 0.0F), 64, 32));
     }
 
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        UpgradeArmorLayer.forget();
         HumanoidModel<AbstractClientPlayer> inner =
                 new HumanoidModel<>(event.getEntityModels().bakeLayer(GLOW_INNER));
         HumanoidModel<AbstractClientPlayer> outer =
                 new HumanoidModel<>(event.getEntityModels().bakeLayer(GLOW_OUTER));
-        @SuppressWarnings("unchecked")
-        HumanoidModel<AbstractClientPlayer>[] rims = new HumanoidModel[]{
-                new HumanoidModel<>(event.getEntityModels().bakeLayer(RIM_THIN)),
-                new HumanoidModel<>(event.getEntityModels().bakeLayer(RIM_MID)),
-                new HumanoidModel<>(event.getEntityModels().bakeLayer(RIM_WIDE))};
+        HumanoidModel<AbstractClientPlayer> bones = new HumanoidModel<>(event.getEntityModels().bakeLayer(BONES));
 
         for (var skin : event.getSkins()) {
             LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> renderer =
                     event.getSkin(skin);
             if (renderer != null) {
                 renderer.addLayer(new ArcenciumArmorLayer(renderer, inner, outer));
-                // L'AURA D'AMELIORATION a SA coque, plus large que tout. J'avais
-                // d'abord reutilise les maillages des fissures, poses sur la piece :
-                // en additif a cinquante-cinq pour cent, du blanc effacait l'armure
-                // entiere. Une amelioration ajoute, elle ne remplace pas.
-                renderer.addLayer(new UpgradeArmorLayer<>(renderer, rims));
-                renderer.addLayer(new UpgradeHandLayer<>(renderer));
+                renderer.addLayer(new UpgradeArmorLayer<>(renderer, bones));
                 // les ailes de specialisation, dans le dos
                 renderer.addLayer(new WingsLayer<>(renderer));
             }
         }
-        armMonsters(event);
+        armMonsters(event, bones);
     }
 
     /**
-     * Le halo d'amelioration sur TOUT ce qui tient une arme, pas seulement le joueur.
-     *
-     * Il y avait auparavant une helice de particules pour signaler les
-     * creatures armees ; elle etait fausse par construction -- le serveur ne
-     * peut pas viser une main qui n'existe que dans le rendu -- et elle a
-     * disparu. C'est ce calque qui la remplace, et il fait bien mieux : la
-     * lueur epouse l'arme au lieu de flotter a cote.
-     *
-     * ON NE CITE AUCUNE CREATURE PAR SON NOM. On parcourt les rendus et l'on
-     * greffe le calque partout ou le modele sait ou est la main -- c'est ce que
-     * signifie ArmedModel. Les creatures du modpack en profitent donc sans
-     * qu'on ait a les recenser, et une liste de noms serait perimee des le
-     * premier mod ajoute.
+     * L'armure amelioree brille sur TOUT ce qui en porte une, mannequins et monstres du modpack compris :
+     * on greffe le calque partout ou le modele est un humanoide, sans citer personne. L'arme, elle, n'a pas
+     * besoin de calque : sa lueur est dans le rendu de l'objet (ItemRendererMixin).
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void armMonsters(EntityRenderersEvent.AddLayers event) {
+    private static void armMonsters(EntityRenderersEvent.AddLayers event, HumanoidModel bones) {
         for (net.minecraft.world.entity.EntityType<?> type : event.getEntityTypes()) {
             net.minecraft.client.renderer.entity.EntityRenderer<?> renderer;
             try {
@@ -124,10 +82,8 @@ public class ArcenciumArmorClient {
             } catch (RuntimeException ignored) {
                 continue;               // un type sans rendu vivant : on passe
             }
-            if (renderer instanceof LivingEntityRenderer<?, ?> living
-                    && living.getModel() instanceof net.minecraft.client.model.ArmedModel) {
-                ((LivingEntityRenderer) living).addLayer(
-                        new UpgradeHandLayer((RenderLayerParent) living));
+            if (renderer instanceof LivingEntityRenderer<?, ?> living && living.getModel() instanceof HumanoidModel) {
+                ((LivingEntityRenderer) living).addLayer(new UpgradeArmorLayer((RenderLayerParent) living, bones));
             }
         }
     }

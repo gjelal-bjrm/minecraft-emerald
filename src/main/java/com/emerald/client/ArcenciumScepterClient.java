@@ -88,7 +88,7 @@ public class ArcenciumScepterClient {
             return;
         }
         PacketDistributor.sendToServer(new ScepterFirePayload());
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        ScepterGesture.shoot(mc.player);          // son geste a lui, pas le balancement d'epee du jeu
         event.setSwingHand(false);
         event.setCanceled(true);
     }

@@ -2,13 +2,11 @@ package com.emerald.weapons;
 
 import com.emerald.artifact.Artifact;
 import com.emerald.artifact.Artifacts;
-import com.emerald.particles.ModParticles;
+import com.emerald.fx.WeaponFx;
+import com.emerald.init.ModSounds;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -233,9 +231,9 @@ public class ArcenciumGlaiveItem extends Item {
             }
         }
 
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                second ? SoundEvents.PLAYER_ATTACK_SWEEP : SoundEvents.PLAYER_ATTACK_KNOCKBACK,
-                SoundSource.PLAYERS, 0.9F, 0.8F + rage * 0.05F);
+        if (level instanceof ServerLevel server) {
+            WeaponFx.sound(server, from, ModSounds.GLAIVE_DASH.get(), 0.9F, (second ? 1.15F : 0.92F) + rage * 0.03F);
+        }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
@@ -288,15 +286,10 @@ public class ArcenciumGlaiveItem extends Item {
                     killed = 1;
                 }
             }
-            burst(level, entity.position().add(0, entity.getBbHeight() * 0.5, 0), 10);
+            WeaponFx.send(level, WeaponFx.Kind.RAGE, WeaponFx.middle(entity), look, rage, 1.0F, null);
         }
 
-        // la trainee, une gerbe tous les demi-blocs du couloir traverse
-        for (double t = 0.0; t <= 1.0; t += 0.06) {
-            Vec3 at = from.lerp(to, t);
-            level.sendParticles(ModParticles.CRYSTALLINE_FISSURE.get(),
-                    at.x, at.y + 1.0, at.z, 2, 0.2, 0.32, 0.2, 0.02);
-        }
+        WeaponFx.send(level, WeaponFx.Kind.DASH, from.add(0, 1.0, 0), to.subtract(from), rage, 1.0F, null);
         return new long[]{touched, killed};
     }
 
@@ -346,16 +339,15 @@ public class ArcenciumGlaiveItem extends Item {
                     e -> e.isAlive() && e != player && !e.isAlliedTo(player))) {
                 caught.hurt(level.damageSources().playerAttack(player), CULL_DAMAGE);
                 healed = Math.min(cap, healed + CULL_HEAL);
-                burst(level, caught.position().add(0, caught.getBbHeight() * 0.5, 0), 14);
+                WeaponFx.send(level, WeaponFx.Kind.SLASH, WeaponFx.middle(caught),
+                        caught.position().subtract(player.position()), 1, 1.0F, null);
             }
-            ring(level, player, reach);
+            WeaponFx.send(level, WeaponFx.Kind.CULL, player.position(), Vec3.ZERO, RAGE_MAX, (float) reach, null);
             if (healed > 0.0F) {
                 player.heal(healed);
-                level.sendParticles(ParticleTypes.HEART,
-                        player.getX(), player.getY() + 1.2, player.getZ(), 6, 0.4, 0.4, 0.4, 0.0);
+                WeaponFx.send(level, WeaponFx.Kind.HEAL, player.position(), Vec3.ZERO, 3, 1.0F, player);
             }
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 0.6F);
+            WeaponFx.sound(level, player.position(), ModSounds.GLAIVE_CULL.get(), 1.1F, 1.0F);
             setRage(stack, level, 0);
             return true;
         }
@@ -365,64 +357,16 @@ public class ArcenciumGlaiveItem extends Item {
             target.hurt(level.damageSources().playerAttack(player), rage * RAGE_PER_STEP);
         }
         setRage(stack, level, rage + 1);
-        Vec3 hit = target.position().add(0, target.getBbHeight() * 0.5, 0);
-        burst(level, hit, 8 + rage * 3);
-        crescent(level, player, hit, rage);
-        level.playSound(null, target.getX(), target.getY(), target.getZ(),
-                SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS,
-                0.4F, 0.7F + rage * 0.08F);
+        // le croissant du coup : plus la Rage est haute, plus il est large, rouge et parcouru de foudre
+        WeaponFx.send(level, WeaponFx.Kind.RAGE, WeaponFx.middle(target),
+                WeaponFx.middle(target).subtract(player.getEyePosition()), rage, 1.0F, null);
+        WeaponFx.sound(level, target.position(), ModSounds.GLAIVE_HIT.get(), 0.6F + rage * 0.06F, 0.9F + rage * 0.05F);
         return true;
     }
 
-    // -------------------------------------------------------------- outillage
-
-    private static void burst(ServerLevel level, Vec3 at, int count) {
-        level.sendParticles(ModParticles.CRYSTALLINE_FISSURE.get(),
-                at.x, at.y, at.z, count, 0.35, 0.35, 0.35, 0.04);
-    }
-
-    /**
-     * LE CROISSANT : la trace du coup, dessinee en l'air.
-     *
-     * Une gerbe sur la cible dit qu'on a touche, pas qu'on a FRAPPE. Le glaive
-     * est une arme de fauchage : son geste doit se voir, et se voir d'autant
-     * plus loin que la Rage est haute. On trace donc l'arc du coup entre le
-     * porteur et sa cible, dans le plan horizontal.
-     *
-     * Les couleurs sont celles des veines de la lame -- les deux signaux
-     * doivent se reconnaitre comme un seul, sans quoi l'arme a deux identites.
-     */
-    private static void crescent(ServerLevel level, Player player, Vec3 target, int rage) {
-        Vec3 from = player.position().add(0, player.getBbHeight() * 0.55, 0);
-        Vec3 axis = target.subtract(from);
-        double reach = Math.max(1.2, axis.horizontalDistance());
-        double base = Math.atan2(axis.z, axis.x);
-        int arc = 9 + rage * 3;
-        for (int i = 0; i <= arc; i++) {
-            double sweep = base + (i / (double) arc - 0.5) * (1.1 + rage * 0.12);
-            double radius = reach * (0.55 + 0.45 * Math.cos((i / (double) arc - 0.5) * 3.0));
-            Vec3 at = from.add(Math.cos(sweep) * radius,
-                    (i / (double) arc - 0.5) * 0.5, Math.sin(sweep) * radius);
-            level.sendParticles(ModParticles.CRYSTALLINE_FISSURE.get(),
-                    at.x, at.y, at.z, 1, 0.0, 0.0, 0.0, 0.0);
-        }
-    }
-
-    /**
-     * L'ANNEAU de la Curee : une onde au sol, qui dit la portee du fauchage.
-     *
-     * Sans elle, on ne sait pas ce que la Curee a ratisse -- on voit des degats
-     * sans en voir la cause, et un pouvoir dont on ne mesure pas la portee ne
-     * s'apprend jamais.
-     */
-    private static void ring(ServerLevel level, Player player, double radius) {
-        Vec3 mid = player.position();
-        int steps = (int) (radius * 12);
-        for (int i = 0; i < steps; i++) {
-            double a = i * 2.0 * Math.PI / steps;
-            level.sendParticles(ModParticles.CRYSTALLINE_FISSURE.get(),
-                    mid.x + Math.cos(a) * radius, mid.y + 0.15,
-                    mid.z + Math.sin(a) * radius, 1, 0.0, 0.03, 0.0, 0.01);
-        }
+    /** L'usure ou la Rage changent a chaque coup : sans ceci, le jeu ressortait l'arme de la poche a chaque fois. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack before, ItemStack after, boolean slotChanged) {
+        return slotChanged || !before.is(after.getItem());
     }
 }

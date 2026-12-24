@@ -3,15 +3,11 @@ package com.emerald.weapons;
 import com.emerald.artifact.Artifact;
 import com.emerald.artifact.Artifacts;
 import com.emerald.effects.ModEffects;
+import com.emerald.fx.WeaponFx;
+import com.emerald.init.ModSounds;
 import com.emerald.main.EmeraldWeaponsMod;
-import com.emerald.particles.ModParticles;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -84,25 +80,22 @@ public class ArcenciumBowEvents {
                 dir = dir.normalize();
                 target.knockback(1.4, -dir.x, -dir.z);
             }
-            level.sendParticles(ModParticles.CRYSTAL_ORANGE.get(), p.x, p.y + 1, p.z, 8, 0.2, 0.2, 0.2, 0.01);
-            level.playSound(null, target.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.0F, 1.1F);
+            gem(level, target, 1, dir);
         }
         if (stage >= 3) {                                       // bleu : gel temporaire
             freeze(level, target);
         }
         if (stage >= 4) {                                       // rose : poison
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
-            level.sendParticles(ModParticles.CRYSTAL_PINK.get(), p.x, p.y + 0.6, p.z, 8, 0.2, 0.2, 0.2, 0.01);
+            gem(level, target, 6, Vec3.ZERO);
         }
     }
 
     /** Gel : givre visuel (ticksFrozen) + quasi-immobilisation 3 s. */
     private static void freeze(ServerLevel level, LivingEntity target) {
-        Vec3 p = target.position();
         target.setTicksFrozen(Math.max(target.getTicksFrozen(), 280));
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 5, false, true));
-        level.sendParticles(ParticleTypes.SNOWFLAKE, p.x, p.y + 1, p.z, 18, 0.3, 0.4, 0.3, 0.02);
-        level.playSound(null, target.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.8F, 1.6F);
+        gem(level, target, 4, Vec3.ZERO);
     }
 
     /**
@@ -121,11 +114,8 @@ public class ArcenciumBowEvents {
                 e -> e != owner && e != mainTarget && e.isAlive() && !e.isSpectator());
         candidates.sort(Comparator.comparingDouble(e -> e.distanceToSqr(pos)));
 
-        level.sendParticles(ParticleTypes.FLASH, pos.x, pos.y, pos.z, 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 14, 0.3, 0.3, 0.3, 0.06);
-        BlockPos bp = BlockPos.containing(pos);
-        level.playSound(null, bp, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.5F, 0.9F);
-        level.playSound(null, bp, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 0.6F, 1.5F);
+        WeaponFx.send(level, WeaponFx.Kind.BURST, pos, Vec3.ZERO, WeaponFx.RAINBOW, 1.0F, null);
+        WeaponFx.sound(level, pos, ModSounds.BOW_BURST.get(), 1.4F, 0.95F + 0.1F * rng.nextFloat());
 
         for (int i = 0; i < SHARDS; i++) {
             int effect = (i == 0 || rng.nextBoolean()) ? rng.nextInt(5) : -1;
@@ -154,22 +144,22 @@ public class ArcenciumBowEvents {
         switch (effect) {
             case 0 -> {                                                     // rouge : feu
                 victim.igniteForSeconds(4);
-                level.sendParticles(ModParticles.CRYSTAL_RED.get(), p.x, p.y + 1, p.z, 8, 0.2, 0.2, 0.2, 0.01);
+                gem(level, victim, 0, Vec3.ZERO);
             }
             case 1 -> {                                                     // orange : repulsion
                 Vec3 away = p.subtract(from);
                 victim.knockback(1.2, -away.x, -away.z);
-                level.sendParticles(ModParticles.CRYSTAL_ORANGE.get(), p.x, p.y + 1, p.z, 8, 0.2, 0.2, 0.2, 0.01);
+                gem(level, victim, 1, away);
             }
             case 2 -> freeze(level, victim);                                // bleu : gel
             case 3 -> {                                                     // rose : poison
                 victim.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
-                level.sendParticles(ModParticles.CRYSTAL_PINK.get(), p.x, p.y + 0.6, p.z, 8, 0.2, 0.2, 0.2, 0.01);
+                gem(level, victim, 6, Vec3.ZERO);
             }
             case 4 -> {                                                     // vert : drain
                 victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
-                level.sendParticles(ModParticles.CRYSTAL_GREEN.get(), p.x, p.y + 0.6, p.z, 8, 0.2, 0.2, 0.2, 0.01);
+                gem(level, victim, 3, Vec3.ZERO);
             }
             default -> { }                                                  // eclat neutre : degats seuls
         }
@@ -230,25 +220,19 @@ public class ArcenciumBowEvents {
         }
         target.addEffect(new MobEffectInstance(ModEffects.PRISMATIC_MARK, ticks, 0, false, true, true));
         target.addEffect(new MobEffectInstance(MobEffects.GLOWING, ticks, 0, false, false, false));
-        Vec3 p = target.position();
-        level.sendParticles(ParticleTypes.ENCHANT, p.x, p.y + 1, p.z, 12, 0.3, 0.5, 0.3, 0.5);
+        WeaponFx.send(level, WeaponFx.Kind.MARK, target.position(), Vec3.ZERO, WeaponFx.RAINBOW, 1.0F, target);
     }
 
-    /** Trainee de particules entre deux points, couleur de l'effet porte. */
+    /** Le trait d'un eclat, a la couleur de l'effet porte ; neutre, il est arc-en-ciel. */
     private static void trail(ServerLevel level, Vec3 from, Vec3 to, int effect) {
-        ParticleOptions type = switch (effect) {
-            case 0 -> ModParticles.CRYSTAL_RED.get();
-            case 1 -> ModParticles.CRYSTAL_ORANGE.get();
-            case 2 -> ParticleTypes.SNOWFLAKE;
-            case 3 -> ModParticles.CRYSTAL_PINK.get();
-            case 4 -> ModParticles.CRYSTAL_GREEN.get();
-            default -> ParticleTypes.END_ROD;
-        };
-        Vec3 d = to.subtract(from);
-        int steps = Math.max(4, (int) (d.length() * 3));
-        for (int s = 0; s <= steps; s++) {
-            Vec3 q = from.add(d.scale(s / (double) steps));
-            level.sendParticles(type, q.x, q.y, q.z, 1, 0.03, 0.03, 0.03, 0.0);
-        }
+        WeaponFx.send(level, WeaponFx.Kind.BEAM, from, to.subtract(from), effect < 0 ? WeaponFx.RAINBOW : GEMS[effect], 1.0F, null);
+    }
+
+    /** Feu, repulsion, gel, poison, drain : l'indice de leur couleur dans le prisme. */
+    private static final int[] GEMS = {0, 1, 4, 6, 3};
+
+    /** L'eclat de cristal qui dit l'effet pose sur la cible. */
+    private static void gem(ServerLevel level, LivingEntity target, int colour, Vec3 dir) {
+        WeaponFx.send(level, WeaponFx.Kind.GEM, target.position(), dir, colour, target.getBbHeight(), target);
     }
 }
