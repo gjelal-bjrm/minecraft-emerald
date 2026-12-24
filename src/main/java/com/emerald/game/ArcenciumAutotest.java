@@ -148,6 +148,7 @@ public final class ArcenciumAutotest {
             scaling(level, spawn);
             storms(level, spawn);
         keepAndWager(level, spawn);
+        contracts(level, spawn);
         } catch (RuntimeException e) {
             LOGGER.error("autotest partie : exception", e);
             check("deroulement sans exception", false, e.toString());
@@ -1406,6 +1407,107 @@ public final class ArcenciumAutotest {
         entry.level = 0;
         entry.unlocked.clear();
         entry.luck = 0;
+    }
+
+    // ================================================================ 16. les contrats
+
+    /** Les contrats facultatifs (cahier §131) : chacun avance par le vrai evenement du jeu, paie une fois, et se sauve. */
+    private static void contracts(ServerLevel level, BlockPos spawn) {
+        line("--- les contrats");
+        GameState state = GameState.get(level);
+        net.minecraft.nbt.CompoundTag kept = state.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+        BlockPos at = surface(level, spawn.getX() + 30, spawn.getZ() + 30);
+        FakePlayer player = fake(level, "contrat", at);
+        List<net.minecraft.server.level.ServerPlayer> team = List.of(player);
+        state.begin(level);
+        Contracts.advance(level, state, team);
+        Contracts.advance(level, state, team);
+        boolean early = Contracts.current(state) == null;
+        state.skip(Contracts.FIRST + 20);
+        Contracts.advance(level, state, team);
+        check("aucun contrat au depart, un au bout de cinq minutes", early && Contracts.current(state) != null, "" + Contracts.current(state));
+        state.skip(Contracts.LIFE);
+        Contracts.advance(level, state, team);
+        check("un contrat ignore s'en va sans rien couter", Contracts.current(state) == null && Contracts.done(state) == 0, "");
+
+        // la chasse, par de vraies morts : huit coups de grace, aucun compte de trop
+        Contracts.offer(level, state, Contracts.Kind.CHASSE, team);
+        fell(level, player, at, 2.0, Contracts.Kind.CHASSE.goal(0) - 1);
+        int almost = Contracts.count(state);
+        net.minecraft.nbt.CompoundTag saved = state.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+        GameState reread = GameState.load(saved, level.registryAccess());
+        fell(level, player, at, 2.0, 1);
+        check("la chasse compte chaque monstre et se remplit au dernier", almost == Contracts.Kind.CHASSE.goal(0) - 1
+                && Contracts.done(state) == 1 && Contracts.current(state) == null, almost + " puis rempli " + Contracts.done(state));
+        check("une partie reprise retrouve son contrat", Contracts.current(reread) == Contracts.Kind.CHASSE && Contracts.count(reread) == almost,
+                Contracts.current(reread) + " " + Contracts.count(reread));
+        Contracts.offer(level, state, Contracts.Kind.LOIN, team);
+        fell(level, player, at, 3.0, 2);
+        int near = Contracts.count(state);
+        fell(level, player, at, 14.0, 2);
+        check("de loin : a trois blocs rien, a quatorze oui", near == 0 && Contracts.count(state) == 2, near + " puis " + Contracts.count(state));
+        Contracts.offer(level, state, Contracts.Kind.SERIE, team);
+        fell(level, player, at, 2.0, 3);
+        int run = Contracts.count(state);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(
+                player, level.damageSources().generic()));
+        check("la serie repart de zero a une mort, le contrat reste", run == 3 && Contracts.count(state) == 0
+                && Contracts.current(state) == Contracts.Kind.SERIE, run + " puis " + Contracts.count(state));
+
+        // le filon : le brut compte ; le bloc pris au Toucher de soie, qu'on reposerait sans fin, non
+        Contracts.offer(level, state, Contracts.Kind.FILON, team);
+        BlockPos ore = at.above(3);
+        int[] seen = new int[2];
+        for (int i = 0; i < 2; i++) {
+            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            if (i == 0) {
+                pick.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                        .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+            }
+            level.setBlockAndUpdate(ore, com.emerald.block.ModBlocks.ARCENCIUM_ORE.get().defaultBlockState());
+            net.minecraft.world.level.block.Block.dropResources(level.getBlockState(ore), level, ore, null, player, pick);
+            level.removeBlock(ore, false);
+            seen[i] = Contracts.count(state);
+        }
+        check("le filon veut le brut : Toucher de soie non, pioche oui", seen[0] == 0 && seen[1] == 1, seen[0] + " puis " + seen[1]);
+        Contracts.offer(level, state, Contracts.Kind.FORGE, team);
+        int before = Contracts.done(state);
+        Contracts.forged(level);
+        check("une reussite a la Forge remplit le sien", Contracts.done(state) == before + 1, "");
+        Contracts.offer(level, state, Contracts.Kind.ECLAIREUR, team);
+        BlockPos to = BlockPos.of(state.contract().getLong("Target"));
+        double far = Math.hypot(to.getX() - player.getX(), to.getZ() - player.getZ());
+        Contracts.advance(level, state, team);
+        boolean waits = Contracts.current(state) == Contracts.Kind.ECLAIREUR;
+        player.setPos(to.getX() + 5, to.getY(), to.getZ());
+        player.getInventory().clearContent();
+        Contracts.advance(level, state, team);
+        net.minecraft.world.item.Item prize = Contracts.Kind.ECLAIREUR.reward(0).getItem();
+        check("l'eclaireur : un point a portee, atteint, paye une fois", waits && far > 200 && far < 310
+                        && Contracts.current(state) == null && player.getInventory().countItem(prize) == Contracts.Kind.ECLAIREUR.reward(0).getCount(),
+                Math.round(far) + " blocs, recu " + player.getInventory().countItem(prize));
+        boolean twice = false;
+        for (int i = 0; i < 200; i++) {
+            twice |= Contracts.draw(level.random, state, team) == Contracts.Kind.ECLAIREUR;
+            twice |= Contracts.draw(level.random, state, team) == Contracts.Kind.FORGE;
+        }
+        check("jamais deux fois le meme, ni la Forge sans Pierre", !twice, "");
+        level.getDataStorage().set(GameState.KEY, GameState.load(kept, level.registryAccess()));
+        GameState.get(level).setDirty();
+    }
+
+    /** Fait tomber des zombies, de la main du joueur, a cette distance de lui. */
+    private static void fell(ServerLevel level, FakePlayer player, BlockPos at, double away, int count) {
+        for (int i = 0; i < count; i++) {
+            var foe = new net.minecraft.world.entity.monster.Zombie(level);
+            foe.moveTo(player.getX() + away, player.getY(), player.getZ());
+            level.addFreshEntity(foe);
+            foe.setLastHurtByPlayer(player);
+            foe.hurt(level.damageSources().playerAttack(player), 10000.0F);
+            if (!foe.isRemoved()) {
+                foe.discard();
+            }
+        }
     }
 
     // ================================================================ 14. les tempetes

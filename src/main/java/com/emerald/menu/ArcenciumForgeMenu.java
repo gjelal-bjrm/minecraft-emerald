@@ -260,6 +260,7 @@ public class ArcenciumForgeMenu extends BagMenu {
         boolean refunded = false;
         if (won) {
             com.emerald.util.Celebration.upgrade(player, after);
+            com.emerald.game.Contracts.forged(player.level());
         } else {
             refunded = Upgrade.refund(player, before);  // jusqu'a +7, un rate ne coute que la Pierre
         }

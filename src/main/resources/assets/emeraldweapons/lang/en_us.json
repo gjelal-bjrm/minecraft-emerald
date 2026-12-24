@@ -1413,5 +1413,21 @@
   "wager.emeraldweapons.say.won": "You won! Now wearing: %s.",
   "wager.emeraldweapons.say.lost": "Lost. Your next bet starts with +%s%% chance.",
   "guide.emeraldweapons.pari": "The Wager Medallion",
-  "guide.emeraldweapons.pari.text": "Right-click: stake materials to win a new look for your wings. The screen shows your odds before you bet. A lost bet takes the stake but raises the odds of the next one. The medallion never wears out."
+  "guide.emeraldweapons.pari.text": "Right-click: stake materials to win a new look for your wings. The screen shows your odds before you bet. A lost bet takes the stake but raises the odds of the next one. The medallion never wears out.",
+  "contract.emeraldweapons.rempli": "Contract complete!",
+  "contract.emeraldweapons.chasse": "Monsters: %s / %s",
+  "contract.emeraldweapons.chasse.how": "Slay them with any weapon.",
+  "contract.emeraldweapons.loin": "Long shots: %s / %s",
+  "contract.emeraldweapons.loin.how": "Slay monsters ten blocks away from you or more.",
+  "contract.emeraldweapons.serie": "Without dying: %s / %s",
+  "contract.emeraldweapons.serie.how": "Slay monsters. A death resets the count.",
+  "contract.emeraldweapons.filon": "Arcencium: %s / %s",
+  "contract.emeraldweapons.filon.how": "Mine its ore, below level zero.",
+  "contract.emeraldweapons.eclaireur": "Reach this spot",
+  "contract.emeraldweapons.eclaireur.how": "One player is enough.",
+  "contract.emeraldweapons.forge": "Upgrade an item",
+  "contract.emeraldweapons.forge.how": "At the Arcencium Forge, with a Forge Stone.",
+  "guide.emeraldweapons.contrats": "Contracts",
+  "guide.emeraldweapons.contrats.text": "The purple line, on the left: a small extra goal, never required. Every player gets the reward shown. If you don't like it, ignore it: another one will take its place.",
+  "game.emeraldweapons.report.contracts": "Contracts completed: %s"
 }

@@ -99,6 +99,21 @@ public final class GuideCards {
         } else if (view.startsWith("objectif") && mc.player != null && !ObjectiveHud.current().key().equals(id)) {
             ObjectiveHud.accept(new com.emerald.guide.ObjectivePayload(id, Component.translatable("goal.emeraldweapons." + id, 5, 8),
                     Component.translatable("goal.emeraldweapons." + id + ".how", 8), mc.player.blockPosition().offset(300, 0, 210).asLong(), 5 / 8.0F));
+        } else if (view.startsWith("contrat") && mc.player != null && !ObjectiveHud.contractKey().equals(id)) {
+            // « main:contrat/chasse », et « main:contrat/rempli »
+            ObjectiveHud.accept(new com.emerald.guide.ObjectivePayload("lingots", Component.translatable("goal.emeraldweapons.lingots", 5, 8),
+                    Component.empty(), mc.player.blockPosition().offset(300, 0, 210).asLong(), 5 / 8.0F));
+            for (com.emerald.game.Contracts.Kind kind : com.emerald.game.Contracts.Kind.values()) {
+                if (kind.id().equals(id)) {
+                    ObjectiveHud.accept(com.emerald.game.Contracts.show(kind, 5 % kind.goal(0), kind.goal(0),
+                            id.equals("eclaireur") ? mc.player.blockPosition().offset(-180, 0, 160).asLong() : 0L, kind.reward(0)));
+                }
+            }
+            if (id.equals("rempli")) {
+                ObjectiveHud.accept(new com.emerald.guide.ContractPayload(new com.emerald.guide.ObjectivePayload(id,
+                        Component.translatable("contract.emeraldweapons.rempli"), Component.empty(), 0L, 1.0F),
+                        com.emerald.game.Contracts.Kind.CHASSE.reward(0)));
+            }
         }
     }
 

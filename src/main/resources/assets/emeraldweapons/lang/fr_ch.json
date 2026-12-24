@@ -1413,5 +1413,21 @@
   "guide.emeraldweapons.pari.text": "Clic droit : tu mises des matières pour gagner une nouvelle apparence d'ailes. L'écran affiche tes chances avant de parier. Un pari perdu prend la mise, mais augmente les chances du suivant. Le médaillon ne s'use pas.",
   "item.emeraldweapons.arcencium_shield.lumiere": "Éclaire comme une torche quand on le tient (avec les shaders)",
   "subtitles.emeraldweapons.weapon": "Une arme d'Arcencium frappe",
-  "mine.emeraldweapons.aurore.veil": "Restez une seconde dans le voile pour partir ; le traverser ne fait rien."
+  "mine.emeraldweapons.aurore.veil": "Restez une seconde dans le voile pour partir ; le traverser ne fait rien.",
+  "contract.emeraldweapons.rempli": "Contrat rempli !",
+  "contract.emeraldweapons.chasse": "Monstres : %s / %s",
+  "contract.emeraldweapons.chasse.how": "Vaincs-les avec l'arme de ton choix.",
+  "contract.emeraldweapons.loin": "Tirs de loin : %s / %s",
+  "contract.emeraldweapons.loin.how": "Abats des monstres à dix blocs de toi ou plus.",
+  "contract.emeraldweapons.serie": "Sans mourir : %s / %s",
+  "contract.emeraldweapons.serie.how": "Vaincs des monstres. Une mort remet le compte à zéro.",
+  "contract.emeraldweapons.filon": "Arcencium : %s / %s",
+  "contract.emeraldweapons.filon.how": "Casse son minerai, sous le niveau zéro.",
+  "contract.emeraldweapons.eclaireur": "Va jusqu'à ce point",
+  "contract.emeraldweapons.eclaireur.how": "Un seul joueur suffit.",
+  "contract.emeraldweapons.forge": "Améliore un objet",
+  "contract.emeraldweapons.forge.how": "À la Forge d'Arcencium, avec une Pierre de forge.",
+  "guide.emeraldweapons.contrats": "Les contrats",
+  "guide.emeraldweapons.contrats.text": "La ligne violette, à gauche : un petit objectif en plus, jamais obligatoire. Chaque joueur reçoit la récompense affichée. S'il ne te plaît pas, ignore-le : un autre le remplacera.",
+  "game.emeraldweapons.report.contracts": "Contrats remplis : %s"
 }

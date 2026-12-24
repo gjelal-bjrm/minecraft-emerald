@@ -79,6 +79,10 @@ public final class GameReport {
         for (ServerPlayer player : level.players()) {
             player.sendSystemMessage(title);
             player.sendSystemMessage(facts);
+            if (Contracts.done(state) > 0) {
+                player.sendSystemMessage(Component.translatable("game.emeraldweapons.report.contracts", Contracts.done(state))
+                        .withStyle(ChatFormatting.WHITE));
+            }
             if (time != null) {
                 player.sendSystemMessage(time);
             }

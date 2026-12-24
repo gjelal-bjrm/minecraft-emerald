@@ -212,6 +212,9 @@ public class ModNetwork {
         // l'objectif du moment (cahier §126)
         registrar.playToClient(com.emerald.guide.ObjectivePayload.TYPE, com.emerald.guide.ObjectivePayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.emerald.client.guide.ObjectiveHud.accept(payload)));
+        // le contrat facultatif du moment (cahier §131)
+        registrar.playToClient(com.emerald.guide.ContractPayload.TYPE, com.emerald.guide.ContractPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.emerald.client.guide.ObjectiveHud.accept(payload)));
 
         // turbo, glisse, figure : ce que montre la monture d'un joueur (RideFxPayload)
         registrar.playToServer(RideFxPayload.TYPE, RideFxPayload.STREAM_CODEC,

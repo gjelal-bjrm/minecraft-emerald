@@ -10782,3 +10782,28 @@ la porte precurseur des tours est ramenee a une grille de pixels.
 
 Lecons : un miroir pose en mur entier fait des rayures de rideau, le chrome est donc une tole brossee ; un marquage ne va que
 sur les flancs d'une caisse ; le toit reste sans arete, il doit s'effacer.
+
+## 131. Les contrats, facultatifs *(24 dec. 2026)*
+
+« L'idee des contrats est plutot sympa, oui. » Entre deux sanctuaires, la partie n'offrait que la route et la mine. Un
+CONTRAT est un petit objectif en plus, commun a l'equipe, jamais obligatoire : rien a accepter, rien a perdre.
+
+| Contrat | Ce qu'on fait | Au depart, chacun recoit |
+|---|---|---|
+| chasse | 12 monstres vaincus | 2 Pierres de forge |
+| loin | 6 monstres, a dix blocs ou plus | 2 Eclats du Destin |
+| serie | 12 monstres sans mourir (une mort remet le compte a zero) | 3 Plumes d'Arcencium |
+| filon | 5 minerais d'Arcencium | 4 lingots |
+| eclaireur | atteindre un point a 220-300 blocs, vers le prochain sanctuaire | 2 Eclats du Destin |
+| forge | une amelioration reussie | 3 Pierres de forge |
+
+Le nombre demande et la recompense montent avec les ancres tenues. Le premier vient a cinq minutes, puis deux minutes et
+demie de repos entre deux ; un contrat ignore laisse sa place au bout d'un quart d'heure. Jamais deux fois le meme de
+suite, jamais pendant un siege ni une fois le Faisceau leve, et la Forge seulement si quelqu'un porte une Pierre.
+
+A l'ecran : une ligne VIOLETTE sous l'objectif dore, plus discrete, la recompense dessinee a droite. L'explication s'ouvre
+treize secondes, jamais en meme temps que celle de l'objectif. Une fiche du Guide dit une seule fois ce que c'est ; le bilan
+de fin compte les contrats remplis. Essai : `/arcencium contrat`. Code : `game/Contracts`, `guide/ContractPayload`.
+
+**Les corbeaux de la Battue restent.** La regle, precisee par le joueur : nous ne CREONS aucun etre vivant ; ceux des
+autres mods, comme ces corbeaux du Twilight Forest, sont permis.

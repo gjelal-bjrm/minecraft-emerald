@@ -265,6 +265,13 @@ public class GameCommands {
                     .withStyle(net.minecraft.ChatFormatting.AQUA), true);
             return 1;
         }));
+        // un contrat tout de suite, sans attendre l'heure : l'outil de test (cahier §131)
+        root.then(Commands.literal("contrat").executes(ctx -> {
+            ServerLevel level = ctx.getSource().getServer().overworld();
+            GameState state = GameState.get(level);
+            Contracts.offer(level, state, Contracts.draw(level.random, state, level.players()), level.players());
+            return 1;
+        }));
         root.then(Commands.literal("skip")
                 .then(Commands.argument("minutes",
                                 com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 60))

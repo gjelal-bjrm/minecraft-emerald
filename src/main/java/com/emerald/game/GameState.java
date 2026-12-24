@@ -165,6 +165,8 @@ public class GameState extends SavedData {
     /** Le bilan de la partie en cours : toute l'equipe. */
     private int kills;
     private int deaths;
+    /** Le contrat en cours et le compte des contrats remplis (Contracts, cahier §131). */
+    private CompoundTag contract = new CompoundTag();
     private long finaleTick;
 
     public static GameState get(ServerLevel level) {
@@ -200,6 +202,7 @@ public class GameState extends SavedData {
         state.bestTicks = tag.getLong("BestTicks");
         state.kills = tag.getInt("Kills");
         state.deaths = tag.getInt("Deaths");
+        state.contract = tag.getCompound("Contract").copy();
         for (long packed : tag.getLongArray("Anchors")) {
             state.anchors.add(BlockPos.of(packed));
         }
@@ -252,6 +255,7 @@ public class GameState extends SavedData {
         tag.putLong("BestTicks", this.bestTicks);
         tag.putInt("Kills", this.kills);
         tag.putInt("Deaths", this.deaths);
+        tag.put("Contract", this.contract.copy());
         tag.putLongArray("Anchors", this.anchors.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putLongArray("Activated", this.activated.stream().mapToLong(BlockPos::asLong).toArray());
         tag.putLongArray("Built", this.built.stream().mapToLong(BlockPos::asLong).toArray());
@@ -346,6 +350,10 @@ public class GameState extends SavedData {
         return this.deaths;
     }
 
+    public CompoundTag contract() {
+        return this.contract;
+    }
+
     public void countKill() {
         this.kills++;
         setDirty();
@@ -427,6 +435,7 @@ public class GameState extends SavedData {
         this.cycle++;
         this.kills = 0;
         this.deaths = 0;
+        this.contract.remove("Done");
         this.anchorsActive = 0;
         this.anchorsInProgress = 0;
         this.garrisonRanks.clear();
@@ -653,6 +662,7 @@ public class GameState extends SavedData {
 
     public void begin(ServerLevel level) {
         this.status = Status.RUNNING;
+        this.contract = new CompoundTag();
         this.startTick = level.getGameTime();
         this.paused = false;
         this.pausedAt = 0L;
@@ -758,6 +768,7 @@ public class GameState extends SavedData {
         this.status = Status.LOBBY;
         this.kills = 0;
         this.deaths = 0;
+        this.contract = new CompoundTag();
         this.cycle = 1;
         this.paused = false;
         this.pausedAt = 0L;
