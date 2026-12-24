@@ -959,6 +959,9 @@ def write_blocks(images):
                        "entries": [{"type": "minecraft:item", "name": "emeraldweapons:" + name}],
                        "conditions": [{"condition": "minecraft:survives_explosion"}]}],
             "random_sequence": "emeraldweapons:blocks/" + name})
+    # les textures sont redessinees au pixel par haven_textures.py : celles d'ici ne servent que de depart
+    import haven_textures
+    haven_textures.main(True)
 
 
 def sealed(cur, cells, air, cables):

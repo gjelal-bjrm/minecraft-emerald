@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_carpet"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_carpet"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_carpet_1"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_carpet_2"
+      }
+    ]
   }
 }

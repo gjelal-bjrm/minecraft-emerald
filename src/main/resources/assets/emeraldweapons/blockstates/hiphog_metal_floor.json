@@ -1,7 +1,18 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_metal_floor"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_metal_floor"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_metal_floor_1"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_metal_floor_2"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_metal_floor_3"
+      }
+    ]
   }
 }

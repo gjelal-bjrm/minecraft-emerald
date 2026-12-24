@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_yellow_metal"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_metal"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_metal_1"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_metal_2"
+      }
+    ]
   }
 }

@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_roof"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_roof"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_roof_1"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_roof_2"
+      }
+    ]
   }
 }

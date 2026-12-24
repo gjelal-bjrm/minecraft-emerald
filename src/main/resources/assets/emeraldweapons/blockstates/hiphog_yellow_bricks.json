@@ -1,7 +1,15 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_yellow_bricks"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_bricks"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_bricks_1"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_yellow_bricks_2"
+      }
+    ]
   }
 }

@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_column",
   "textures": {
-    "all": "emeraldweapons:block/hiphog_crate"
+    "side": "emeraldweapons:block/hiphog_crate",
+    "end": "emeraldweapons:block/hiphog_crate_top"
   }
 }

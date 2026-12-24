@@ -1,7 +1,12 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_pillar"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_pillar"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_pillar_1"
+      }
+    ]
   }
 }

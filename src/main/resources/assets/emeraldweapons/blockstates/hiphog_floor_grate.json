@@ -1,7 +1,12 @@
 {
   "variants": {
-    "": {
-      "model": "emeraldweapons:block/hiphog_floor_grate"
-    }
+    "": [
+      {
+        "model": "emeraldweapons:block/hiphog_floor_grate"
+      },
+      {
+        "model": "emeraldweapons:block/hiphog_floor_grate_1"
+      }
+    ]
   }
 }

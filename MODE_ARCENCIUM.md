@@ -10768,3 +10768,17 @@ n'etaient qu'aux trois bras : trois lieux de plus sur l'arc, dont des chats au-d
 - **Lueur des tirs** (`tools/weapon_fx.py`, dessin GLOW) : bord ondule et grains epars. En seize paliers et bien
   ronde, elle montrait des anneaux nets, parce que le shader jette tout ce qui est sous un dixieme d'opacite.
 - **Dards des explosions** : `FxPen.dart`, fins aux deux bouts ; un trait simple finissait coupe a plat.
+
+## 130. Haven : les matieres redessinees au pixel *(24 dec. 2026)*
+
+« On avait fait des textures et des materiaux uniquement pour le Haven, bases sur le vrai jeu. Je trouve qu'ils sont mal
+faits. » Et : « n'oublie pas de garder le theme Minecraft. » Ils etaient les images de Jak 3 reduites a 16 pixels par
+moyenne : briques, soudures, capiton et tissage y fondaient en taches.
+
+`tools/haven_textures.py` les redessine en 32 x 32, trait par trait : six tons par matiere, releves sur la texture du jeu
+(`tools/refs/haven_tones.json`), aretes nettes, lumiere d'en haut a gauche. Vingt-deux matieres du bar, leurs variantes tirees
+au hasard sur les grandes surfaces, seize pieces de mobilier (borne, ratelier, coffre d'amenagement, cadre des fenetres) ;
+la porte precurseur des tours est ramenee a une grille de pixels.
+
+Lecons : un miroir pose en mur entier fait des rayures de rideau, le chrome est donc une tole brossee ; un marquage ne va que
+sur les flancs d'une caisse ; le toit reste sans arete, il doit s'effacer.
