@@ -88,6 +88,17 @@ public class ModRecipeProvider extends RecipeProvider {
                 .requires(ModBlocks.PRISM_LOG.get())
                 .unlockedBy(getHasName(ModBlocks.PRISM_LOG.get()), has(ModBlocks.PRISM_LOG.get()))
                 .save(out);
+        for (com.emerald.block.ForestBlocks.Essence essence : com.emerald.block.ForestBlocks.ESSENCES) {
+            // toutes les essences donnent les memes planches et la meme fibre : on se fournit ou l'on est
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.BUILDING_BLOCKS, ModBlocks.CRYSTAL_PLANKS.get(), 4)
+                    .requires(essence.log().get())
+                    .unlockedBy(getHasName(essence.log().get()), has(essence.log().get()))
+                    .save(out, com.emerald.main.EmeraldWeaponsMod.MODID + ":crystal_planks_from_" + essence.name());
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.PRISM_FIBER.get())
+                    .requires(essence.leaves().get(), 3)
+                    .unlockedBy(getHasName(essence.leaves().get()), has(essence.leaves().get()))
+                    .save(out, com.emerald.main.EmeraldWeaponsMod.MODID + ":prism_fiber_from_" + essence.name());
+        }
         family(out, ModBlocks.CRYSTAL_PLANKS, ModBlocks.CRYSTAL_STAIRS, ModBlocks.CRYSTAL_SLAB, null);
         fenceBuilder(ModBlocks.CRYSTAL_FENCE.get(), Ingredient.of(ModBlocks.CRYSTAL_PLANKS.get()))
                 .unlockedBy(getHasName(ModBlocks.CRYSTAL_PLANKS.get()), has(ModBlocks.CRYSTAL_PLANKS.get()))

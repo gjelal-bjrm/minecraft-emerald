@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/tall_prism_grass_top",
+    "layer1": "emeraldweapons:block/tall_prism_grass_glow_top"
+  }
+}

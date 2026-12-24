@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "conditions": [
+            {
+              "block": "emeraldweapons:sun_lily",
+              "condition": "minecraft:block_state_property",
+              "properties": {
+                "half": "lower"
+              }
+            }
+          ],
+          "name": "emeraldweapons:sun_lily"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "emeraldweapons:blocks/sun_lily"
+}

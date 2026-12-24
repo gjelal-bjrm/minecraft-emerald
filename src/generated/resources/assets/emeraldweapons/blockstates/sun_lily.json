@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "emeraldweapons:block/sun_lily_bottom"
+    },
+    "half=upper": {
+      "model": "emeraldweapons:block/sun_lily_top"
+    }
+  }
+}

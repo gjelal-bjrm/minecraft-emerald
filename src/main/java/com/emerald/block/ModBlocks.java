@@ -378,7 +378,7 @@ public class ModBlocks {
     }
 
     /** Enregistre un bloc de la palette du village (+ item, + onglet creatif). */
-    private static <T extends Block> DeferredBlock<T> village(String name, Supplier<T> block) {
+    static <T extends Block> DeferredBlock<T> village(String name, Supplier<T> block) {
         DeferredBlock<T> b = registerBlock(name, block);
         VILLAGE_BLOCKS.add(b);
         return b;
@@ -395,6 +395,7 @@ public class ModBlocks {
     }
 
     public static void register(IEventBus eventbus) {
+        ForestBlocks.init();
         HipHogBlocks.init();
         BLOCKS.register(eventbus);
     }

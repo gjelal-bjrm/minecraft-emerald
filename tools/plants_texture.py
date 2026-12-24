@@ -98,35 +98,6 @@ def grass_side(var):
     return solid(tones, GRASS), glow_frames(spots)
 
 
-def leaves(var):
-    """Des feuilles carrees qui se chevauchent, des trous sombres, une feuille sur six qui luit."""
-    rnd = random.Random(100 + var)
-    tones, owner = {}, {}
-    count = 215
-    for i in range(count):
-        x, y = rnd.randrange(N), rnd.randrange(N)
-        w, hh = rnd.choice(((3, 3), (4, 3), (3, 4), (4, 4), (2, 3)))
-        light = 0.18 + 0.46 * i / count + rnd.uniform(-0.06, 0.06)     # les dernieres sont devant
-        for a in range(w):
-            for b in range(hh):
-                if (a, b) in ((0, 0), (w - 1, hh - 1)) and w * hh > 6:
-                    continue                                          # deux coins rognes
-                p = ((x + a) % N, (y + b) % N)
-                tones[p] = light + (0.16 if b == 0 or a == 0 else 0) - (0.14 if b == hh - 1 or a == w - 1 else 0)
-                owner[p] = i
-    spots = {}
-    for (x, y), i in owner.items():
-        if i % 5 == 0 and i > 40:
-            spots[x, y] = ((x + y) / N + 0.12 * h(i, var, 101), max(0.0, min(1.0, (tones[x, y] - 0.2) * 1.7)))
-    im = solid(tones, LEAF)
-    px = im.load()
-    for x in range(N):                                    # les trous gardent un vert sombre (mipmaps)
-        for y in range(N):
-            if (x, y) not in tones:
-                px[x, y] = LEAF[0] + (0,)
-    return im, glow_frames(spots, LEAF, floor=0.40)
-
-
 def blade(tones, x, top, lean, shade=0.0, wide=1):
     """Un brin d'herbe : du pied (y = 31) a la pointe ; rend ses points, de la pointe au pied."""
     pts = []
@@ -303,8 +274,7 @@ def everything():
     out = {}
     for k in range(3):
         s = "_%d" % k if k else ""
-        for name, fn in (("prismatic_grass_block_top", grass_top), ("prismatic_grass_block_side", grass_side),
-                         ("prism_leaves", leaves)):
+        for name, fn in (("prismatic_grass_block_top", grass_top), ("prismatic_grass_block_side", grass_side)):
             im, glow = fn(k)
             out[name + s], out[name + "_glow" + s] = [im], glow
     for name, fn in (("prism_tuft", tuft), ("prism_bloom", bloom), ("prism_sapling", sapling)):
@@ -321,7 +291,7 @@ def everything():
 def main():
     tex = everything()
     write(tex, "--install" in sys.argv)
-    shown = ["prismatic_grass_block_top", "prismatic_grass_block_side", "prism_leaves", "prism_tuft", "prism_bloom",
+    shown = ["prismatic_grass_block_top", "prismatic_grass_block_side", "prism_tuft", "prism_bloom",
              "prism_sapling", "hiphog_bottle_shelf", "hiphog_wood", "hiphog_glass"]
     out = Image.new("RGBA", (5 * 390, 3 * 390), (96, 96, 100, 255))
     cells = []
@@ -331,7 +301,7 @@ def main():
             if n + "_glow" in tex:
                 im.alpha_composite(tex[n + "_glow"][0])
             cells.append(im)
-    for n in ("prismatic_grass_block_top_glow", "prism_tuft_glow", "prism_bloom_glow", "prism_leaves_glow"):
+    for n in ("prismatic_grass_block_top_glow", "prism_tuft_glow", "prism_bloom_glow"):
         cells.append(tex[n][3])
     for i, im in enumerate(cells):
         big = im.resize((384, 384), Image.NEAREST)

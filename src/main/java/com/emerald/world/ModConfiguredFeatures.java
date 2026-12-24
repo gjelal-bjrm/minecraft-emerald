@@ -38,4 +38,9 @@ public final class ModConfiguredFeatures {
 
     /** Le tirage : petit le plus souvent, grand de temps en temps. */
     public static final ResourceKey<ConfiguredFeature<?, ?>> PRISM_GROVE = key("prism_grove");
+
+    /** Les trois essences de la Foret d'Arcencium (cahier §124), quand Dynamic Trees n'est pas la. */
+    public static final ResourceKey<ConfiguredFeature<?, ?>> VIOLET_TREE = key("violet_prism_tree");
+    public static final ResourceKey<ConfiguredFeature<?, ?>> AMBER_TREE = key("amber_prism_tree");
+    public static final ResourceKey<ConfiguredFeature<?, ?>> AZURE_TREE = key("azure_prism_tree");
 }

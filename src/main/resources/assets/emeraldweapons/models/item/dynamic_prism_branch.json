@@ -1,0 +1,7 @@
+{
+  "parent": "dynamictrees:item/branch",
+  "textures": {
+    "bark": "emeraldweapons:block/prism_log",
+    "rings": "emeraldweapons:block/prism_log_top"
+  }
+}

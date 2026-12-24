@@ -1,0 +1,27 @@
+{
+  "family": "emeraldweapons:dynamic_violet_prism",
+  "tapering": 0.25,
+  "signal_energy": 24.0,
+  "up_probability": 7,
+  "lowest_branch_height": 5,
+  "growth_rate": 0.9,
+  "soil_longevity": 16,
+  "max_branch_radius": 24,
+  "growth_logic_kit": {
+    "name": "dynamictrees:conifer",
+    "properties": {
+      "energy_divisor": 5
+    }
+  },
+  "features": [
+    "dynamictrees:conifer_topper",
+    "dynamictrees:clear_volume"
+  ],
+  "leaves_properties": "emeraldweapons:dynamic_violet_prism",
+  "preferred_climate": "temperate",
+  "climate_tolerance": 1.0,
+  "acceptable_soils": [
+    "dirt_like"
+  ],
+  "primitive_sapling": "emeraldweapons:violet_prism_sapling"
+}

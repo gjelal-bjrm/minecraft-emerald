@@ -1,23 +1,26 @@
-// 1.21.1	2026-09-09T13:11:21.3081586	Tags for minecraft:block mod id emeraldweapons
+// 1.21.1	2026-12-24T10:25:37.3585565	Tags for minecraft:block mod id emeraldweapons
+39df8817ef80709acc8d6418fce9edbcba30c6ee data/minecraft/tags/block/climbable.json
 ff2fe966597288b811ed5744943482a89e49cee6 data/minecraft/tags/block/dirt.json
 e13c12e778f2f778b2f3a318b653c78f9f2161c9 data/minecraft/tags/block/fences.json
-8dae5a8cec61ffe16440c5e4645c4a9c53520a16 data/minecraft/tags/block/flowers.json
+8cce53e39557fb94f31ec61e84fa5be1f70d5c26 data/minecraft/tags/block/flowers.json
 72d17d8f4b5922232f315de3241f6916d6a873ca data/minecraft/tags/block/impermeable.json
-22a764986b8059f9e2489b3a1b1c1b9558888170 data/minecraft/tags/block/leaves.json
-c57fa0518314a10a2e3538c372b0afc0a8a7d0a3 data/minecraft/tags/block/logs_that_burn.json
-3a1fe728b7f4ef366d7fd37f86220c128f0c7874 data/minecraft/tags/block/mineable/axe.json
-22a764986b8059f9e2489b3a1b1c1b9558888170 data/minecraft/tags/block/mineable/hoe.json
-969408c04301456256f8292aeb50e4a044461532 data/minecraft/tags/block/mineable/pickaxe.json
+828242e8284367e4ce6821591168f54474120fb7 data/minecraft/tags/block/inside_step_sound_blocks.json
+877d06390831172505529a52dbcefccc56d6245e data/minecraft/tags/block/leaves.json
+1efcdb1393901466545287bf3fd5c6fe3731f306 data/minecraft/tags/block/logs_that_burn.json
+2ab4d3c2ae5cd89f7a49e454a811628d1b039959 data/minecraft/tags/block/mineable/axe.json
+877d06390831172505529a52dbcefccc56d6245e data/minecraft/tags/block/mineable/hoe.json
+ef48a43daaa6b79097fb659055b94e011b79b55e data/minecraft/tags/block/mineable/pickaxe.json
 ff2fe966597288b811ed5744943482a89e49cee6 data/minecraft/tags/block/mineable/shovel.json
 dfb0021f1ba3db3f978e86ffefe5e54dd2b524d1 data/minecraft/tags/block/needs_diamond_tool.json
 a5c7aa48a1b74209cf5dfdcf07e00b19bf8b1dbb data/minecraft/tags/block/needs_iron_tool.json
 f6bccb84a2440c4fd12cf1031c99717f8e56627f data/minecraft/tags/block/planks.json
-ffe9673497072018e7e40980ee1c4be3931b67cd data/minecraft/tags/block/replaceable_by_trees.json
-8bb56981be859dc30080bf7f9987b2650e931e92 data/minecraft/tags/block/saplings.json
+5c5b8bcada9d4c1d87b959a434597bff53d25bbd data/minecraft/tags/block/replaceable_by_trees.json
+71b57dea432dc9aa55f5dee2e7c1dc5e93bf55b2 data/minecraft/tags/block/saplings.json
 470a388b253c2ace66c72b332fea2f757beaac84 data/minecraft/tags/block/slabs.json
-8dae5a8cec61ffe16440c5e4645c4a9c53520a16 data/minecraft/tags/block/small_flowers.json
+385711f1c7ae7547b933e039cbb7a35b273a0b80 data/minecraft/tags/block/small_flowers.json
 c9a7502f8bf4ab98c37a2cb67a563b0a7e37420b data/minecraft/tags/block/stairs.json
-5193ae9f0fd6532b80f1154281e324169cdbdc4f data/minecraft/tags/block/sword_efficient.json
+aab01b99d886b4585059a3b9d0541737cdf33c69 data/minecraft/tags/block/sword_efficient.json
+959aca607ab08f50d604cd342452b0a3c61ec441 data/minecraft/tags/block/tall_flowers.json
 eb9eb66b0e24fceb990453a139a2d668f5e3cc29 data/minecraft/tags/block/walls.json
 e13c12e778f2f778b2f3a318b653c78f9f2161c9 data/minecraft/tags/block/wooden_fences.json
 ba717ef050a9c1a3e1ccadc604582beb99cc4280 data/minecraft/tags/block/wooden_slabs.json

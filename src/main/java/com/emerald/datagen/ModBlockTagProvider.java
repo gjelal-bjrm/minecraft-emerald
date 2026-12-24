@@ -1,5 +1,6 @@
 package com.emerald.datagen;
 
+import com.emerald.block.ForestBlocks;
 import com.emerald.block.ModBlocks;
 import com.emerald.main.EmeraldWeaponsMod;
 import net.minecraft.core.HolderLookup;
@@ -61,6 +62,9 @@ public class ModBlockTagProvider extends BlockTagsProvider {
         tag(BlockTags.MINEABLE_WITH_HOE).add(ModBlocks.PRISM_LEAVES.get());
         for (DeferredBlock<? extends Block> holder : ModBlocks.VILLAGE_BLOCKS) {
             Block b = holder.get();
+            if (forest(b)) {
+                continue;
+            }
             if (axe.contains(b)) {
                 tag(BlockTags.MINEABLE_WITH_AXE).add(b);
             } else if (!none.contains(b) && b != ModBlocks.PRISMATIC_GRASS_BLOCK.get()
@@ -92,6 +96,36 @@ public class ModBlockTagProvider extends BlockTagsProvider {
         tag(BlockTags.REPLACEABLE_BY_TREES).add(ModBlocks.PRISM_TUFT.get(), ModBlocks.PRISM_BLOOM.get());
         tag(BlockTags.SWORD_EFFICIENT).add(ModBlocks.PRISM_TUFT.get(), ModBlocks.PRISM_BLOOM.get(),
                 ModBlocks.PRISM_LEAVES.get(), ModBlocks.PRISM_SAPLING.get());
+        for (ForestBlocks.Essence essence : ForestBlocks.ESSENCES) {
+            tag(BlockTags.MINEABLE_WITH_AXE).add(essence.log().get());
+            tag(BlockTags.LOGS_THAT_BURN).add(essence.log().get());
+            tag(BlockTags.LEAVES).add(essence.leaves().get());
+            tag(BlockTags.MINEABLE_WITH_HOE).add(essence.leaves().get());
+            tag(BlockTags.SAPLINGS).add(essence.sapling().get());
+            tag(BlockTags.SWORD_EFFICIENT).add(essence.leaves().get(), essence.sapling().get());
+        }
+        ForestBlocks.FLOWERS.forEach(b -> {
+            tag(BlockTags.SMALL_FLOWERS).add(b.get());
+            tag(BlockTags.FLOWERS).add(b.get());
+        });
+        ForestBlocks.TALL_FLOWERS.forEach(b -> {
+            tag(BlockTags.TALL_FLOWERS).add(b.get());
+            tag(BlockTags.FLOWERS).add(b.get());
+        });
+        tag(BlockTags.FLOWERS).add(ForestBlocks.PRISM_PETALS.get());
+        tag(BlockTags.INSIDE_STEP_SOUND_BLOCKS).add(ForestBlocks.PRISM_PETALS.get());
+        tag(BlockTags.CLIMBABLE).add(ForestBlocks.LIGHT_VINE.get());
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ForestBlocks.CRYSTAL_SPROUT.get());
+        ForestBlocks.CROSSES.forEach(b -> tag(BlockTags.REPLACEABLE_BY_TREES).add(b.get()));
+        ForestBlocks.TALLS.forEach(b -> tag(BlockTags.REPLACEABLE_BY_TREES).add(b.get()));
+        tag(BlockTags.REPLACEABLE_BY_TREES).add(ForestBlocks.PRISM_GRASS.get(), ForestBlocks.PRISM_PETALS.get(), ForestBlocks.LIGHT_VINE.get(), ForestBlocks.CRYSTAL_SPROUT.get());
         tag(BlockTags.IMPERMEABLE).add(ModBlocks.PRISMATIC_GLASS.get());
+    }
+
+    /** Les blocs de la foret ont leurs propres etiquettes, plus bas : ni pioche ni hache par defaut. */
+    private static boolean forest(Block b) {
+        return ForestBlocks.ESSENCES.stream().anyMatch(e -> b == e.log().get() || b == e.leaves().get() || b == e.sapling().get())
+                || b instanceof com.emerald.block.ForestPlantBlock || b instanceof com.emerald.block.ForestTallPlantBlock
+                || b == ForestBlocks.PRISM_PETALS.get() || b == ForestBlocks.LIGHT_VINE.get() || b == ForestBlocks.CRYSTAL_SPROUT.get();
     }
 }

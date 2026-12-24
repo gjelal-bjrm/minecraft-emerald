@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "emeraldweapons:block/prism_grass"
+      },
+      {
+        "model": "emeraldweapons:block/prism_grass_1"
+      },
+      {
+        "model": "emeraldweapons:block/prism_grass_2"
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 package com.emerald.datagen;
 
+import com.emerald.block.ForestBlocks;
 import com.emerald.block.ModBlocks;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.loot.BlockLootSubProvider;
@@ -44,6 +45,18 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
                 add(block, b -> createLeavesDrops(b, ModBlocks.PRISM_SAPLING.get(), NORMAL_LEAVES_SAPLING_CHANCES));
             } else if (block == ModBlocks.PRISM_TUFT.get()) {
                 add(block, b -> createShearsOnlyDrop(b));
+            } else if (block instanceof com.emerald.block.PrismLeavesBlock) {
+                add(block, b -> createLeavesDrops(b, ForestBlocks.ESSENCES.stream().filter(e -> e.leaves().get() == b).findFirst().orElseThrow().sapling().get(),
+                        NORMAL_LEAVES_SAPLING_CHANCES));
+            } else if (block == ForestBlocks.PRISM_GRASS.get() || block == ForestBlocks.PRISM_FERN.get()) {
+                add(block, b -> createShearsOnlyDrop(b));
+            } else if (block == ForestBlocks.TALL_PRISM_GRASS.get()) {
+                add(block, b -> createDoublePlantShearsDrop(ForestBlocks.TALL_PRISM_GRASS.get()));
+            } else if (block instanceof com.emerald.block.ForestTallPlantBlock) {
+                add(block, b -> createSinglePropConditionTable(b, net.minecraft.world.level.block.DoublePlantBlock.HALF,
+                        net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+            } else if (block == ForestBlocks.PRISM_PETALS.get()) {
+                add(block, this::createPetalsDrops);
             } else {
                 dropSelf(block);
             }

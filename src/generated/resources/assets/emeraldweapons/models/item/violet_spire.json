@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/violet_spire",
+    "layer1": "emeraldweapons:block/violet_spire_glow"
+  }
+}

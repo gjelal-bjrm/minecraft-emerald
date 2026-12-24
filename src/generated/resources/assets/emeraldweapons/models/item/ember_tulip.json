@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/ember_tulip",
+    "layer1": "emeraldweapons:block/ember_tulip_glow"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "emeraldweapons:block/azure_orchid_bottom"
+    },
+    "half=upper": {
+      "model": "emeraldweapons:block/azure_orchid_top"
+    }
+  }
+}

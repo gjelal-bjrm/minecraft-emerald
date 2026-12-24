@@ -39,6 +39,8 @@ public class EmeraldWeaponsMod {
         modEventBus.addListener(ModDataGenerators::gatherData);
         ModCreativeModeTabs.register(modEventBus);
         ModBlocks.register(modEventBus);
+        com.emerald.world.forest.ForestFeatures.register(modEventBus);
+        com.emerald.compat.DynamicTreesCompat.register(modEventBus);
         com.emerald.block.entity.ModBlockEntities.register(modEventBus);
         com.emerald.menu.ModMenus.register(modEventBus);
         Jak3Registry.register(modEventBus);         // ← modBus → modEventBus

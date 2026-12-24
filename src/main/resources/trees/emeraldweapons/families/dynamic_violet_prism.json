@@ -1,0 +1,7 @@
+{
+  "common_leaves": "emeraldweapons:dynamic_violet_prism",
+  "common_species": "emeraldweapons:dynamic_violet_prism",
+  "primitive_log": "emeraldweapons:violet_prism_log",
+  "generate_stripped_branch": false,
+  "max_branch_radius": 24
+}

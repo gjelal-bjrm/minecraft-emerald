@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "emeraldweapons:block/azure_prism_log_top_2",
+    "side": "emeraldweapons:block/azure_prism_log_2"
+  }
+}

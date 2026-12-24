@@ -2549,6 +2549,10 @@ public final class PhotoAutomaton {
         if (stage == null) {
             placeShowcase(level, player, new Shot(shot.name(), ResourceLocation.fromNamespaceAndPath("vitrine", "face"), 0));
         }
+        for (net.minecraft.world.entity.Entity old : level.getEntities((net.minecraft.world.entity.Entity) null,
+                new net.minecraft.world.phys.AABB(stage).inflate(24), e -> !(e instanceof ServerPlayer))) {
+            old.discard();
+        }
         String path = shot.biome().getPath();
         int cut = path.indexOf('/');
         String view = cut < 0 ? path : path.substring(0, cut);
@@ -2700,11 +2704,18 @@ public final class PhotoAutomaton {
             from = new BlockPos(Integer.parseInt(xz[0].trim()), 64, Integer.parseInt(xz[1].trim()));
         }
         ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, shot.biome());
-        Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(holder -> holder.is(key), from, 6400, 32, 64);
-        if (found == null) {
+        BlockPos at;
+        if (key.equals(com.emerald.world.forest.ArcenciumForest.BIOME)) {
+            // au coeur de la foret, un peu plus loin a chaque prise
+            at = com.emerald.world.forest.ArcenciumForest.nearest(level, from, 3);
+            at = at == null ? null : at.offset(37 * (index % 5) - 74, 0, 53 * (index % 4) - 80);
+        } else {
+            Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(holder -> holder.is(key), from, 6400, 32, 64);
+            at = found == null ? null : found.getFirst();
+        }
+        if (at == null) {
             return false;
         }
-        BlockPos at = found.getFirst();
         // les troncons autour se generent d'abord : le client les recevra finis
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {

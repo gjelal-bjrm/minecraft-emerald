@@ -1,0 +1,51 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves"
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves",
+        "y": 270
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_1"
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_1",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_1",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_1",
+        "y": 270
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_2"
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_2",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_2",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/azure_prism_leaves_2",
+        "y": 270
+      }
+    ]
+  }
+}

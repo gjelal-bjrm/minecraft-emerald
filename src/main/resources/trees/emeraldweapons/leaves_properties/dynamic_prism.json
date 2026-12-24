@@ -1,0 +1,6 @@
+{
+  "primitive_leaves": "emeraldweapons:prism_leaves",
+  "smother": 3,
+  "has_tick_particles": true,
+  "cell_kit": "dynamictrees:dark_oak"
+}

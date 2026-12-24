@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/sun_lily_top",
+    "layer1": "emeraldweapons:block/sun_lily_glow_top"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "feature": "emeraldweapons:giant_prism_tree",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 7
+    }
+  ]
+}

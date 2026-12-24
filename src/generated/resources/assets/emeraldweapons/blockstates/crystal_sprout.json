@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "emeraldweapons:block/crystal_sprout"
+      },
+      {
+        "model": "emeraldweapons:block/crystal_sprout",
+        "y": 90
+      },
+      {
+        "model": "emeraldweapons:block/crystal_sprout",
+        "y": 180
+      },
+      {
+        "model": "emeraldweapons:block/crystal_sprout",
+        "y": 270
+      }
+    ]
+  }
+}

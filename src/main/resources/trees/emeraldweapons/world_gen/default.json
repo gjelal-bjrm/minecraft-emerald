@@ -1,0 +1,18 @@
+[
+  {
+    "select": "emeraldweapons:arcencium_forest",
+    "apply": {
+      "species": {
+        "random": {
+          "emeraldweapons:dynamic_prism": 5,
+          "emeraldweapons:dynamic_violet_prism": 4,
+          "emeraldweapons:dynamic_amber_prism": 4,
+          "emeraldweapons:dynamic_azure_prism": 3
+        }
+      },
+      "density": "noise() * 0.75",
+      "chance": 0.85,
+      "forestness": 1.0
+    }
+  }
+]

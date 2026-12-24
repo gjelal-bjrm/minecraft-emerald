@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/dawn_bell",
+    "layer1": "emeraldweapons:block/dawn_bell_glow"
+  }
+}

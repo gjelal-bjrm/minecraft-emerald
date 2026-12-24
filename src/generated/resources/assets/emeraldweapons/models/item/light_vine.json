@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/light_vine_tip",
+    "layer1": "emeraldweapons:block/light_vine_tip_glow"
+  }
+}

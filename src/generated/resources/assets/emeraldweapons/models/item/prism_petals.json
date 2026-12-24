@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "emeraldweapons:block/prism_petals",
+    "layer1": "emeraldweapons:block/prism_petals_glow"
+  }
+}

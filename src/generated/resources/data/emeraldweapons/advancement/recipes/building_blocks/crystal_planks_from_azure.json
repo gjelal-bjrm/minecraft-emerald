@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_azure_prism_log": {
+      "conditions": {
+        "items": [
+          {
+            "items": "emeraldweapons:azure_prism_log"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "emeraldweapons:crystal_planks_from_azure"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_azure_prism_log"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "emeraldweapons:crystal_planks_from_azure"
+    ]
+  }
+}

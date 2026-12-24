@@ -1,0 +1,4 @@
+{
+  "primitive_soil": "emeraldweapons:prismatic_grass_block",
+  "acceptable_soils": [ "dirt_like" ]
+}

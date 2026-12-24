@@ -3,6 +3,12 @@
     "emeraldweapons:prism_tuft",
     "emeraldweapons:prism_bloom",
     "emeraldweapons:prism_leaves",
-    "emeraldweapons:prism_sapling"
+    "emeraldweapons:prism_sapling",
+    "emeraldweapons:violet_prism_leaves",
+    "emeraldweapons:violet_prism_sapling",
+    "emeraldweapons:amber_prism_leaves",
+    "emeraldweapons:amber_prism_sapling",
+    "emeraldweapons:azure_prism_leaves",
+    "emeraldweapons:azure_prism_sapling"
   ]
 }

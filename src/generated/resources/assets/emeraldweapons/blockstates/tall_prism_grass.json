@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "half=lower": {
+      "model": "emeraldweapons:block/tall_prism_grass_bottom"
+    },
+    "half=upper": {
+      "model": "emeraldweapons:block/tall_prism_grass_top"
+    }
+  }
+}

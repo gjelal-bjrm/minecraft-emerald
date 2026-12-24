@@ -1,0 +1,6 @@
+{
+  "parent": "dynamictrees:item/standard_seed",
+  "textures": {
+    "layer0": "emeraldweapons:item/dynamic_azure_prism_seed"
+  }
+}

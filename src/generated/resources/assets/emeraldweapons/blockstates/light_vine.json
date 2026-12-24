@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "tip=false": {
+      "model": "emeraldweapons:block/light_vine"
+    },
+    "tip=true": {
+      "model": "emeraldweapons:block/light_vine_tip"
+    }
+  }
+}

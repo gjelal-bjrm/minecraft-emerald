@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "emeraldweapons:dynamic_prism_branch",
+      "required": false
+    },
+    {
+      "id": "emeraldweapons:dynamic_violet_prism_branch",
+      "required": false
+    },
+    {
+      "id": "emeraldweapons:dynamic_amber_prism_branch",
+      "required": false
+    },
+    {
+      "id": "emeraldweapons:dynamic_azure_prism_branch",
+      "required": false
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 package com.emerald.datagen;
 
+import com.emerald.block.ForestBlocks;
+import com.emerald.block.LightVineBlock;
 import com.emerald.block.ModBlocks;
 import com.emerald.main.EmeraldWeaponsMod;
 import net.minecraft.core.Direction;
@@ -81,7 +83,30 @@ public class ModBlockStateProvider extends BlockStateProvider {
         cross(ModBlocks.PRISM_TUFT);
         cross(ModBlocks.PRISM_SAPLING);
         variedLog(ModBlocks.PRISM_LOG, 6);       // tools/log_texture.py
-        turned(ModBlocks.PRISM_LEAVES, leaves(""), leaves("_1"), leaves("_2"));
+        turned(ModBlocks.PRISM_LEAVES, leaves("prism_leaves", ""), leaves("prism_leaves", "_1"), leaves("prism_leaves", "_2"));
+
+        // --- la Foret d'Arcencium : tools/forest_texture.py
+        for (ForestBlocks.Essence essence : ForestBlocks.ESSENCES) {
+            variedLog(essence.log(), 3);
+            String foliage = essence.leaves().getId().getPath();
+            ModelFile[] models = {leaves(foliage, ""), leaves(foliage, "_1"), leaves(foliage, "_2")};
+            turned(essence.leaves(), models);
+            cross(essence.sapling());
+        }
+        ForestBlocks.CROSSES.forEach(this::cross);
+        ForestBlocks.TALLS.forEach(this::tall);
+        getVariantBuilder(ForestBlocks.PRISM_GRASS.get()).partialState().setModels(
+                new ConfiguredModel(crossModel("prism_grass", modLoc("block/prism_grass"), modLoc("block/prism_grass_glow"))),
+                new ConfiguredModel(crossModel("prism_grass_1", modLoc("block/prism_grass_1"), modLoc("block/prism_grass_glow_1"))),
+                new ConfiguredModel(crossModel("prism_grass_2", modLoc("block/prism_grass_2"), modLoc("block/prism_grass_glow_2"))));
+        flat("prism_grass", modLoc("block/prism_grass"), modLoc("block/prism_grass_glow"));
+        getVariantBuilder(ForestBlocks.LIGHT_VINE.get()).forAllStates(state -> {
+            String name = state.getValue(LightVineBlock.TIP) ? "light_vine_tip" : "light_vine";
+            return ConfiguredModel.builder().modelFile(crossModel(name, modLoc("block/" + name), modLoc("block/" + name + "_glow"))).build();
+        });
+        flat("light_vine", modLoc("block/light_vine_tip"), modLoc("block/light_vine_tip_glow"));
+        petals();
+        crystals();
 
         // --- textile
         for (DeferredBlock<Block> wool : List.of(ModBlocks.VERDIGRIS_WOOL, ModBlocks.OCHRE_WOOL,
@@ -208,11 +233,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .ao(false).emissivity(15, 15).end();
     }
 
-    private ModelFile leaves(String suffix) {
-        return models().withExistingParent("prism_leaves" + suffix, mcLoc("block/block")).renderType("cutout_mipped")
-                .texture("particle", modLoc("block/prism_leaves" + suffix))
-                .texture("all", modLoc("block/prism_leaves" + suffix))
-                .texture("glow", modLoc("block/prism_leaves_glow" + suffix))
+    private ModelFile leaves(String name, String suffix) {
+        return models().withExistingParent(name + suffix, mcLoc("block/block")).renderType("cutout_mipped")
+                .texture("particle", modLoc("block/" + name + suffix))
+                .texture("all", modLoc("block/" + name + suffix))
+                .texture("glow", modLoc("block/" + name + "_glow" + suffix))
                 .element().from(0, 0, 0).to(16, 16, 16)
                 .allFaces((side, face) -> face.texture("#all").uvs(0, 0, 16, 16).cullface(side)).end()
                 .element().from(0, 0, 0).to(16, 16, 16).shade(false)
@@ -225,6 +250,75 @@ public class ModBlockStateProvider extends BlockStateProvider {
         String name = block.getId().getPath();
         ResourceLocation tex = blockTexture(block.get());
         ResourceLocation glow = modLoc("block/" + name + "_glow");
+        simpleBlock(block.get(), crossModel(name, tex, glow));
+        flat(name, tex, glow);
+    }
+
+    private void flat(String name, ResourceLocation tex, ResourceLocation glow) {
+        itemModels().withExistingParent(name, mcLoc("item/generated")).texture("layer0", tex).texture("layer1", glow);
+    }
+
+    /** Une plante de deux blocs : une croix par moitie. */
+    private void tall(DeferredBlock<? extends Block> block) {
+        String name = block.getId().getPath();
+        getVariantBuilder(block.get()).forAllStates(state -> {
+            String part = state.getValue(net.minecraft.world.level.block.DoublePlantBlock.HALF)
+                    == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER ? "_top" : "_bottom";
+            return ConfiguredModel.builder().modelFile(crossModel(name + part, modLoc("block/" + name + part), modLoc("block/" + name + "_glow" + part))).build();
+        });
+        flat(name, modLoc("block/" + name + "_top"), modLoc("block/" + name + "_glow_top"));
+    }
+
+    /** Les petales : un quart de bloc par fleur, comme ceux du jeu, mais a plat et lumineux. */
+    private void petals() {
+        var builder = getMultipartBuilder(ForestBlocks.PRISM_PETALS.get());
+        for (int k = 1; k <= 4; k++) {
+            int u = (k == 2 || k == 3) ? 8 : 0;
+            int v = k >= 3 ? 8 : 0;
+            BlockModelBuilder model = models().withExistingParent("prism_petals_" + k, mcLoc("block/block")).renderType("cutout")
+                    .texture("particle", modLoc("block/prism_petals")).texture("flower", modLoc("block/prism_petals_glow")).ao(false);
+            float high = 0.5F + 0.6F * (k % 3);
+            model.element().from(u, high, v).to(u + 8, high, v + 8).shade(false)
+                    .face(Direction.UP).uvs(u, v, u + 8, v + 8).texture("#flower").end()
+                    .face(Direction.DOWN).uvs(u, v, u + 8, v + 8).texture("#flower").end().ao(false).emissivity(15, 15);
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                Integer[] amounts = java.util.stream.IntStream.rangeClosed(k, 4).boxed().toArray(Integer[]::new);
+                builder.part().modelFile(model).rotationY((int) facing.toYRot()).addModel()
+                        .condition(net.minecraft.world.level.block.PinkPetalsBlock.FACING, facing)
+                        .condition(net.minecraft.world.level.block.PinkPetalsBlock.AMOUNT, amounts).end();
+            }
+        }
+        flat("prism_petals", modLoc("block/prism_petals"), modLoc("block/prism_petals_glow"));
+    }
+
+    /** Une pousse de cristal : cinq prismes dresses, penches, de tailles differentes. */
+    private void crystals() {
+        BlockModelBuilder model = models().withExistingParent("crystal_sprout", mcLoc("block/block")).renderType("cutout")
+                .texture("particle", modLoc("block/crystal_sprout")).texture("all", modLoc("block/crystal_sprout_glow")).ao(false);
+        float[][] shards = {{6.5F, 6.5F, 3, 12, 0, 0}, {3, 7, 2.5F, 8, 22.5F, 0}, {10.5F, 5, 2.5F, 9, -22.5F, 0}, {8, 10.5F, 2, 7, 22.5F, 1}, {5.5F, 3, 2, 6, -22.5F, 1}};
+        for (float[] c : shards) {
+            var e = model.element().from(c[0], -0.5F, c[1]).to(c[0] + c[2], c[3], c[1] + c[2]).shade(true);
+            if (c[4] != 0) {
+                e.rotation().origin(c[0] + c[2] / 2, 0, c[1] + c[2] / 2).axis(c[5] == 0 ? Direction.Axis.Z : Direction.Axis.X).angle(c[4]).end();
+            }
+            e.allFaces((side, face) -> {
+                float u = c[0] % 8;
+                if (side.getAxis() == Direction.Axis.Y) {
+                    face.texture("#all").uvs(u, 0, u + c[2], c[2]);
+                } else {
+                    face.texture("#all").uvs(u, 16 - c[3], u + c[2], 16);
+                }
+            }).ao(false).emissivity(11, 11);
+        }
+        ConfiguredModel[] turns = new ConfiguredModel[4];
+        for (int i = 0; i < 4; i++) {
+            turns[i] = new ConfiguredModel(model, 0, 90 * i, false);
+        }
+        getVariantBuilder(ForestBlocks.CRYSTAL_SPROUT.get()).partialState().setModels(turns);
+        simpleBlockItem(ForestBlocks.CRYSTAL_SPROUT.get(), model);
+    }
+
+    private BlockModelBuilder crossModel(String name, ResourceLocation tex, ResourceLocation glow) {
         BlockModelBuilder model = models().withExistingParent(name, mcLoc("block/block"))
                 .renderType("cutout").texture("particle", tex).texture("cross", tex).texture("glow", glow);
         for (String layer : List.of("#cross", "#glow")) {
@@ -241,7 +335,6 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 }
             }
         }
-        simpleBlock(block.get(), model);
-        itemModels().withExistingParent(name, mcLoc("item/generated")).texture("layer0", tex).texture("layer1", glow);
+        return model;
     }
 }
