@@ -29,6 +29,8 @@ public record HavenTitlePayload(int kind) implements CustomPacketPayload {
     public static final int REPRISE = 2;
     /** L'equipe reunie au QG : « L'equipe est reunie » -- quel mode voulez-vous ? (§83). */
     public static final int REUNION = 3;
+    /** La ville envahie, pour qui a deja pris son arme au ratelier (§129) : elle ne l'attend plus au QG. */
+    public static final int ENVAHIE_ARME = 4;
 
     public static final CustomPacketPayload.Type<HavenTitlePayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(EmeraldWeaponsMod.MODID, "haven_title"));

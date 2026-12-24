@@ -182,7 +182,9 @@ public final class HavenQuestsAutotest {
          */
         @Nullable
         String card(@Nullable String label) {
-            for (int i = this.said.size() - 1; i >= 0; i--) {
+            // sans libelle : le premier bouton de la carte -- depuis le §129, toutes les quetes du heros en ont un
+            for (int n = 0; n < this.said.size(); n++) {
+                int i = label == null ? n : this.said.size() - 1 - n;
                 String token = token(this.said.get(i), label);
                 if (token != null) {
                     return token;
@@ -283,7 +285,7 @@ public final class HavenQuestsAutotest {
         step = 0;
     }
 
-    /** Un cobaye revenu d'un Defi, les rues reprises, les douze armes, dans la ville. */
+    /** Un cobaye revenu d'un Defi, les rues reprises, les douze armes, dans la ville (le premier venu a son essai au livre). */
     private static Cobaye subject(ServerLevel level, String name) {
         UUID id = UUID.nameUUIDFromBytes(("autotest-quetes:" + name).getBytes(StandardCharsets.UTF_8));
         Cobaye fake = new Cobaye(level, new GameProfile(id, "[Quetes]"));
@@ -311,9 +313,9 @@ public final class HavenQuestsAutotest {
                         && HavenQuestBook.of(HavenHero.TESS).size() == 4,
                 HavenQuestBook.ALL.size() + " quetes, " + HavenHero.values().length + " heros");
         HavenQuest course = HavenQuestBook.byId("course");
-        check("la course du JET-Board : apres le tireur d'elite, a la medaille (40, 60, 80 orbes), rejouable, facultative,"
+        check("la course du JET-Board : chez Tess, a la medaille (40, 60, 80 orbes), rejouable, facultative,"
                         + " sur la planche",
-                course != null && course.giver() == HavenHero.TESS && HavenQuestBook.before(course) == HavenQuestBook.byId("tir3")
+                course != null && course.giver() == HavenHero.TESS && !course.needsGun()
                         && course.medals() && course.rewardFor(1) == 40 && course.rewardFor(3) == 80 && course.repeatable()
                         && course.needsBoard() && !HavenProgress.REQUIRED_QUESTS.contains("course") && !course.invades(),
                 course == null ? "absente" : course.rewardFor(1) + "/" + course.rewardFor(2) + "/" + course.rewardFor(3));
@@ -321,20 +323,39 @@ public final class HavenQuestsAutotest {
         boolean factories = true;
         StringBuilder detail = new StringBuilder();
         for (HavenQuest quest : HavenQuestBook.ALL) {
-            HavenQuest before = HavenQuestBook.before(quest);
-            chain &= (quest.order() == 0) == (before == null);
+            chain &= HavenQuestBook.of(quest.giver()).indexOf(quest) == quest.order();
             factories &= quest.factory() != null || quest.id().equals("rues");
             if (quest.reward() < 20 || quest.reward() > 80) {
                 detail.append(quest.id()).append(' ').append(quest.reward()).append(" ; ");
             }
         }
-        check("chaque quete suit la precedente du meme heros, et sait se derouler (sauf les rues)",
+        check("les quetes de chaque heros sont rangees sans trou, et chacune sait se derouler (sauf les rues)",
                 chain && factories, detail.toString());
         check("les quetes de combat sont celles de Torn, Sig et Samos ; la conduite, le tir et l'eau sont paisibles",
                 HavenQuestBook.ALL.stream().filter(HavenQuest::invades).count() == 9
                         && HavenQuestBook.byId("anneaux") != null && !HavenQuestBook.byId("anneaux").invades()
                         && !HavenQuestBook.byId("peche").invades() && !HavenQuestBook.byId("tir1").invades(),
                 HavenQuestBook.ALL.stream().filter(HavenQuest::invades).count() + " quetes envahissent");
+        // §129 : tout est ouvert des la premiere arrivee ; il ne manque que l'outil
+        UUID newcomer = UUID.nameUUIDFromBytes("autotest-quetes:nouveau".getBytes(StandardCharsets.UTF_8));
+        HavenProgress.temporary(newcomer, 0);
+        int open = 0;
+        int tools = 0;
+        for (HavenQuest quest : HavenQuestBook.ALL) {
+            if (quest.factory() != null) {
+                open += HavenQuests.missingTool(newcomer, quest) == null ? 1 : 0;
+                tools += HavenQuests.missingTool(newcomer, quest) != null ? 1 : 0;
+            }
+        }
+        HavenProgress.grantForms(newcomer, GunForm.RED_1.bit());
+        int armed = 0;
+        for (HavenQuest quest : HavenQuestBook.ALL) {
+            armed += quest.factory() != null && HavenQuests.missingTool(newcomer, quest) == null ? 1 : 0;
+        }
+        check("un nouveau venu sans arme a deja cinq quetes ouvertes (conduite, peche, coffres) ; l'arme du ratelier"
+                        + " ouvre tout le reste, sauf la course du JET-Board",
+                open == 5 && tools == 13 && armed == 17, open + " ouvertes, " + tools + " a outil, " + armed + " une fois arme");
+        HavenProgress.dropTemporary(newcomer);
         HavenQuest tir = HavenQuestBook.byId("tir1");
         check("les epreuves de tir paient a la medaille : bronze 30, argent 45, or 60 orbes",
                 tir != null && tir.medals() && tir.rewardFor(1) == 30 && tir.rewardFor(2) == 45 && tir.rewardFor(3) == 60,
@@ -372,10 +393,11 @@ public final class HavenQuestsAutotest {
         if (t == 0) {
             line("--- les heros, le bateau");
         }
-        if (t < 120) {
+        // la ville se charge a son rythme (un client de photos a cote la ralentit) : on attend les heros, trente secondes au plus
+        if (t < 120 || t < 600 && java.util.Arrays.stream(HavenHero.values()).anyMatch(h -> HavenNpcs.loaded(level, h) == null)) {
             return;
         }
-        check("les heros sont voulus (un joueur revenu d'un Defi) et poses", HavenNpcs.present(), "");
+        check("les heros sont voulus (quelqu'un est dans la ville) et poses", HavenNpcs.present(), "");
         StringBuilder where = new StringBuilder();
         boolean all = true;
         boolean named = true;
@@ -420,7 +442,7 @@ public final class HavenQuestsAutotest {
                 String.valueOf(HavenInvasion.mode(level.getServer())));
         check("le jeton ne sert qu'une fois", accept == null || !HavenCards.useForTest(cobaye, accept), "");
         HavenQuests.Bar bar = HavenQuests.bar(cobaye);
-        check("la barre d'objectif suit la quete", bar != null && bar.text().getString().contains("Sig"),
+        check("la barre d'objectif suit la quete", bar != null && bar.text().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents said && said.getKey().endsWith("chasse.objectif"),
                 bar == null ? "pas de barre" : bar.text().getString());
         // une deuxieme quete tant que la premiere court : refusee
         HavenQuest patrol = HavenQuestBook.byId("patrouille");
@@ -909,15 +931,11 @@ public final class HavenQuestsAutotest {
                 next(Stage.MENAGE);
                 return;
             }
-            for (String tir : new String[]{"tir1", "tir2", "tir3"}) {
-                HavenProgress.completeQuest(id, tir);
-                HavenProgress.completeQuest(ami.getUUID(), tir);
-            }
             ami.said.clear();
             QuestRun refused = HavenQuests.accept(ami, course);
             check("sans le JET-Board, la course est refusee, et on le dit",
                     refused == null && HavenQuests.runOf(ami.getUUID()) == null
-                            && ami.saidKey("game.emeraldweapons.haven.quete.refus.planche"), ami.heard());
+                            && ami.saidKey("game.emeraldweapons.haven.quete.refus.outil"), ami.heard());
             HavenProgress.addBonus(id, com.emerald.jak.board.JetBoard.OWNED, 1);
             orbsBefore = HavenProgress.orbs(id);
             raceAgain = false;

@@ -48,7 +48,9 @@ import java.util.UUID;
  *
  * Six heros (HavenHero), dix-neuf quetes (HavenQuestBook). On parle a un heros (clic droit) :
  * sa carte du chat liste ses quetes -- faite, a faire (bouton « Accepter »), en cours (bouton
- * « Rejoindre »), ou fermee (apres la precedente). Les decisions du joueur (§85.1) :
+ * « Rejoindre »). TOUTES SONT OUVERTES DES LA PREMIERE ARRIVEE (cahier §129), dans l'ordre qu'on
+ * veut : ce sont des quetes SECONDAIRES, la principale est de partir par le portail. Il ne faut
+ * que l'outil : le Morph Gun du ratelier, ou le JET-Board. Les decisions du joueur (§85.1) :
  *
  *  - EN EQUIPE : celui qui accepte la propose aux autres joueurs de la ville (carte
  *    « Rejoindre », une minute) ; la reussite paie tous ceux qui l'ont rejointe ;
@@ -138,9 +140,9 @@ public final class HavenQuests {
         if (run == null || run.status() != QuestRun.Status.RUNNING) {
             return null;
         }
-        Component text = Component.empty().append(run.quest.giver().displayName()).append(" — ")
-                .append(run.quest.title()).append(" : ").append(run.objective());
-        return new Bar(text, run.color(), Math.max(0.0F, Math.min(1.0F, run.progress())));
+        // l'objectif seul : le nom et le heros sont dans le chat a l'acceptation, et dans l'agenda ; avec eux, la
+        // ligne passait sous la minicarte (photo du 24 dec.)
+        return new Bar(run.objective(), run.color(), Math.max(0.0F, Math.min(1.0F, run.progress())));
     }
 
     public record Bar(Component text, BossEvent.BossBarColor color, float progress) {
@@ -159,14 +161,19 @@ public final class HavenQuests {
                 .append(Component.translatable("game.emeraldweapons.haven.quete.parle." + hero.id)
                         .withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" »").withStyle(ChatFormatting.GRAY)));
-        HavenProgress.Entry entry = HavenProgress.get(id);
-        if (!entry.reprise && hero != HavenHero.TORN) {
-            player.sendSystemMessage(Component.translatable("game.emeraldweapons.haven.quete.verrou.reprise")
-                    .withStyle(ChatFormatting.GRAY));
-            return;
-        }
+        HavenGuide.reached(player, hero);
         for (HavenQuest quest : HavenQuestBook.of(hero)) {
             player.sendSystemMessage(line(player, quest));
+        }
+        if ((HavenProgress.forms(id) & GunForm.RED_1.bit()) == 0
+                && HavenQuestBook.of(hero).stream().anyMatch(quest -> quest.factory() != null && quest.needsGun())) {
+            player.sendSystemMessage(Component.translatable("game.emeraldweapons.haven.quete.arme.ou").withStyle(ChatFormatting.YELLOW));
+        }
+        // une fois par joueur : comment lire la carte
+        if (HavenProgress.get(id).bonus.putIfAbsent("carte_lue", 1) == null) {
+            HavenProgress.save();
+            player.sendSystemMessage(Component.translatable("game.emeraldweapons.haven.quete.carte.aide")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
         if (hero == HavenHero.TESS) {
             player.sendSystemMessage(Component.literal("  ").append(HavenCards.button(player,
@@ -192,11 +199,16 @@ public final class HavenQuests {
                         quest.description())));
         MutableComponent out = Component.literal("  ");
         if (quest.factory() == null) {
-            // les rues : faites par la ville elle-meme, au retour du Defi
-            return out.append(Component.literal(done ? "✓ " : "▶ ").withStyle(done ? ChatFormatting.GREEN : ChatFormatting.YELLOW))
-                    .append(title.withStyle(done ? ChatFormatting.GREEN : ChatFormatting.WHITE))
-                    .append(DASH).append(Component.translatable(done ? "game.emeraldweapons.haven.quete.rues.faite"
-                            : "game.emeraldweapons.haven.quete.rues.a_faire").withStyle(ChatFormatting.GRAY));
+            // les rues : faites par la ville elle-meme, au premier retour a Haven
+            boolean now = !done && HavenProgress.awaitsReprise(id)
+                    && HavenInvasion.mode(player.server) == HavenInvasion.Mode.INVASION;
+            Component state = done ? Component.translatable("game.emeraldweapons.haven.quete.rues.faite")
+                    : now ? Component.translatable("game.emeraldweapons.haven.quete.rues.en_cours",
+                    com.emerald.haven.journey.HavenJourney.repriseCount(player.server), com.emerald.haven.journey.HavenJourney.REPRISE_GOAL)
+                    : Component.translatable("game.emeraldweapons.haven.quete.rues.a_faire");
+            ChatFormatting color = done ? ChatFormatting.GREEN : now ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY;
+            return out.append(Component.literal(done ? "✓ " : now ? "⟳ " : "… ").withStyle(color)).append(title.withStyle(color))
+                    .append(DASH).append(state.copy().withStyle(ChatFormatting.GRAY));
         }
         QuestRun running = running(quest);
         if (running != null && running.member(id)) {
@@ -210,16 +222,13 @@ public final class HavenQuests {
             }
             return out;
         }
-        HavenQuest before = HavenQuestBook.before(quest);
-        if (before != null && !HavenProgress.done(id, before.id())) {
-            return out.append(Component.literal("✗ ").withStyle(ChatFormatting.DARK_GRAY)).append(title.withStyle(ChatFormatting.DARK_GRAY))
-                    .append(DASH).append(Component.translatable("game.emeraldweapons.haven.quete.apres", before.title())
-                            .withStyle(ChatFormatting.DARK_GRAY));
-        }
-        if (quest.needsBoard() && !com.emerald.jak.board.JetBoard.owns(id)) {
-            return out.append(Component.literal("✗ ").withStyle(ChatFormatting.DARK_GRAY)).append(title.withStyle(ChatFormatting.DARK_GRAY))
-                    .append(DASH).append(Component.translatable("game.emeraldweapons.haven.quete.planche")
-                            .withStyle(ChatFormatting.DARK_GRAY));
+        Component missing = missingTool(id, quest);
+        if (missing != null) {
+            // en deux mots sur la ligne ; ou le trouver se dit une fois, sous la carte
+            missing = Component.translatable(quest.needsBoard() ? "game.emeraldweapons.haven.quete.planche.court"
+                    : "game.emeraldweapons.haven.quete.arme.court");
+            return out.append(Component.literal("✗ ").withStyle(ChatFormatting.DARK_GRAY)).append(title.withStyle(ChatFormatting.GRAY))
+                    .append(DASH).append(missing.copy().withStyle(ChatFormatting.YELLOW));
         }
         out.append(Component.literal(done ? "↻ " : "▶ ").withStyle(ChatFormatting.YELLOW)).append(title.withStyle(ChatFormatting.WHITE));
         if (quest.medals() && done) {
@@ -235,6 +244,29 @@ public final class HavenQuests {
         }
         return out.append(HavenCards.button(player, Component.translatable("game.emeraldweapons.haven.quete.bouton.accepter"),
                 quest.description(), ChatFormatting.GREEN, p -> accept(p, quest)));
+    }
+
+    /** L'outil qui lui manque pour cette quete, dit en une phrase avec l'endroit ou le prendre ; null s'il a tout. */
+    @Nullable
+    static Component missingTool(UUID id, HavenQuest quest) {
+        if (quest.needsBoard() && !com.emerald.jak.board.JetBoard.owns(id)) {
+            return Component.translatable("game.emeraldweapons.haven.quete.planche");
+        }
+        if (quest.needsGun() && (HavenProgress.forms(id) & GunForm.RED_1.bit()) == 0) {
+            return Component.translatable("game.emeraldweapons.haven.quete.arme");
+        }
+        return null;
+    }
+
+    /** Les quetes qu'un heros a encore pour ce joueur : ni faites, ni celles qui se refont sans fin, ni les rues. */
+    public static int left(UUID id, HavenHero hero) {
+        int left = 0;
+        for (HavenQuest quest : HavenQuestBook.of(hero)) {
+            if (quest.factory() != null && !quest.repeatable() && !HavenProgress.done(id, quest.id())) {
+                left++;
+            }
+        }
+        return left;
     }
 
     public static Component medalName(int medal) {
@@ -254,19 +286,12 @@ public final class HavenQuests {
         Component refusal = null;
         if (!Haven.is(player.level()) || !HavenInvasion.cityOpen(player.server)) {
             refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.ville");
-        } else if (!HavenProgress.get(id).reprise) {
-            refusal = Component.translatable("game.emeraldweapons.haven.quete.verrou.reprise");
         } else if (BY_PLAYER.containsKey(id)) {
             refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.occupe", BY_PLAYER.get(id).quest.title());
         } else if (quest.factory() == null) {
             refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.rues");
-        } else {
-            HavenQuest before = HavenQuestBook.before(quest);
-            if (before != null && !HavenProgress.done(id, before.id())) {
-                refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.apres", before.title());
-            } else if (quest.needsBoard() && !com.emerald.jak.board.JetBoard.owns(id)) {
-                refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.planche");
-            }
+        } else if (missingTool(id, quest) != null) {
+            refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.outil", quest.title(), missingTool(id, quest));
         }
         if (refusal != null) {
             player.sendSystemMessage(refusal.copy().withStyle(ChatFormatting.GRAY));
@@ -290,6 +315,7 @@ public final class HavenQuests {
         run.team.add(player.getUUID());
         RUNS.add(run);
         BY_PLAYER.put(player.getUUID(), run);
+        HavenGuide.stop(player);
         if (quest.invades()) {
             invade(level, quest);
         }
@@ -303,8 +329,7 @@ public final class HavenQuests {
         LOGGER.info("quetes de Haven : {} commence « {} »", player.getGameProfile().getName(), quest.id());
         // la carte « Rejoindre » aux autres joueurs de la ville
         for (ServerPlayer other : level.players()) {
-            if (other == player || other.isFakePlayer() || BY_PLAYER.containsKey(other.getUUID())
-                    || !HavenProgress.get(other.getUUID()).reprise) {
+            if (other == player || other.isFakePlayer() || BY_PLAYER.containsKey(other.getUUID())) {
                 continue;
             }
             other.sendSystemMessage(Component.translatable("game.emeraldweapons.haven.quete.propose",
@@ -330,6 +355,7 @@ public final class HavenQuests {
         if (!allowedToJoin(player, quest)) {
             return;
         }
+        HavenGuide.stop(player);
         run.team.add(player.getUUID());
         BY_PLAYER.put(player.getUUID(), run);
         for (ServerPlayer member : run.members()) {
@@ -343,10 +369,10 @@ public final class HavenQuests {
         Component refusal = null;
         if (!Haven.is(player.level())) {
             refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.ville");
-        } else if (!HavenProgress.get(id).reprise) {
-            refusal = Component.translatable("game.emeraldweapons.haven.quete.verrou.reprise");
         } else if (BY_PLAYER.containsKey(id)) {
             refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.occupe", BY_PLAYER.get(id).quest.title());
+        } else if (missingTool(id, quest) != null) {
+            refusal = Component.translatable("game.emeraldweapons.haven.quete.refus.outil", quest.title(), missingTool(id, quest));
         }
         if (refusal != null) {
             player.sendSystemMessage(refusal.copy().withStyle(ChatFormatting.GRAY));
@@ -455,6 +481,19 @@ public final class HavenQuests {
         RUNS.clear();
         BY_PLAYER.clear();
         invadedByQuests = false;
+    }
+
+    /**
+     * Les rues sont reprises (HavenJourney) : la paix revient, sauf si une quete de combat court encore -- les
+     * quetes n'attendent plus la reprise (cahier §129), et la chasse de Sig se serait retrouvee sans un monstre.
+     * La paix vient alors a la fin de la quete.
+     */
+    public static void peaceAfterStreets(MinecraftServer server) {
+        if (combatRunning()) {
+            invadedByQuests = true;
+        } else {
+            HavenInvasion.setMode(server, HavenInvasion.Mode.PAISIBLE, null);
+        }
     }
 
     private static void invade(ServerLevel level, HavenQuest quest) {

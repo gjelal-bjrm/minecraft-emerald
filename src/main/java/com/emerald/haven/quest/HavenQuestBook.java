@@ -76,17 +76,6 @@ public final class HavenQuestBook {
         return out;
     }
 
-    /** La quete a faire avant celle-ci chez le meme heros, ou null pour la premiere. */
-    @Nullable
-    public static HavenQuest before(HavenQuest quest) {
-        for (HavenQuest other : ALL) {
-            if (other.giver() == quest.giver() && other.order() == quest.order() - 1) {
-                return other;
-            }
-        }
-        return null;
-    }
-
     @Nullable
     public static HavenQuest byId(String id) {
         for (HavenQuest quest : ALL) {

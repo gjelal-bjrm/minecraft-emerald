@@ -60,7 +60,7 @@ public final class HavenQuestPhotos {
         }
         long now = level.getGameTime();
         if (first) {
-            // les heros ne sont la qu'a la deuxieme arrivee, les quetes qu'apres la reprise
+            // un joueur deja installe : ni titre d'arrivee, ni quetes de l'appartement, ni rues a reprendre
             HavenProgress.Entry entry = HavenProgress.get(player.getUUID());
             entry.welcomed = true;
             entry.hq = true;
@@ -70,6 +70,15 @@ public final class HavenQuestPhotos {
             HavenProgress.save();
             staged = now;
             LOGGER.info("photos : scene « {} » des quetes de Haven", path);
+        }
+        if (path.startsWith("quete_agenda")) {
+            return agendaShot(server, level, player, path, now);
+        }
+        if (path.equals("quete_carte_ui")) {
+            return cardShot(server, level, player, now);
+        }
+        if (path.equals("quete_choix_ui")) {
+            return choiceShot(server, level, player, first, now);
         }
         HavenHero hero = hero(path);
         if (hero != null) {
@@ -246,6 +255,46 @@ public final class HavenQuestPhotos {
         }
         HavenShop.send(player, true);
         return now - staged > 60;
+    }
+
+    /** « quete_agenda3_ui » : l'agenda ouvert en ville a sa page 3 (en comptant de 0). */
+    private static boolean agendaShot(MinecraftServer server, ServerLevel level, ServerPlayer player, String path, long now) {
+        street(server, level, player);
+        if (now - staged < 30) {
+            return false;
+        }
+        int page = path.length() > 12 && Character.isDigit(path.charAt(12)) ? path.charAt(12) - '0' : 0;
+        List<net.minecraft.network.chat.Component> pages = com.emerald.haven.journey.HavenAgenda.pages(player);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new com.emerald.haven.journey.HavenAgendaPayload(List.copyOf(pages.subList(Math.min(page, pages.size() - 1), pages.size()))));
+        return true;                                     // le livre met le jeu en pause : la prise « menu_... » part ouverte
+    }
+
+    /** La carte de dialogue de Sig, dans le chat, sans arme (les quetes disent ou la prendre). */
+    private static boolean cardShot(MinecraftServer server, ServerLevel level, ServerPlayer player, long now) {
+        street(server, level, player);
+        HavenProgress.get(player.getUUID()).bonus.remove("carte_lue");
+        if (now - staged == 40) {
+            HavenProgress.get(player.getUUID()).forms = 0;
+            HavenQuests.talk(player, HavenHero.TESS);
+        }
+        return now - staged > 60;
+    }
+
+    /** Les deux barres : l'objectif, et ce que la ville propose a cote. */
+    private static boolean choiceShot(MinecraftServer server, ServerLevel level, ServerPlayer player, boolean first, long now) {
+        if (first) {
+            HavenShop.close(player);
+            HavenGuide.start(player, HavenHero.PECHEUR);
+        }
+        street(server, level, player);
+        return now - staged > 60;
+    }
+
+    private static void street(MinecraftServer server, ServerLevel level, ServerPlayer player) {
+        BlockPos feet = ground(level, HavenState.get(server).origin().offset(150, 66, 300));
+        player.setGameMode(GameType.ADVENTURE);
+        player.teleportTo(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.0F, 0.0F);
     }
 
     /** Le compteur d'orbes et la barre d'objectif, en pleine rue. */

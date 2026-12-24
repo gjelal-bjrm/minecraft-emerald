@@ -83,8 +83,8 @@ import java.util.UUID;
  * SIX ROLES, chacun a sa place (haven_fauna.json, tools/haven_fauna_map.py) :
  *
  *  - COMPAGNONS ({@link Role#PET}) : chats et chiens du jeu, apprivoises (collier de
- *    couleur) sauf un chat sur trois, autour de six lieux de la ville ({@link #PET_ZONES}),
- *    TREIZE en tout. Seulement EN VILLE PAISIBLE : a l'invasion, ils rentrent comme les
+ *    couleur) sauf un chat sur trois, autour de neuf lieux de la ville ({@link #PET_ZONES}),
+ *    DIX-NEUF en tout. Seulement EN VILLE PAISIBLE : a l'invasion, ils rentrent comme les
  *    habitants. Invulnerables, et aucune voiture ne les renverse (VehicleImpacts).
  *  - MOUETTES ({@link Role#GULL}, Alex's Mobs) : sur tous les quais, une pour
  *    {@value #GULL_QUAY_CELLS} cellules de quai. Frappees par un joueur, elles appellent
@@ -127,7 +127,7 @@ public final class HavenFauna {
     public static final String ZONE_KEY = "emeraldweapons.haven_lieu";
 
     public enum Role {
-        PET("compagnon", 16, 16.0),
+        PET("compagnon", 20, 16.0),
         GULL("mouette", 40, 16.0),
         FISH("poisson", 110, 24.0),
         SHORE("rivage", 12, 16.0),
@@ -184,14 +184,20 @@ public final class HavenFauna {
     public record PetZone(int eco, String name, int cats, int dogs) {
     }
 
-    /** Six lieux, treize compagnons : « chats et chiens, sans abus ». */
+    /**
+     * Neuf lieux, dix-neuf compagnons : « chats et chiens, sans abus ». Les trois derniers (cahier §129) : l'arc
+     * entre les bras n'avait personne -- des chats au-dessus du bateau du Pecheur, la ou l'on debarque le poisson.
+     */
     public static final List<PetZone> PET_ZONES = List.of(
             new PetZone(2, "rue des appartements", 2, 1),
             new PetZone(1, "devant le Hip Hog", 1, 1),
             new PetZone(3, "place du bras ouest", 1, 1),
             new PetZone(4, "arcades du bras ouest", 2, 0),
             new PetZone(7, "cour du bras central", 1, 1),
-            new PetZone(10, "place du bras est", 1, 1));
+            new PetZone(10, "place du bras est", 1, 1),
+            new PetZone(6, "quai du Pecheur", 3, 0),
+            new PetZone(5, "coude ouest de l'arc", 0, 1),
+            new PetZone(9, "arc nord-est", 1, 1));
 
     /** Une espece, son role, son poids au tirage et la taille de ses bancs. */
     public record Species(String id, Role role, int weight, int groupMin, int groupMax, boolean stings) {

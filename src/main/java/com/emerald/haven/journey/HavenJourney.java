@@ -67,10 +67,13 @@ import java.util.UUID;
  * mode : carnet/haven_arrivee, carnet/haven_qg, carnet/haven_depart, puis au lot 2
  * carnet/haven_arme et carnet/haven_reprise (tools/quests_book.py).
  *
+ * DEUX BARRES DEPUIS LE §129 : la premiere, l'objectif PRINCIPAL -- l'appartement la premiere fois, puis le
+ * QG, la borne et le portail --, la deuxieme, les quetes SECONDAIRES de la ville ({@link Side}).
+ *
  * LOT 2, LE RETOUR DU DEFI (cahier §81). A la reouverture du lobby, la ville est ENVAHIE
  * si un joueur present revient d'un Defi sans avoir repris les rues ({@link #reopenMode}).
  * Son arrivee joue alors un deuxieme titre, « Haven a ete envahie » -- une arme l'attend
- * au QG --, une seule fois. Deux objectifs de plus, avant ceux du lot 1 :
+ * au QG --, une seule fois. Deux objectifs de plus, secondaires depuis le §129 :
  *   3. TON ARME AU QG : revenu d'un Defi sans le Scatter Gun, le ratelier derriere le
  *      comptoir le lui donne (HavenRack) ;
  *   4. REPRENDRE LES RUES : {@link #REPRISE_GOAL} monstres abattus EN EQUIPE pendant
@@ -90,7 +93,16 @@ public final class HavenJourney {
     public static final int REPRISE_GOAL = 25;
 
     /** Ce que le guide demande au joueur. */
-    public enum Objective { FENETRES, MEUBLES, QG, EQUIPE, BORNE, ATTENTE, ARME, REPRISE, QUETE }
+    public enum Objective { FENETRES, MEUBLES, QG, EQUIPE, BORNE, ATTENTE }
+
+    /**
+     * Ce que la ville propose A COTE (cahier §129), dans une deuxieme barre sous la premiere : la quete d'un heros
+     * en cours, l'arme du ratelier, les rues a reprendre, ou simplement le heros le plus proche qui a quelque chose
+     * a demander. « Les montrer seulement comme quete secondaire quand on est dans le Haven ; la quete principale,
+     * ce serait d'aller dans la region en prenant le portail » (le joueur, 24 dec.) : rien de tout cela ne bouche
+     * plus la premiere barre.
+     */
+    public enum Side { AUCUNE, QUETE, ARME, REPRISE, LIBRE }
 
     /** Un titre a jouer : a quelle tique, et lequel (HavenTitlePayload). */
     private record Title(long due, int kind) {
@@ -110,6 +122,9 @@ public final class HavenJourney {
 
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static final Map<UUID, Objective> SHOWN = new HashMap<>();
+    /** La deuxieme barre, et ce qu'elle montre. */
+    private static final Map<UUID, ServerBossEvent> SIDE_BARS = new HashMap<>();
+    private static final Map<UUID, Side> SIDE_SHOWN = new HashMap<>();
     /** Les joueurs qui ont rejoint le QG pendant ce lobby. */
     private static final Set<UUID> HQ_THIS_LOBBY = new HashSet<>();
     /** La distance au QG a la premiere lecture du lobby : la barre se remplit a partir d'elle. */
@@ -158,7 +173,7 @@ public final class HavenJourney {
                 && HavenInvasion.mode(player.server) == HavenInvasion.Mode.INVASION) {
             entry.invaded = true;
             HavenProgress.save();
-            TITLES.put(player.getUUID(), new Title(due, HavenTitlePayload.ENVAHIE));
+            TITLES.put(player.getUUID(), new Title(due, armed(entry) ? HavenTitlePayload.ENVAHIE_ARME : HavenTitlePayload.ENVAHIE));
             LOGGER.info("Parcours de Haven : deuxieme arrivee de {}, la ville envahie", player.getGameProfile().getName());
         }
     }
@@ -202,10 +217,9 @@ public final class HavenJourney {
     }
 
     /**
-     * L'objectif du joueur. Un vote fait : l'attente. Revenu d'un Defi sans le Scatter Gun :
-     * son arme au QG ; puis, la ville envahie et les rues pas encore reprises : la reprise.
-     * Sinon : le QG ; dans le Hip Hog, l'equipe a attendre ; l'equipe reunie, le choix du
-     * mode a la borne -- Defi ou Monde ouvert, sans pousser l'un plus que l'autre (§83).
+     * L'objectif PRINCIPAL du joueur : son appartement a la premiere arrivee, puis partir par le portail -- le QG ;
+     * dans le Hip Hog, l'equipe a attendre ; l'equipe reunie, le choix du mode a la borne, Defi ou Monde ouvert, sans
+     * pousser l'un plus que l'autre (§83) ; le vote fait, l'attente. Les quetes de la ville sont a cote ({@link #side}).
      */
     public static Objective objective(ServerPlayer player) {
         UUID id = player.getUUID();
@@ -221,17 +235,6 @@ public final class HavenJourney {
         if (HavenState.get(player.server).vote(id) != null) {
             return Objective.ATTENTE;
         }
-        // une quete des heros en cours : la barre la suit (lot 3, cahier §86)
-        if (com.emerald.haven.quest.HavenQuests.bar(player) != null) {
-            return Objective.QUETE;
-        }
-        HavenProgress.Entry entry = HavenProgress.get(id);
-        if (entry.departures > 0 && (entry.forms & GunForm.RED_1.bit()) == 0) {
-            return Objective.ARME;
-        }
-        if (entry.departures > 0 && !entry.reprise && HavenInvasion.mode(player.server) == HavenInvasion.Mode.INVASION) {
-            return Objective.REPRISE;
-        }
         if (!HQ_THIS_LOBBY.contains(id)) {
             return Objective.QG;
         }
@@ -240,6 +243,57 @@ public final class HavenJourney {
         // « l'equipe arrive (0 sur 1) »). Le message de la reunion, lui, attend que tous y
         // soient ensemble (reunite).
         return reachedHq(player.server) >= teamSize(player.server) ? Objective.BORNE : Objective.EQUIPE;
+    }
+
+    private static boolean armed(HavenProgress.Entry entry) {
+        return (entry.forms & GunForm.RED_1.bit()) != 0;
+    }
+
+    /**
+     * La quete SECONDAIRE a montrer : celle qu'il fait ; sinon son arme, s'il ne l'a pas et que la ville est envahie
+     * ou qu'il est devant le ratelier ; sinon les rues a reprendre ; sinon le heros qui a encore une quete pour lui.
+     * Rien tant que l'appartement n'est pas fait : une chose a la fois a la premiere arrivee.
+     */
+    public static Side side(ServerPlayer player) {
+        UUID id = player.getUUID();
+        if (com.emerald.haven.quest.HavenQuests.bar(player) != null) {
+            return Side.QUETE;
+        }
+        HavenProgress.Entry entry = HavenProgress.get(id);
+        if (com.emerald.haven.furnish.HavenApartments.pending(entry)) {
+            return Side.AUCUNE;
+        }
+        if (com.emerald.haven.quest.HavenGuide.target(id) != null) {
+            return Side.LIBRE;
+        }
+        boolean invaded = HavenInvasion.mode(player.server) == HavenInvasion.Mode.INVASION;
+        if (!armed(entry) && (invaded || inHq(player))) {
+            return Side.ARME;
+        }
+        if (entry.departures > 0 && !entry.reprise && invaded) {
+            return Side.REPRISE;
+        }
+        return suggested(player) == null ? Side.AUCUNE : Side.LIBRE;
+    }
+
+    /** Le heros a proposer : celui que l'agenda montre, sinon le plus proche qui a encore une quete ; null sans rien. */
+    @Nullable
+    public static com.emerald.haven.quest.HavenHero suggested(ServerPlayer player) {
+        com.emerald.haven.quest.HavenHero target = com.emerald.haven.quest.HavenGuide.target(player.getUUID());
+        if (target != null) {
+            return target;
+        }
+        com.emerald.haven.quest.HavenHero best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (com.emerald.haven.quest.HavenHero hero : com.emerald.haven.quest.HavenHero.values()) {
+            net.minecraft.world.phys.Vec3 at = com.emerald.haven.quest.HavenQuests.left(player.getUUID(), hero) == 0 ? null
+                    : com.emerald.haven.quest.HavenNpcs.where((net.minecraft.server.level.ServerLevel) player.level(), hero);
+            if (at != null && at.distanceTo(player.position()) < bestDistance) {
+                bestDistance = at.distanceTo(player.position());
+                best = hero;
+            }
+        }
+        return best;
     }
 
     /** Les joueurs de l'equipe deja passes au QG dans ce lobby. */
@@ -268,6 +322,17 @@ public final class HavenJourney {
     @Nullable
     public static Objective shown(UUID player) {
         return SHOWN.get(player);
+    }
+
+    /** Ce que montre la deuxieme barre en ce moment. */
+    public static Side sideShown(UUID player) {
+        return SIDE_SHOWN.getOrDefault(player, Side.AUCUNE);
+    }
+
+    /** La deuxieme barre du joueur, ou null. */
+    @Nullable
+    public static ServerBossEvent sideBar(UUID player) {
+        return SIDE_BARS.get(player);
     }
 
     /** La barre du joueur, ou null. */
@@ -314,7 +379,7 @@ public final class HavenJourney {
             return Component.empty();
         }
         BlockPos hq = rooms.hqCenter(HavenState.get(player.server).origin());
-        return Component.translatable(HavenArrival.direction(hq.getX() - player.getBlockX(), hq.getZ() - player.getBlockZ()));
+        return Component.translatable(HavenArrival.shortDirection(hq.getX() - player.getBlockX(), hq.getZ() - player.getBlockZ()));
     }
 
     // ================================================================ le bouton du QG
@@ -434,20 +499,26 @@ public final class HavenJourney {
                 bar.setColor(BossEvent.BossBarColor.YELLOW);
                 bar.setProgress(1.0F);
             }
-            case ARME -> {
-                // dans le Hip Hog, le ratelier est a vue : on dit ou ; dehors, la distance
-                if (inHq(player)) {
-                    bar.setName(Component.translatable("game.emeraldweapons.haven.parcours.objectif.arme.qg"));
-                    bar.setProgress(1.0F);
-                } else {
-                    double distance = distanceToHq(player);
-                    double start = START_DISTANCE.computeIfAbsent(id, k -> Math.max(1.0, distance));
-                    bar.setName(Component.translatable("game.emeraldweapons.haven.parcours.objectif.arme",
-                            (int) Math.round(Math.max(0.0, distance)), directionToHq(player)));
-                    bar.setProgress((float) Math.max(0.0, Math.min(1.0, 1.0 - distance / start)));
-                }
-                bar.setColor(BossEvent.BossBarColor.PINK);
-            }
+        }
+        SHOWN.put(id, objective);
+        if (!bar.getPlayers().contains(player)) {
+            bar.addPlayer(player);
+        }
+        com.emerald.haven.quest.HavenGuide.tick(player);
+        updateSide(player);
+    }
+
+    /** La deuxieme barre : la quete secondaire du moment, ou rien. */
+    private static void updateSide(ServerPlayer player) {
+        UUID id = player.getUUID();
+        Side side = side(player);
+        if (side == Side.AUCUNE) {
+            hideSide(id);
+            return;
+        }
+        ServerBossEvent bar = SIDE_BARS.computeIfAbsent(id, k -> new ServerBossEvent(Component.empty(),
+                BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS));
+        switch (side) {
             case QUETE -> {
                 com.emerald.haven.quest.HavenQuests.Bar quest = com.emerald.haven.quest.HavenQuests.bar(player);
                 if (quest != null) {
@@ -456,6 +527,13 @@ public final class HavenJourney {
                     bar.setProgress(quest.progress());
                 }
             }
+            case ARME -> {
+                // dans le Hip Hog, le ratelier est a vue : on dit ou ; dehors, il est au QG
+                bar.setName(Component.translatable(inHq(player) ? "game.emeraldweapons.haven.parcours.objectif.arme.qg"
+                        : "game.emeraldweapons.haven.parcours.objectif.arme"));
+                bar.setColor(BossEvent.BossBarColor.PINK);
+                bar.setProgress(1.0F);
+            }
             case REPRISE -> {
                 int count = repriseCount(player.server);
                 bar.setName(Component.translatable("game.emeraldweapons.haven.parcours.objectif.reprise",
@@ -463,11 +541,34 @@ public final class HavenJourney {
                 bar.setColor(BossEvent.BossBarColor.RED);
                 bar.setProgress(Math.max(0.0F, Math.min(1.0F, count / (float) REPRISE_GOAL)));
             }
+            default -> {
+                com.emerald.haven.quest.HavenHero hero = suggested(player);
+                net.minecraft.world.phys.Vec3 at = hero == null ? null
+                        : com.emerald.haven.quest.HavenNpcs.where((net.minecraft.server.level.ServerLevel) player.level(), hero);
+                if (at != null) {
+                    boolean guided = com.emerald.haven.quest.HavenGuide.target(id) == hero;
+                    bar.setName(Component.translatable(guided ? "game.emeraldweapons.haven.parcours.objectif.guide"
+                                    : "game.emeraldweapons.haven.parcours.objectif.libre", hero.displayName(),
+                            (int) Math.round(at.distanceTo(player.position())), Component.translatable(HavenArrival.shortDirection(
+                                    (int) Math.round(at.x - player.getX()), (int) Math.round(at.z - player.getZ())))));
+                    bar.setColor(BossEvent.BossBarColor.WHITE);
+                    int goal = HavenProgress.REQUIRED_QUESTS.size();
+                    bar.setProgress((goal - HavenProgress.missingQuests(id)) / (float) goal);
+                }
+            }
         }
-        SHOWN.put(id, objective);
+        SIDE_SHOWN.put(id, side);
         if (!bar.getPlayers().contains(player)) {
             bar.addPlayer(player);
         }
+    }
+
+    private static void hideSide(UUID id) {
+        ServerBossEvent bar = SIDE_BARS.remove(id);
+        if (bar != null) {
+            bar.removeAllPlayers();
+        }
+        SIDE_SHOWN.remove(id);
     }
 
     /** Le premier pas dans le Hip Hog : message, son, et le succes du carnet la premiere fois. */
@@ -621,7 +722,7 @@ public final class HavenJourney {
             TITLES.put(player.getUUID(), new Title(now, HavenTitlePayload.REPRISE));
         }
         HavenProgress.save();
-        HavenInvasion.setMode(server, HavenInvasion.Mode.PAISIBLE, null);
+        com.emerald.haven.quest.HavenQuests.peaceAfterStreets(server);
         LOGGER.info("Parcours de Haven : les rues sont reprises ({} monstres), {} joueur(s)", REPRISE_GOAL, present.size());
     }
 
@@ -631,6 +732,7 @@ public final class HavenJourney {
             bar.removeAllPlayers();
         }
         SHOWN.remove(id);
+        hideSide(id);
     }
 
     // ================================================================ le carnet
@@ -737,8 +839,13 @@ public final class HavenJourney {
         for (ServerBossEvent bar : BARS.values()) {
             bar.removeAllPlayers();
         }
+        for (ServerBossEvent bar : SIDE_BARS.values()) {
+            bar.removeAllPlayers();
+        }
         BARS.clear();
         SHOWN.clear();
+        SIDE_BARS.clear();
+        SIDE_SHOWN.clear();
         HQ_THIS_LOBBY.clear();
         START_DISTANCE.clear();
         TITLES.clear();

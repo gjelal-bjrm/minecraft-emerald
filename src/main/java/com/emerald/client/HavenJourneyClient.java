@@ -88,29 +88,29 @@ public final class HavenJourneyClient {
         age = 0;
         lastKind = kind;
         String key = switch (kind) {
-            case HavenTitlePayload.ENVAHIE -> "game.emeraldweapons.haven.parcours.envahie";
+            case HavenTitlePayload.ENVAHIE, HavenTitlePayload.ENVAHIE_ARME -> "game.emeraldweapons.haven.parcours.envahie";
             case HavenTitlePayload.REPRISE -> "game.emeraldweapons.haven.parcours.reprise.titre";
             case HavenTitlePayload.REUNION -> "game.emeraldweapons.haven.parcours.reunion.titre";
             default -> "game.emeraldweapons.haven.parcours.titre";
         };
         ChatFormatting top = switch (kind) {
-            case HavenTitlePayload.ENVAHIE -> ChatFormatting.RED;
+            case HavenTitlePayload.ENVAHIE, HavenTitlePayload.ENVAHIE_ARME -> ChatFormatting.RED;
             case HavenTitlePayload.REPRISE -> ChatFormatting.GREEN;
             default -> ChatFormatting.GOLD;
         };
-        ChatFormatting bottom = kind == HavenTitlePayload.ENVAHIE ? ChatFormatting.GOLD : ChatFormatting.AQUA;
+        ChatFormatting bottom = kind == HavenTitlePayload.ENVAHIE || kind == HavenTitlePayload.ENVAHIE_ARME ? ChatFormatting.GOLD : ChatFormatting.AQUA;
         SoundEvent sound = switch (kind) {
-            case HavenTitlePayload.ENVAHIE -> SoundEvents.RAID_HORN.value();
+            case HavenTitlePayload.ENVAHIE, HavenTitlePayload.ENVAHIE_ARME -> SoundEvents.RAID_HORN.value();
             case HavenTitlePayload.REPRISE -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
             default -> SoundEvents.NOTE_BLOCK_CHIME.value();
         };
         mc.gui.setTimes(FADE_IN, STAY, FADE_OUT);
-        mc.gui.setSubtitle(Component.translatable(key + ".sous").withStyle(bottom));
+        mc.gui.setSubtitle(Component.translatable(key + (kind == HavenTitlePayload.ENVAHIE_ARME ? ".sous.arme" : ".sous")).withStyle(bottom));
         mc.gui.setTitle(Component.translatable(key).withStyle(top));
         // forUI(son, hauteur, volume)
         float pitch = kind == HavenTitlePayload.ARRIVEE ? 0.9F : 1.0F;
         float volume = switch (kind) {
-            case HavenTitlePayload.ENVAHIE -> 0.6F;
+            case HavenTitlePayload.ENVAHIE, HavenTitlePayload.ENVAHIE_ARME -> 0.6F;
             case HavenTitlePayload.REPRISE -> 0.9F;
             default -> 0.8F;
         };

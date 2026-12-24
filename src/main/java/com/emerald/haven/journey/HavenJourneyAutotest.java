@@ -494,8 +494,9 @@ public final class HavenJourneyAutotest {
             check("seconde arrivee : toujours un seul agenda", agendas == 1, agendas + " agenda(s)");
 
             List<Component> pages = HavenAgenda.pages(a);
-            check("les pages : le prochain rendez-vous (le QG, discuter avec l'equipe) puis le carnet de route",
-                    pages.size() == 2 && mentions(pages.get(0), "game.emeraldweapons.haven.agenda.rdv.qg")
+            check("les pages : le prochain rendez-vous (le QG, discuter avec l'equipe) puis le carnet de route, une page par heros des la"
+                            + " premiere arrivee, la bourse",
+                    pages.size() == 9 && mentions(pages.get(0), "game.emeraldweapons.haven.agenda.rdv.qg")
                             && mentions(pages.get(1), "game.emeraldweapons.haven.agenda.etape.qg"),
                     pages.size() + " page(s)");
 
@@ -598,15 +599,13 @@ public final class HavenJourneyAutotest {
         FakePlayer fake = subject(level, "ratelier", pos.south(2));
         UUID id = fake.getUUID();
         HavenProgress.temporary(id, 0);
-        HavenRack.Take locked = HavenRack.take(fake, pos);
-        HavenProgress.get(id).departures = 1;
         HavenRack.Take taken = HavenRack.take(fake, pos);
         int forms = HavenProgress.forms(id);
         HavenRack.Take again = HavenRack.take(fake, pos);
-        check("avant le premier depart : ferme ; au retour du Defi : le Scatter Gun, une seule fois ; ensuite : deja pris",
-                locked == HavenRack.Take.LOCKED && taken == HavenRack.Take.TAKEN && forms == GunForm.RED_1.bit()
+        check("des la premiere arrivee : le Scatter Gun, une seule fois ; ensuite : deja pris (§129)",
+                taken == HavenRack.Take.TAKEN && forms == GunForm.RED_1.bit()
                         && again == HavenRack.Take.ALREADY,
-                locked + ", " + taken + " (formes " + Integer.toBinaryString(forms) + "), " + again);
+                taken + " (formes " + Integer.toBinaryString(forms) + "), " + again);
         HavenProgress.dropTemporary(id);
     }
 
@@ -667,12 +666,12 @@ public final class HavenJourneyAutotest {
 
             long now = level.getGameTime();
             HavenJourney.update(fake, now);
-            ServerBossEvent bar = HavenJourney.bar(id);
+            ServerBossEvent bar = HavenJourney.sideBar(id);
             TranslatableContents farText = bar != null && bar.getName().getContents() instanceof TranslatableContents t ? t : null;
-            check("sans arme, loin du QG : objectif « ton arme, au QG », distance et direction, barre rose",
-                    HavenJourney.shown(id) == HavenJourney.Objective.ARME && bar != null
+            check("sans arme, loin du QG : l'objectif principal reste le portail du QG ; dessous, « une arme t'attend », barre rose",
+                    HavenJourney.shown(id) == HavenJourney.Objective.QG && HavenJourney.sideShown(id) == HavenJourney.Side.ARME && bar != null
                             && bar.getColor() == BossEvent.BossBarColor.PINK && farText != null
-                            && farText.getKey().endsWith("objectif.arme") && farText.getArgs().length == 2,
+                            && farText.getKey().endsWith("objectif.arme"),
                     "objectif " + HavenJourney.shown(id) + ", texte " + (farText == null ? "?" : farText.getKey()));
 
             BlockPos hq = rooms.hqCenter(origin);
@@ -680,19 +679,19 @@ public final class HavenJourneyAutotest {
             HavenJourney.update(fake, now + 1);
             TranslatableContents nearText = bar != null && bar.getName().getContents() instanceof TranslatableContents t ? t : null;
             check("dans le Hip Hog : « ton arme : le ratelier, derriere le comptoir »",
-                    HavenJourney.shown(id) == HavenJourney.Objective.ARME && nearText != null
+                    HavenJourney.shown(id) == HavenJourney.Objective.BORNE && HavenJourney.sideShown(id) == HavenJourney.Side.ARME && nearText != null
                             && nearText.getKey().endsWith("objectif.arme.qg"),
                     "texte " + (nearText == null ? "?" : nearText.getKey()));
 
             HavenProgress.grantForms(id, GunForm.RED_1.bit());
             HavenJourney.update(fake, now + 2);
-            ServerBossEvent red = HavenJourney.bar(id);
+            ServerBossEvent red = HavenJourney.sideBar(id);
             Object[] args = red != null && red.getName().getContents() instanceof TranslatableContents t ? t.getArgs() : new Object[0];
-            check("l'arme prise : objectif « reprendre les rues », compte et but (" + HavenJourney.REPRISE_GOAL + "), barre rouge",
-                    HavenJourney.shown(id) == HavenJourney.Objective.REPRISE && red != null
+            check("l'arme prise : a cote, « reprendre les rues », compte et but (" + HavenJourney.REPRISE_GOAL + "), barre rouge",
+                    HavenJourney.sideShown(id) == HavenJourney.Side.REPRISE && red != null
                             && red.getColor() == BossEvent.BossBarColor.RED && args.length == 2
                             && Integer.valueOf(HavenJourney.REPRISE_GOAL).equals(args[1]),
-                    "objectif " + HavenJourney.shown(id) + ", arguments " + Arrays.toString(args));
+                    "a cote " + HavenJourney.sideShown(id) + ", arguments " + Arrays.toString(args));
 
             if (city != null) {
                 city.setReprise(0);
@@ -714,8 +713,16 @@ public final class HavenJourneyAutotest {
                             + ", titre " + HavenJourney.titleKind(id));
 
             HavenJourney.update(fake, now + 3);
-            check("les rues reprises : retour aux objectifs du lot 1 (la borne, le QG deja rejoint)",
-                    HavenJourney.shown(id) == HavenJourney.Objective.BORNE, "objectif " + HavenJourney.shown(id));
+            check("les rues reprises : la borne, toujours ; a cote, le heros le plus proche qui a une quete",
+                    HavenJourney.shown(id) == HavenJourney.Objective.BORNE && HavenJourney.sideShown(id) == HavenJourney.Side.LIBRE,
+                    "objectif " + HavenJourney.shown(id) + ", a cote " + HavenJourney.sideShown(id) + " " + HavenJourney.suggested(fake));
+            com.emerald.haven.quest.HavenGuide.start(fake, com.emerald.haven.quest.HavenHero.SAMOS);
+            HavenJourney.update(fake, now + 4);
+            boolean led = HavenJourney.suggested(fake) == com.emerald.haven.quest.HavenHero.SAMOS
+                    && com.emerald.haven.quest.QuestMarkers.shown(id).size() == 1;
+            com.emerald.haven.quest.HavenGuide.stop(fake);
+            check("« Y aller » vers Samos : la deuxieme barre le suit, une colonne de lumiere le montre ; puis plus rien",
+                    led && com.emerald.haven.quest.QuestMarkers.shown(id).isEmpty(), "guide " + led);
 
             HavenInvasion.setMode(server, HavenInvasion.Mode.INVASION, null);
             boolean extra = HavenJourney.countKill(server);

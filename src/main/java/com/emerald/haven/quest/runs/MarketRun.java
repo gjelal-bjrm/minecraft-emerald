@@ -48,6 +48,11 @@ public class MarketRun extends QuestRun {
         }
         List<ServerPlayer> team = members();
         Vec3 center = center();
+        // un monstre mort sans tueur (tombe a l'eau, brule) ou sorti de la ville ne se compte pas : un autre le
+        // remplace -- sinon la quete ne pouvait plus finir (cahier §129)
+        if (now % 20 == 0 && this.level.isLoaded(BlockPos.containing(center))) {
+            this.spawned = Math.min(this.spawned, this.killed + QuestMonsters.alive(this.level, this).size());
+        }
         // ils naissent quand l'equipe est a moins de cent blocs : le troncon est charge, et ils l'attendent
         if (this.spawned < GOAL && this.level.isLoaded(BlockPos.containing(center))) {
             boolean near = false;

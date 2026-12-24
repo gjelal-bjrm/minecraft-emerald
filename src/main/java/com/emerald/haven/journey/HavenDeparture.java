@@ -209,6 +209,12 @@ public final class HavenDeparture {
         passed++;
         ServerLevel overworld = server.overworld();
         BlockPos village = GameState.get(overworld).village();
+        GameState game = GameState.get(overworld);
+        if (game.timed() && game.attempts() > 0) {
+            // une phrase, seulement quand quelque chose a change depuis la derniere fois
+            player.sendSystemMessage(Component.translatable(game.rank() > 1 ? "game.emeraldweapons.defi.rank" : "game.emeraldweapons.defi.again",
+                    game.rank()).withStyle(ChatFormatting.AQUA));
+        }
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("game.emeraldweapons.village_intro")
                 .withStyle(style -> style.withColor(0x9CE8FF))));

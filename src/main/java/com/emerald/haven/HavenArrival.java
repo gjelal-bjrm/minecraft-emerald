@@ -507,6 +507,11 @@ public final class HavenArrival {
         return dz >= 0 ? "game.emeraldweapons.haven.dir.south" : "game.emeraldweapons.haven.dir.north";
     }
 
+    /** La direction en un mot (« ouest »), pour les barres du haut de l'ecran : la minicarte mange les longues. */
+    public static String shortDirection(int dx, int dz) {
+        return direction(dx, dz).replace("haven.dir.", "haven.dir.court.");
+    }
+
     /**
      * Ou se tenir dans une salle : les pieds, en coordonnees du monde.
      *

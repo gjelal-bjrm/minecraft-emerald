@@ -30,6 +30,11 @@ public enum HavenHero {
         return Component.translatable("entity.emeraldweapons.haven_pnj." + this.id);
     }
 
+    /** Ou le trouver, en quelques mots (« au comptoir du QG »). */
+    public Component place() {
+        return Component.translatable("game.emeraldweapons.haven.lieu." + this.id);
+    }
+
     @Nullable
     public static HavenHero byId(String id) {
         for (HavenHero hero : values()) {

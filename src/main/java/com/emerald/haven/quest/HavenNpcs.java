@@ -39,8 +39,9 @@ import java.util.Map;
  * l'escalier qui descend dans le bassin, sous l'arc nord. Chaque place est un point de
  * depart : on y cherche le sol le plus proche ou l'on tient debout.
  *
- * « Les PNJ n'apparaissent qu'a la DEUXIEME arrivee » (le joueur, §79.7) : les heros sont
- * la tant qu'un joueur de la ville est revenu d'un Defi ; sinon, ni heros ni bateau.
+ * ILS SONT LA DES LA PREMIERE ARRIVEE (le joueur, 24 dec. : « il faudrait les debloquer
+ * directement », cahier §129) : tant qu'un joueur est dans la ville ouverte. Avant, ils
+ * attendaient la deuxieme arrivee (§79.7).
  * Toutes les vingt tiques, chaque heros dont le troncon est charge est pose s'il manque, et
  * ramene a sa place s'il s'en est ecarte.
  */
@@ -87,23 +88,36 @@ public final class HavenNpcs {
         return YAWS.getOrDefault(hero, 0.0F);
     }
 
-    /** Les heros sont voulus : ville ouverte, et un joueur de la ville revenu d'un Defi. */
+    /**
+     * Ou va-t-on pour le trouver : sa place une fois trouvee, sinon son point de depart -- le troncon
+     * lointain n'est pas charge quand on lit l'agenda. Null pour le Pecheur tant que le bateau n'a pas de place.
+     */
+    @Nullable
+    public static Vec3 where(ServerLevel level, HavenHero hero) {
+        Vec3 spot = SPOTS.get(hero);
+        if (spot != null) {
+            return spot;
+        }
+        Anchor anchor = ANCHORS.get(hero);
+        if (anchor == null) {
+            BlockPos deck = HavenBoat.deck(level);
+            return deck == null ? null : Vec3.atBottomCenterOf(deck);
+        }
+        return Vec3.atBottomCenterOf(HavenState.get(level.getServer()).origin().offset(anchor.cell()));
+    }
+
+    /** Les heros sont voulus : la ville est ouverte, et quelqu'un y est. */
     static boolean wanted(MinecraftServer server) {
         ServerLevel level = Haven.level(server);
         if (level == null || !HavenInvasion.cityOpen(server)) {
             return false;
         }
         for (ServerPlayer player : level.players()) {
-            if (!player.isFakePlayer() && HavenProgress.get(player.getUUID()).departures > 0) {
+            if (!player.isFakePlayer()) {
                 return true;
             }
         }
-        for (ServerPlayer test : HavenQuests.TEST_PLAYERS.values()) {
-            if (HavenProgress.get(test.getUUID()).departures > 0) {
-                return true;
-            }
-        }
-        return false;
+        return !HavenQuests.TEST_PLAYERS.isEmpty();
     }
 
     @SubscribeEvent

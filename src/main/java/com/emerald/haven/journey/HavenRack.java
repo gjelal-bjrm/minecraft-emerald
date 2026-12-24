@@ -33,8 +33,8 @@ import java.util.UUID;
 
 /**
  * Le ratelier d'armes du QG (cahier §81) : il donne le Scatter Gun, une seule fois par
- * joueur -- sa fiche de parcours le retient --, a qui revient de son premier Defi. Avant
- * le premier depart, il reste ferme : la premiere arrivee se fait sans arme (§79).
+ * joueur -- sa fiche de parcours le retient. OUVERT DES LA PREMIERE ARRIVEE depuis que les
+ * quetes le sont (cahier §129) : celles de combat demandent une arme, et on la prend ici.
  *
  * SA PLACE, choisie sur une vue du dessus du Hip Hog en vision nocturne (21 sept.) : sur
  * le socle d'andesite collé derriere le comptoir, deux cellules a l'ouest du bouton
@@ -66,7 +66,7 @@ public final class HavenRack {
     }
 
     /** Ce que le clic sur le ratelier donne a ce joueur. */
-    public enum Take { TAKEN, ALREADY, LOCKED }
+    public enum Take { TAKEN, ALREADY }
 
     // ================================================================ le clic
 
@@ -78,12 +78,6 @@ public final class HavenRack {
             player.displayClientMessage(Component.translatable("game.emeraldweapons.haven.ratelier.deja")
                     .withStyle(ChatFormatting.GRAY), true);
             return Take.ALREADY;
-        }
-        if (entry.departures == 0 && !HavenRules.chantier(player)) {
-            player.displayClientMessage(Component.translatable("game.emeraldweapons.haven.ratelier.ferme")
-                    .withStyle(ChatFormatting.GOLD), true);
-            player.level().playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 0.8F, 1.0F);
-            return Take.LOCKED;
         }
         HavenProgress.grantForms(id, GunForm.RED_1.bit());
         MorphGunKeeper.guard(player);

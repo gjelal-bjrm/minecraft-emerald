@@ -2,6 +2,8 @@ package com.emerald.haven.journey;
 
 import com.emerald.haven.Haven;
 import com.emerald.haven.HavenState;
+import com.emerald.haven.quest.HavenCards;
+import com.emerald.haven.quest.HavenGuide;
 import com.emerald.haven.quest.HavenHero;
 import com.emerald.haven.quest.HavenOrbs;
 import com.emerald.haven.quest.HavenQuest;
@@ -134,54 +136,53 @@ public final class HavenAgenda {
     }
 
     /**
-     * Les pages : le prochain rendez-vous, le carnet de route ; les rues reprises, les quetes et la
-     * bourse. UNE PAGE DE LIVRE TIENT QUATORZE LIGNES, et un titre de quete en prend souvent deux : trois
-     * heros par page debordaient (photo de l'agenda, 25 sept. -- Keira coupee a sa premiere quete, le
-     * Pecheur absent). Deux heros au plus par page, et Tess seule, avec ses quatre epreuves a medaille.
+     * Les pages : le prochain rendez-vous, le carnet de route, une page par heros -- ses quetes sont ouvertes des la
+     * premiere arrivee (cahier §129) --, la bourse. UNE PAGE DE LIVRE TIENT QUATORZE LIGNES, et un titre de quete en
+     * prend souvent deux : trois heros par page debordaient (25 sept.), deux ne laissaient pas la place de dire ou il
+     * est et de s'y faire guider. Un heros par page.
      */
     public static List<Component> pages(ServerPlayer player) {
         List<Component> out = new ArrayList<>();
         out.add(nextPage(player));
         out.add(roadPage(player));
-        if (HavenProgress.get(player.getUUID()).reprise) {
-            out.add(questPage(player, HavenHero.TORN, HavenHero.SIG));
-            out.add(questPage(player, HavenHero.KEIRA));
-            out.add(questPage(player, HavenHero.TESS));
-            out.add(questPage(player, HavenHero.SAMOS, HavenHero.PECHEUR));
-            out.add(pursePage(player));
+        for (HavenHero hero : HavenHero.values()) {
+            out.add(heroPage(player, hero));
         }
+        out.add(pursePage(player));
         return out;
     }
 
-    /** Les quetes de ces heros : faites, en cours, a faire, fermees. */
-    private static Component questPage(ServerPlayer player, HavenHero... heroes) {
+    /** Un heros : ou il est, le bouton pour s'y faire guider, et ses quetes -- faites, en cours, a faire. */
+    private static Component heroPage(ServerPlayer player, HavenHero hero) {
         UUID id = player.getUUID();
         QuestRun mine = HavenQuests.runOf(id);
         MutableComponent page = Component.empty();
-        page.append(Component.translatable("game.emeraldweapons.haven.agenda.quetes")
-                .withStyle(ChatFormatting.BOLD, ChatFormatting.DARK_BLUE));
-        for (HavenHero hero : heroes) {
-            page.append("\n\n");
-            page.append(hero.displayName().copy().withStyle(ChatFormatting.BOLD, ChatFormatting.DARK_GRAY));
-            for (HavenQuest quest : HavenQuestBook.of(hero)) {
-                page.append("\n");
-                boolean done = HavenProgress.done(id, quest.id());
-                HavenQuest before = HavenQuestBook.before(quest);
-                boolean closed = !done && before != null && !HavenProgress.done(id, before.id());
-                if (mine != null && mine.quest == quest) {
-                    page.append(Component.literal("⟳ ").append(quest.title()).withStyle(ChatFormatting.DARK_AQUA));
-                } else if (done) {
-                    MutableComponent line = Component.literal("✓ ").append(quest.title()).withStyle(ChatFormatting.DARK_GREEN);
-                    if (quest.medals()) {
-                        line.append(" ").append(HavenQuests.medalName(HavenProgress.medal(id, quest.id())));
-                    }
-                    page.append(line);
-                } else if (closed) {
-                    page.append(Component.literal("✗ ").append(quest.title()).withStyle(ChatFormatting.GRAY));
-                } else {
-                    page.append(Component.literal("▶ ").append(quest.title()).withStyle(ChatFormatting.BLACK));
+        page.append(hero.displayName().copy().withStyle(ChatFormatting.BOLD, ChatFormatting.DARK_BLUE));
+        page.append("\n");
+        page.append(hero.place().copy().withStyle(ChatFormatting.DARK_GRAY));
+        page.append("\n");
+        if (Haven.is(player.level()) && HavenJourney.guided(player)) {
+            page.append(HavenCards.button(player, Component.translatable("game.emeraldweapons.haven.agenda.y_aller"),
+                    Component.translatable("game.emeraldweapons.haven.agenda.y_aller.info", hero.displayName()),
+                    ChatFormatting.DARK_AQUA, p -> HavenGuide.start(p, hero)));
+        }
+        page.append("\n");
+        for (HavenQuest quest : HavenQuestBook.of(hero)) {
+            page.append("\n");
+            boolean done = HavenProgress.done(id, quest.id());
+            MutableComponent line;
+            if (mine != null && mine.quest == quest) {
+                line = Component.literal("⟳ ").append(quest.title()).withStyle(ChatFormatting.DARK_AQUA);
+            } else if (done) {
+                line = Component.literal("✓ ").append(quest.title()).withStyle(ChatFormatting.DARK_GREEN);
+                if (quest.medals()) {
+                    line.append(" ").append(HavenQuests.medalName(HavenProgress.medal(id, quest.id())));
                 }
+            } else {
+                line = Component.literal("▶ ").append(quest.title()).withStyle(ChatFormatting.BLACK);
             }
+            page.append(line.withStyle(style -> style.withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                    net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, quest.description()))));
         }
         return page;
     }
@@ -247,9 +248,38 @@ public final class HavenAgenda {
         page.append("\n");
         page.append(Component.translatable("game.emeraldweapons.haven.agenda.prochain")
                 .withStyle(ChatFormatting.DARK_RED, ChatFormatting.UNDERLINE));
-        page.append("\n\n");
+        page.append("\n");
         page.append(nextText(player).withStyle(ChatFormatting.BLACK));
+        MutableComponent aside = asideText(player);
+        if (aside != null) {
+            page.append("\n\n");
+            page.append(Component.translatable("game.emeraldweapons.haven.agenda.a_cote")
+                    .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.UNDERLINE));
+            page.append("\n");
+            page.append(aside.withStyle(ChatFormatting.BLACK));
+        }
         return page;
+    }
+
+    /** Ce que la ville propose a cote du rendez-vous : la deuxieme barre (HavenJourney.side), en phrase ; null sans rien. */
+    @javax.annotation.Nullable
+    static MutableComponent asideText(ServerPlayer player) {
+        if (!Haven.is(player.level()) || HavenDeparture.isOpen() || !HavenJourney.guided(player)) {
+            return null;
+        }
+        return switch (HavenJourney.side(player)) {
+            case AUCUNE -> null;
+            case ARME -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.arme");
+            case REPRISE -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.reprise",
+                    HavenJourney.repriseCount(player.server), HavenJourney.REPRISE_GOAL);
+            case LIBRE -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.quetes");
+            case QUETE -> {
+                QuestRun run = HavenQuests.runOf(player.getUUID());
+                yield run == null ? Component.translatable("game.emeraldweapons.haven.agenda.rdv.quetes")
+                        : Component.translatable("game.emeraldweapons.haven.agenda.rdv.quete",
+                        run.quest.title(), run.quest.giver().displayName(), run.objective());
+            }
+        };
     }
 
     /** Le prochain rendez-vous en phrase : l'objectif du guide, ou la partie en cours. */
@@ -273,22 +303,13 @@ public final class HavenAgenda {
                     HavenJourney.reachedHq(player.server), HavenJourney.teamSize(player.server));
             case BORNE -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.mode");
             case ATTENTE -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.attente");
-            case ARME -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.arme");
-            case REPRISE -> Component.translatable("game.emeraldweapons.haven.agenda.rdv.reprise",
-                    HavenJourney.repriseCount(player.server), HavenJourney.REPRISE_GOAL);
-            case QUETE -> {
-                QuestRun run = HavenQuests.runOf(player.getUUID());
-                yield run == null ? Component.translatable("game.emeraldweapons.haven.agenda.rdv.quetes")
-                        : Component.translatable("game.emeraldweapons.haven.agenda.rdv.quete",
-                        run.quest.title(), run.quest.giver().displayName(), run.objective());
-            }
         };
     }
 
     private static Component roadPage(ServerPlayer player) {
         HavenProgress.Entry entry = HavenProgress.get(player.getUUID());
         boolean back = entry.departures > 0;
-        boolean armed = back && (entry.forms & GunForm.RED_1.bit()) != 0;
+        boolean armed = (entry.forms & GunForm.RED_1.bit()) != 0;
         MutableComponent page = Component.empty();
         page.append(Component.translatable("game.emeraldweapons.haven.agenda.route")
                 .withStyle(ChatFormatting.BOLD, ChatFormatting.DARK_BLUE));
@@ -296,15 +317,19 @@ public final class HavenAgenda {
         step(page, "arrivee", entry.welcomed);
         step(page, "qg", entry.hq);
         step(page, "depart", back);
+        page.append("\n");
+        page.append(Component.translatable("game.emeraldweapons.haven.agenda.a_cote")
+                .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.UNDERLINE));
+        page.append("\n");
+        step(page, "arme", armed);
         if (back) {
-            step(page, "arme", armed);
             step(page, "reprise", entry.reprise);
         }
-        if (entry.reprise) {
-            page.append(Component.translatable("game.emeraldweapons.haven.agenda.etape.suite")
-                    .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-            page.append("\n");
-        }
+        int quests = HavenProgress.REQUIRED_QUESTS.size();
+        int left = HavenProgress.missingQuests(player.getUUID());
+        MutableComponent heroes = Component.translatable("game.emeraldweapons.haven.agenda.etape.heros", quests - left, quests);
+        page.append(Component.literal(left == 0 ? "✔ " : "• ").withStyle(left == 0 ? ChatFormatting.DARK_GREEN : ChatFormatting.DARK_AQUA));
+        page.append(heroes.withStyle(ChatFormatting.BLACK));
         return page;
     }
 

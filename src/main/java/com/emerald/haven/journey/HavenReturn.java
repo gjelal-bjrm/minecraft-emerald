@@ -368,7 +368,9 @@ public final class HavenReturn {
         THROUGH.clear();
         HavenPortal.onReturn(server);
         GameManager.clear();
-        GameManager.setup(overworld, overworld.getSharedSpawnPos(), false);
+        // un Defi joue : le suivant part sur une terre neuve (cahier §127)
+        BlockPos land = com.emerald.game.WorldSetup.newLand(overworld, com.emerald.game.GameState.get(overworld).nextAttempt());
+        GameManager.setup(overworld, land == null ? overworld.getSharedSpawnPos() : land, false);
         int moved = HavenArrival.reopen(server, true);
         LOGGER.info("Retour du Defi ({}) : lobby rouvert, {} joueur(s) ramene(s)", why, moved);
     }

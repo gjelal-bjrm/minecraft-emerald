@@ -11,7 +11,8 @@ import javax.annotation.Nullable;
  *
  * @param id         identifiant stable (fiche du joueur, langue « quete.emeraldweapons.<id> »)
  * @param giver      le heros qui la donne
- * @param order      son rang chez ce heros : on fait la 0, puis la 1, puis la 2
+ * @param order      son rang dans la carte de ce heros, de la plus simple a la plus dure : un conseil, pas un
+ *                   verrou -- toutes les quetes sont ouvertes des la premiere arrivee (cahier §129)
  * @param invades    une quete de COMBAT : la ville est envahie le temps de la faire (choix du joueur)
  * @param repeatable se refait (le contrat de Torn) : elle paie a chaque fois
  * @param reward     orbes a la premiere reussite (la medaille de bronze aux epreuves de tir)
@@ -41,6 +42,11 @@ public record HavenQuest(String id, HavenHero giver, int order, boolean invades,
     /** La course du JET-Board se fait sur la planche : il faut l'avoir achetee. */
     public boolean needsBoard() {
         return "course".equals(this.id);
+    }
+
+    /** Il faut le Morph Gun : les quetes de combat, le stand de tir, la chasse aux mouettes (cahier §129). */
+    public boolean needsGun() {
+        return this.invades || "mouettes".equals(this.id) || this.giver == HavenHero.TESS && !needsBoard();
     }
 
     /** Ce que paie une medaille : le bronze la recompense, l'argent une fois et demie, l'or le double. */

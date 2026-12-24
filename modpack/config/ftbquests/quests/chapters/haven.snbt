@@ -14,9 +14,9 @@
 	quests: [
 		{
 			description: [
-				"Vous vous réveillez dans votre appartement, au port de &bHaven&r. La ville est calme : ses habitants et ses voitures volantes vont et viennent. Vous n'avez pas d'arme."
+				"Vous vous réveillez dans votre appartement, au port de &bHaven&r. La ville est calme : ses habitants et ses voitures volantes vont et viennent. Votre but : partir par le &6portail&r du quartier général. Ce que la ville propose d'autre est au choix."
 				""
-				"Le quartier général, c'est le &6bar du Hip Hog&r. Votre &6agenda&r (clic droit) donne le prochain rendez-vous ; la barre en haut de l'écran, la distance et la direction. Une voiture vous attend devant l'appartement."
+				"Le quartier général, c'est le &6bar du Hip Hog&r. Votre &6agenda&r (clic droit) donne le prochain rendez-vous ; la première barre en haut de l'écran, la distance et la direction. Une voiture vous attend devant l'appartement."
 				""
 				"&7Se coche à la première arrivée."
 			]
@@ -66,7 +66,7 @@
 		{
 			dependencies: ["2C29095DC701E91E"]
 			description: [
-				"Votez à la borne : quand tout le monde a voté, une &carche&r s'ouvre dans le bar, rouge pour le Défi, bleue pour le Monde ouvert. Passez-la quand vous êtes prêts : elle mène au village. Les armes de Jak restent dans Haven."
+				"Votez à la borne : quand tout le monde a voté, un &cportail&r s'ouvre dans le bar, rouge pour le Défi, bleu pour le Monde ouvert. Passez-le quand vous êtes prêts : il mène au village. Les armes de Jak restent dans Haven."
 				""
 				"La fin du &cDéfi&r ramène à Haven : après une défaite, tout le monde rentre ; après une victoire, une &bporte précurseur&r s'ouvre là où le boss est tombé."
 				""
@@ -92,9 +92,9 @@
 		{
 			dependencies: ["54E77607CCDEAB01"]
 			description: [
-				"Au retour du Défi, &cHaven a été envahie&r. Au QG, sur le râtelier derrière le comptoir, le Morph Gun vous attend avec sa première forme : le &cScatter Gun&r."
+				"&7Au choix.&r Au QG, sur le râtelier derrière le comptoir, le Morph Gun vous attend avec sa première forme : le &cPulvérisator&r. Un clic droit, et il est à vous, de partie en partie."
 				""
-				"Le râtelier ne donne l'arme qu'une fois : elle reste ensuite à vous, de partie en partie."
+				"Il ne sert que dans Haven. Les quêtes de combat et le stand de tir le demandent."
 				""
 				"&7Se coche quand vous prenez l'arme."
 			]
@@ -118,9 +118,9 @@
 		{
 			dependencies: ["68FB1573204FE751"]
 			description: [
-				"Tant que la ville est envahie, chaque monstre abattu compte, pour toute l'équipe. À &c25&r, les rues sont à vous : la ville redevient paisible, et ses habitants reviennent."
+				"&7Au choix.&r À votre premier retour, &cHaven a été envahie&r. Chaque monstre abattu compte, pour toute l'équipe. À &c25&r, les rues sont à vous : la ville redevient paisible, et ses habitants reviennent."
 				""
-				"La barre en haut de l'écran tient le compte."
+				"La deuxième barre en haut de l'écran tient le compte."
 				""
 				"&7Se coche quand les rues sont reprises."
 			]
@@ -144,11 +144,11 @@
 		{
 			dependencies: ["5203F0EEE2EA3BEF"]
 			description: [
-				"Les rues reprises, &6six héros&r vous attendent : &cTorn&r au comptoir du QG, &dTess&r à la salle des armes, &6Sig&r sur la place du bras ouest, &bKeira&r dans la cour du bras central, &aSamos&r sur la terrasse de la tour ouest, et &3le Pêcheur&r sur son bateau, dans le bassin."
+				"&7Au choix, dès la première arrivée.&r &6Six héros&r ont des quêtes : &cTorn&r au comptoir du QG, &dTess&r à la salle des armes, &6Sig&r sur la place du bras ouest, &bKeira&r dans la cour du bras central, &aSamos&r en haut de la tour ouest, et &3le Pêcheur&r sur son bateau, dans le port."
 				""
-				"Clic droit pour leur parler : leurs quêtes s'écrivent dans le chat, avec un bouton &a[Accepter]&r. Une quête à la fois ; les autres joueurs peuvent la &b[Rejoindre]&r, et la réussite paie toute l'équipe."
+				"Votre &6agenda&r a une page par héros : son bouton &3[Y aller]&r vous guide jusqu'à lui. Clic droit pour lui parler : ses quêtes s'écrivent dans le chat, avec un bouton &a[Accepter]&r. Dans l'ordre que vous voulez, une à la fois ; la réussite paie toute l'équipe."
 				""
-				"Les quêtes de combat &c envahissent la ville&r le temps de la faire."
+				"Les quêtes de combat &cenvahissent la ville&r le temps de la faire."
 				""
 				"&7Se coche à votre première quête."
 			]
@@ -172,9 +172,9 @@
 		{
 			dependencies: ["7FFA7E1790A8274A"]
 			description: [
-				"La monnaie de Haven. Les quêtes en donnent (30 à 80), et &6cent cinquante&r sont cachés dans la ville : dans les rues, sur les toits, autour des tours, au fond du bassin et au large."
+				"La monnaie de Haven. Les quêtes en donnent (30 à 80), et &6cent quatre-vingts&r sont cachés dans la ville : dans les rues, sur les toits, autour des tours, au fond du bassin et au large."
 				""
-				"Le compteur est en haut à droite ; votre &6agenda&r a une page « ta bourse ». Chacun a les siens, et ils vous suivent de partie en partie."
+				"Le compteur est en bas à droite ; votre &6agenda&r a une page « ta bourse ». Chacun a les siens, et ils vous suivent de partie en partie."
 				""
 				"&7Se coche au premier orbe caché ramassé."
 			]

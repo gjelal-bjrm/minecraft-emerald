@@ -315,7 +315,7 @@ public final class HavenFaunaAutotest {
         for (HavenFauna.Role role : HavenFauna.Role.values()) {
             capped &= counts.getOrDefault(role, 0) <= role.loadedMax;
         }
-        check("plafonds de ce qui est charge respectes (compagnons 16, mouettes 40, poissons 110, rivage 12, dangers 30)",
+        check("plafonds de ce qui est charge respectes (compagnons 20, mouettes 40, poissons 110, rivage 12, dangers 30)",
                 capped, String.valueOf(counts));
         check("animaux persistants, etiquetes de la generation de la ville", tagged, "");
         int pets = counts.getOrDefault(HavenFauna.Role.PET, 0);
