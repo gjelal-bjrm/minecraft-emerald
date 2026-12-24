@@ -87,9 +87,11 @@ final class SkyStage {
         return sheets && state >= 0 && !ArenaDump.ON;
     }
 
-    /** Compile un ciel avant qu'on en ait besoin. */
-    static void warm(String paint, boolean fine) {
-        run(main(), () -> STAGE.warm(paint, fine));
+    /** Compile un ciel avant qu'on en ait besoin ; faux si la carte graphique n'en veut pas. */
+    static boolean warm(String paint, boolean fine) {
+        boolean[] taken = new boolean[1];
+        run(main(), () -> taken[0] = STAGE.warm(paint, fine));
+        return taken[0];
     }
 
     /** L'image du jeu, telle qu'elle est a cet instant. */

@@ -586,7 +586,13 @@ Les **Jambières de Marée** annulent la corrosion entièrement.
 La météo est **globale** — elle touche toute la zone en même temps — et suit la
 phase. Toute météo agressive s'annonce **15 secondes à l'avance** et se termine
 par une **Embellie** (une accalmie de 60-90 s pendant laquelle plus aucun
-monstre n'apparaît naturellement). Jamais deux fois la même de suite.
+monstre n'apparaît naturellement ; la tempête s'éloigne derrière un double
+arc-en-ciel). Jamais deux fois la même de suite.
+
+**Chacune a son ciel**, qu'on reconnaît d'un coup d'œil, de jour comme de nuit,
+avec ou sans shader. Il se lève en quelques secondes et n'arrête jamais la vue.
+Le tonnerre et les chutes lointaines s'entendent un peu après l'éclair, du côté
+où ils sont tombés.
 
 Les tempêtes font apparaître leurs propres monstres, et ceux-là lâchent les
 matériaux d'Apotheosis.
@@ -595,9 +601,9 @@ matériaux d'Apotheosis.
 
 | | Ce que vous voyez | Ce que ça vous donne |
 |---|---|---|
-| **Battue** | Le monde en noir et blanc, un cor, des corbeaux | Une **Proie** (cerf ou sanglier) à chasser, indiquée par la ligne « Proie » du panneau de gauche ; elle ne **brille en or qu'à moins de 24 blocs**. Elle fuit, panique quand on la touche, et **quatre gardes** l'escortent. Plus de monstres, et plus près. Le coup porté à une créature qui ne vous a pas vu est critique |
-| **Aurore** | Rideaux de lumière dans tout le ciel, carillon de fond | Les filons proches se montrent (panneau, losanges, carillon), hâte et vitesse. Mais c'est le **Grand Froid** : dehors, on gèle en 14 secondes (givre, pas ralenti, puis un cœur toutes les deux secondes). Sous un toit, sous terre ou près d'un feu (feu de camp, four allumé, lave), on se réchauffe. Le moment de descendre miner. Dans les grottes, des **arches au voile étoilé** vont par paires : on passe dans l'une, on est porté jusqu'à l'autre. À la fin, une **arche d'aube** s'ouvre à côté de qui est encore sous terre : elle remonte au jour |
-| **Heure Dorée** | La lumière s'épaissit et jaunit | Une **arche dorée** s'ouvre à dix ou quinze blocs de chacun, une autre au bord de l'atelier du village : on passe dans la sienne, on ressort devant l'atelier, et l'on revient par celle du village. Elles tiennent 45 secondes après la fin, compte à rebours à l'écran. La Forge réussit mieux, l'Établi ne prend pas son Éclat |
+| **Battue** | L'aube : un ciel pommelé qui prend feu, de la brume dans les creux, un cor, des corbeaux | Une **Proie** (cerf ou sanglier) à chasser, indiquée par la ligne « Proie » du panneau de gauche ; elle ne **brille en or qu'à moins de 24 blocs**. Elle fuit, panique quand on la touche, et **quatre gardes** l'escortent. Plus de monstres, et plus près. Le coup porté à une créature qui ne vous a pas vu est critique |
+| **Aurore** | Des rideaux de lumière dans tout le ciel, du givre qui scintille, un carillon. Toutes les quarante secondes, une vague de lumière y court | Les filons proches se montrent (panneau, losanges, carillon), hâte et vitesse. Mais c'est le **Grand Froid** : dehors, on gèle en 14 secondes (givre, pas ralenti, puis un cœur toutes les deux secondes). Sous un toit, sous terre ou près d'un feu (feu de camp, four allumé, lave), on se réchauffe. Le moment de descendre miner. Dans les grottes, des **arches au voile étoilé** vont par paires : on passe dans l'une, on est porté jusqu'à l'autre. À la fin, une **arche d'aube** s'ouvre à côté de qui est encore sous terre : elle remonte au jour |
+| **Heure Dorée** | Un grand soleil bas, des montagnes de nuages bordées d'or, de la poussière d'or dans l'air | Une **arche dorée** s'ouvre à dix ou quinze blocs de chacun, une autre au bord de l'atelier du village : on passe dans la sienne, on ressort devant l'atelier, et l'on revient par celle du village. Elles tiennent 45 secondes après la fin, compte à rebours à l'écran. La Forge réussit mieux, l'Établi ne prend pas son Éclat |
 
 Les arches ne se prennent qu'**en passant dans leur voile**, entre les piliers : à côté,
 derrière ou contre un pilier, il ne se passe rien. On ressort devant l'arche d'arrivée, le
@@ -605,8 +611,9 @@ dos tourné à elle.
 
 ### Les agressives
 
-**Nuit d'Arcencium** — Il fait nuit d'un coup, il pleut, et des éclairs colorés
-tombent sans arrêt. **La couleur annonce l'effet**, et ça s'apprend :
+**Nuit d'Arcencium** — Il fait nuit d'un coup, il pleut, la Voie lactée se lève
+entre des orages hauts comme des montagnes, et des éclairs colorés tombent sans
+arrêt. **La couleur annonce l'effet**, et ça s'apprend :
 
 | Éclair | À l'impact |
 |---|---|
@@ -618,27 +625,40 @@ tombent sans arrêt. **La couleur annonce l'effet**, et ça s'apprend :
 
 Le jaune ne sort qu'un éclair sur cinq au plus, et jamais deux ondes à la fois.
 
-**Pluie de Météores** — Un cercle de flammes marque le sol ~3 secondes avant
+**Pluie de Météores** — La lune s'est ouverte et tombe en morceaux. Un cercle de flammes marque le sol ~3 secondes avant
 chaque impact, et vous voyez le météore arriver de biais dans le ciel, précédé
 d'un sifflement. L'impact blesse, casse les blocs fragiles, **laisse de
 l'arcencium** et perce parfois jusqu'aux grottes — un raccourci vers le minage.
+Parfois, c'est la terre elle-même qui se fend : une fente court dans le sol, la roche en
+fusion y monte, et une seconde et demie plus tard tout s'effondre. Quand le sol rougit
+sous vos pieds, écartez-vous.
 
-**Déchirure Prismatique** — La gravité tombe à 22 % : vous sautez cinq fois plus
+**Déchirure Prismatique** — Le ciel se fend comme une vitre et la gravité tombe à 22 % : vous sautez cinq fois plus
 haut et les chutes ne font plus mal *pendant* la tempête. Trois choses en
 découlent :
 
 - des **éclats d'arcencium flottent** à 4-8 blocs du sol, signalés par un halo
   et une colonne — inatteignables sans l'apesanteur, c'est tout leur intérêt ;
-- des **failles** s'ouvrent, larges comme une porte : y entrer vous dépose près
-  d'une **ancre non tenue** ;
+- des **failles** s'ouvrent autour de vous, jusqu'à cinq à la fois, larges comme une
+  porte. **Leur couleur dit où elles mènent**, et l'on voit au travers :
+
+  | Faille | De l'autre côté |
+  |---|---|
+  | **Verte** | Un lieu utile : devant un sanctuaire à prendre, au village, ou une géode et son coffre |
+  | **Rouge** | Un lieu dangereux : un repaire gardé et son meilleur coffre, ou la cour d'un sanctuaire avec sa garnison |
+  | **Bleue** | Le ciel : vous voilà près de cent blocs plus haut, et vous redescendez doucement, des éclats d'arcencium à attraper au vol |
+
+  Une **faille de retour** s'ouvre toujours à l'arrivée et vous ramène d'où vous venez.
+  Dans un lieu dangereux, elle attend que ses gardes soient morts, ou 25 secondes ;
 - attention à la fin : la gravité revient d'un coup.
 
-**Orage Prismatique** — Un cercle se resserre au sol avec un tic-tac qui
-s'accélère, puis la foudre tombe : **10 dégâts** sur 3,5 blocs. Mais rester dans
+**Orage Prismatique** — Un tambour de nuage tourne au-dessus de vous, le ventre vert. L'électricité court au sol vers un point et l'herbe
+se hérisse d'étincelles, de plus en plus vite ; deux secondes et demie plus tard, la foudre en jaillit : **un quart de votre
+vie** sur 3,5 blocs, partout où l'herbe se hérissait. Mais rester dans
 le rayon donne la **Surcharge** (force et vitesse pendant 30 s). C'est la seule
 météo où l'on *cherche* à être touché.
 
-**Éclipse** — La nuit tombe d'un coup, sans lune. Le noir monte avec la distance, respire, et
+**Éclipse** — La lune se pose devant le soleil : il ne reste qu'une couronne de sang et un horizon rouge. Le noir monte avec la distance, respire, et
 se referme quand un danger approche. Les animaux et les oiseaux se taisent ; il reste le vent,
 l'eau, et des bruits qu'on préférerait ne pas entendre : des cris au loin, souvent dans votre dos,
 des chuchotements tout près, des pas qui s'arrêtent, une cloche très loin, votre cœur quand

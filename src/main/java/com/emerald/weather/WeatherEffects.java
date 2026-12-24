@@ -15,6 +15,7 @@ import com.emerald.item.ModItems;
 import com.emerald.mine.Jalons;
 import com.emerald.main.EmeraldWeaponsMod;
 import com.emerald.particles.ModParticles;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.util.RandomSource;
 import net.minecraft.core.SectionPos;
@@ -49,6 +50,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -1267,15 +1269,15 @@ public final class WeatherEffects {
             }
             // le front de l'onde : le sol se brise en eclats JAUNES le long du
             // rayon courant -- le vocabulaire de la Nuit, celui de ses gouttes
-            // qui se brisent en cristal. La couleur voyage dans dx.
+            // qui se brisent en cristal. La couleur voyage dans dx. Sur le sol, et la seulement
+            // ou l'onde frappe : a la hauteur du coup, ils flottaient au-dessus des pentes.
             for (int i = 0; i < 14; i++) {
                 double a = i / 14.0 * Math.PI * 2;
-                for (int k = 0; k < 2; k++) {
-                    level.sendParticles(ModParticles.PRISM_SHARD.get(),
-                            wave.center.x + Math.cos(a) * wave.radius,
-                            wave.center.y + 0.05,
-                            wave.center.z + Math.sin(a) * wave.radius,
-                            0, 2.0, 0.0, 0.0, 1.0);
+                double px = wave.center.x + Math.cos(a) * wave.radius;
+                double pz = wave.center.z + Math.sin(a) * wave.radius;
+                double py = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(px), Mth.floor(pz));
+                for (int k = 0; k < 2 && Math.abs(py - wave.center.y) <= 2.5; k++) {
+                    level.sendParticles(ModParticles.PRISM_SHARD.get(), px, py + 0.05, pz, 0, 2.0, 0.0, 0.0, 1.0);
                 }
             }
             DamageSource source = level.damageSources().lightningBolt();
@@ -1599,6 +1601,29 @@ public final class WeatherEffects {
         double ahead = Math.atan2(Math.cos(yaw), -Math.sin(yaw));
         return openFissure(level, player, tier == null ? FissureTier.roll(level.random) : tier, true,
                 ahead);
+    }
+
+    /** Pour l'essai : la foudre tombe ici, de cette couleur ; ou commence seulement a s'annoncer (l'Orage, deux secondes et demie). */
+    public static void debugStrike(ServerLevel level, BlockPos pos, ArcenciumBoltEntity.Variant variant, boolean announced) {
+        if (announced) {
+            strikes.add(new Strike(pos, 50));
+            tell(level, pos, new StormStrikePayload(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, StormStrikePayload.WARN, 50), 96.0);
+        } else if (variant == ArcenciumBoltEntity.Variant.ORAGE) {
+            orageStrike(level, pos);
+        } else {
+            strikeBolt(level, pos, variant);
+        }
+    }
+
+    /** Pour l'essai : ou est la derniere fissure ouverte (x, z, sa direction, la hauteur du sol d'origine en son centre) ; rien sinon. */
+    @javax.annotation.Nullable
+    public static double[] lastFissure() {
+        if (fissures.isEmpty()) {
+            return null;
+        }
+        Fissure f = fissures.get(fissures.size() - 1);
+        int[] rim = f.columns.get(BlockPos.asLong((int) Math.floor(f.x), 0, (int) Math.floor(f.z)));
+        return new double[]{f.x, f.z, f.dir, rim == null ? 80.0 : rim[0]};
     }
 
     /**

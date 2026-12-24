@@ -47,6 +47,10 @@ public class ArcenciumBoltEntity extends Entity {
 
     private static final int LIFE_TICKS = 10;
 
+    /** Chez le joueur : ce qui le dessine (client/StormArcRenderer) l'apprend a sa premiere tique, et le suit seul ensuite. */
+    public static java.util.function.Consumer<ArcenciumBoltEntity> seen = bolt -> {
+    };
+
     /** Graine du zigzag, retiree a chaque scintillement comme la foudre vanilla. */
     public long seed;
 
@@ -71,6 +75,9 @@ public class ArcenciumBoltEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        if (this.tickCount == 1 && this.level().isClientSide) {
+            seen.accept(this);
+        }
         if (this.tickCount % 2 == 0) {
             this.seed = this.level().random.nextLong();
         }

@@ -147,7 +147,7 @@ public final class ArenaClient {
      * (LevelRendererMixin, et ArenaFar pour ceux de Distant Horizons).
      */
     public static boolean clearsClouds(double x, double z) {
-        return active() && grow(0.0F) > 0.06 && fall(0.0F) < theme().breaks() + 0.02 && away(new Vec3(x, 0.0, z)) < 1500.0;
+        return WeatherSky.clearsClouds() || active() && grow(0.0F) > 0.06 && fall(0.0F) < theme().breaks() + 0.02 && away(new Vec3(x, 0.0, z)) < 1500.0;
     }
 
     static void tick() {

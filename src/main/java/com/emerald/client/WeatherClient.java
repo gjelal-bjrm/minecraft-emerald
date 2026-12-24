@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -49,11 +50,25 @@ public final class WeatherClient {
         remaining = payload.remaining();
         pending = payload.pending();
         warning = payload.warning();
-        ClientWeatherHolder.current = weather;
+        ClientWeatherHolder.current = current().ordinal();
     }
 
-    public static Weather current() {
+    /** La meteo du monde, ou que soit le joueur : pour ce qui se CALCULE (les chances de la forge). */
+    static Weather ofWorld() {
         return Weather.values()[Math.floorMod(weather, Weather.values().length)];
+    }
+
+    /**
+     * La meteo qu'on a au-dessus de la tete. Elle ne se joue que dans le monde : passe a Haven ou dans le Nether pendant une
+     * tempete, le joueur l'emportait avec lui -- voile, bruits, noir de l'Eclipse -- et plus rien ne l'arretait.
+     */
+    public static Weather current() {
+        return elsewhere() ? Weather.CLEAR : ofWorld();
+    }
+
+    static boolean elsewhere() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && level.dimension() != Level.OVERWORLD;
     }
 
     public static int remainingTicks() {
@@ -61,7 +76,7 @@ public final class WeatherClient {
     }
 
     public static int pendingOrdinal() {
-        return pending;
+        return elsewhere() ? -1 : pending;
     }
 
     public static int warningTicks() {
@@ -73,6 +88,7 @@ public final class WeatherClient {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Weather w = current();
+        ClientWeatherHolder.current = w.ordinal();
         // LE BATTUE N'EST PLUS UN BROUILLARD : il ne compte plus parmi eux.
         boolean foggy = w == Weather.NUIT
                 || w == Weather.ORAGE || w == Weather.DECHIRURE
@@ -216,14 +232,17 @@ public final class WeatherClient {
         // Trente-quatre gouttes par tick, dans quarante blocs, et AUCUNE A MOINS DE QUATRE DU REGARD :
         // collees a l'oeil, elles devenaient des batons de neon. Plus fines et plus rapides aussi.
         // La goutte se brise en eclats au sol d'elle-meme (voir PrismDrop).
-        for (int i = 0; i < 34; i++) {
+        // sous le ciel peint, la pluie du moteur porte deja ses couleurs : moins de gouttes ici, pour leurs eclats au sol
+        int drops = WeatherSky.paints(Weather.NUIT) ? 13 : 34;
+        for (int i = 0; i < drops; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
             double dist = 4.0 + 17.0 * Math.sqrt(random.nextDouble());
-            level.addParticle(ModParticles.PRISM_DROP.get(),
-                    player.getX() + Math.cos(angle) * dist,
-                    player.getY() + 5 + random.nextDouble() * 13,
-                    player.getZ() + Math.sin(angle) * dist,
-                    random.nextInt(5), 0.0, 0.0);
+            double x = player.getX() + Math.cos(angle) * dist;
+            double y = player.getY() + 5 + random.nextDouble() * 13;
+            double z = player.getZ() + Math.sin(angle) * dist;
+            if (rains(level, x, y, z)) {
+                level.addParticle(ModParticles.PRISM_DROP.get(), x, y, z, random.nextInt(5), 0.0, 0.0);
+            }
         }
     }
 
@@ -237,6 +256,20 @@ public final class WeatherClient {
     private static int gustTimer;
     private static double ground(ClientLevel level, double x, double z) {
         return WeatherFxClient.ground(level, x, z);      // le sol, pas la cime des arbres
+    }
+
+    /** Vrai la ou la pluie du jeu tomberait : ni sous un toit, ni sous un arbre, ni sous la terre. */
+    private static boolean rains(ClientLevel level, double x, double y, double z) {
+        return y >= level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+    }
+
+    /** Un son du dehors : a mesure qu'on s'enfonce sous la terre, il s'etouffe. */
+    private static void outside(ClientLevel level, double x, double y, double z, net.minecraft.sounds.SoundEvent sound,
+                                net.minecraft.sounds.SoundSource source, float volume, float pitch) {
+        float loud = volume * (0.06F + 0.94F * WeatherSky.open());
+        if (loud > 0.02F) {
+            level.playLocalSound(x, y, z, sound, source, loud, pitch, false);
+        }
     }
 
     /**
@@ -286,8 +319,8 @@ public final class WeatherClient {
         // la melodie marche : la note suivante est voisine de la derniere
         melody = Math.floorMod(melody + random.nextInt(5) - 2, PENTATONIC.length);
         double a = random.nextDouble() * Math.PI * 2;
-        level.playLocalSound(player.getX() + Math.cos(a) * 6, player.getY() + 3, player.getZ() + Math.sin(a) * 6,
-                sound, net.minecraft.sounds.SoundSource.AMBIENT, volume, PENTATONIC[melody] * octave, false);
+        outside(level, player.getX() + Math.cos(a) * 6, player.getY() + 3, player.getZ() + Math.sin(a) * 6,
+                sound, net.minecraft.sounds.SoundSource.AMBIENT, volume, PENTATONIC[melody] * octave);
     }
 
     /** Un point du sol autour du joueur, dans un anneau. */
@@ -302,7 +335,7 @@ public final class WeatherClient {
      * feuilles dorees tombent, et quelques notes de harpe passent. Le soleil, lui, fait le reste.
      */
     private static void heureDoree(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 3 && !WeatherSky.paints(Weather.HEURE_DOREE); i++) {      // sinon : Drift.gold
             double[] p = around(player, random, 2.0, 22.0);
             level.addParticle(ModParticles.GOLD_MOTE.get(), p[0], ground(level, p[0], p[1]) + 0.3 + random.nextDouble() * 6,
                     p[1], (random.nextDouble() - 0.5) * 0.02, 0, (random.nextDouble() - 0.5) * 0.02);
@@ -322,7 +355,7 @@ public final class WeatherClient {
      * dernieres gouttes qui brillent, et des notes claires.
      */
     private static void embellie(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
-        if (time % 2 == 0) {
+        if (time % 2 == 0 && !WeatherSky.paints(Weather.EMBELLIE)) {
             double[] p = around(player, random, 2.0, 22.0);
             level.addParticle(ModParticles.GOLD_MOTE.get(), p[0], ground(level, p[0], p[1]) + 0.3 + random.nextDouble() * 5,
                     p[1], 0, 0, 0);
@@ -337,8 +370,8 @@ public final class WeatherClient {
         }
         if (time % 90 == 0) {
             double[] p = around(player, random, 8.0, 18.0);
-            level.playLocalSound(p[0], player.getY() + 6, p[1], net.minecraft.sounds.SoundEvents.PARROT_AMBIENT,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 1.5F + random.nextFloat() * 0.4F, false);
+            outside(level, p[0], player.getY() + 6, p[1], net.minecraft.sounds.SoundEvents.PARROT_AMBIENT,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 1.5F + random.nextFloat() * 0.4F);
         }
     }
 
@@ -347,15 +380,17 @@ public final class WeatherClient {
      * devant les yeux --, et des plumes noires qui tombent du vol de corbeaux.
      */
     private static void battue(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
-        if (time % 3 == 0) {
+        if (time % 3 == 0 && !WeatherSky.paints(Weather.BATTUE)) {      // le ciel peint a sa propre brume
             double[] p = around(player, random, 9.0, 34.0);
             level.addParticle(ModParticles.MIST_SHEET.get(), p[0], ground(level, p[0], p[1]) + 0.5, p[1],
                     0.008, 0, 0.004);
         }
         if (time % 9 == 0) {
             double[] p = around(player, random, 2.0, 16.0);
-            level.addParticle(ModParticles.BLACK_FEATHER.get(), p[0], player.getY() + 9 + random.nextDouble() * 5, p[1],
-                    0, 0, 0);
+            double y = player.getY() + 9 + random.nextDouble() * 5;
+            if (y > ground(level, p[0], p[1])) {
+                level.addParticle(ModParticles.BLACK_FEATHER.get(), p[0], y, p[1], 0, 0, 0);
+            }
         }
     }
 
@@ -366,20 +401,20 @@ public final class WeatherClient {
     private static void nuit(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
         prismaticRain(level, player, random);
         if (time % 150 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+            outside(level, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_AMBIENT,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.5F, false);
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.5F);
         }
         if (time % 60 == 0 && random.nextInt(3) == 0) {
             double[] p = around(player, random, 10.0, 24.0);
-            level.playLocalSound(p[0], player.getY() + 8, p[1], net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 1.6F, 0.5F, false);
+            outside(level, p[0], player.getY() + 8, p[1], net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 1.6F, 0.5F);
         }
     }
 
     /** L'Eclipse : une cendre rouge sombre qui REMONTE vers le soleil noir. */
     private static void eclipse(ClientLevel level, LocalPlayer player, RandomSource random) {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 2 && !WeatherSky.paints(Weather.ECLIPSE); i++) {      // sinon : Drift.blood
             double[] p = around(player, random, 1.5, 16.0);
             level.addParticle(ModParticles.BLOOD_ASH.get(), p[0], ground(level, p[0], p[1]) + 0.1, p[1], 0, 0, 0);
         }
@@ -416,7 +451,7 @@ public final class WeatherClient {
                     x, ground(level, x, z) + 0.5 + random.nextDouble() * 3.5, z, 0, 0, 0);
         }
         // LE GRAND FROID SE VOIT : du givre en suspension, qui etincelle sous les rideaux
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 4 && !WeatherSky.paints(Weather.AURORE); i++) {      // sinon : Drift.frost
             double[] p = around(player, random, 1.5, 20.0);
             double floor = ground(level, p[0], p[1]);
             if (player.getY() > floor - 6) {
@@ -435,27 +470,30 @@ public final class WeatherClient {
      * loin en loin : le ciel n'est pas vide, il travaille.
      */
     private static void meteores(ClientLevel level, LocalPlayer player, RandomSource random, long time) {
-        for (int i = 0; i < 3; i++) {
-            level.addParticle(ModParticles.ASH_FLAKE.get(),
-                    player.getX() + (random.nextDouble() - 0.5) * 30,
-                    player.getY() + 8 + random.nextDouble() * 9,
-                    player.getZ() + (random.nextDouble() - 0.5) * 30, 0, 0, 0);
+        boolean painted = WeatherSky.paints(Weather.METEORES);      // sinon : Drift.embers
+        for (int i = 0; i < 3 && !painted; i++) {
+            double x = player.getX() + (random.nextDouble() - 0.5) * 30;
+            double y = player.getY() + 8 + random.nextDouble() * 9;
+            double z = player.getZ() + (random.nextDouble() - 0.5) * 30;
+            if (rains(level, x, y, z)) {
+                level.addParticle(ModParticles.ASH_FLAKE.get(), x, y, z, 0, 0, 0);
+            }
         }
-        if (random.nextInt(2) == 0) {
+        if (!painted && random.nextInt(2) == 0) {
             double x = player.getX() + (random.nextDouble() - 0.5) * 20;
             double z = player.getZ() + (random.nextDouble() - 0.5) * 20;
             level.addParticle(ModParticles.METEOR_EMBER.get(),
                     x, ground(level, x, z) + 0.2, z, 0.0, 0.03 + random.nextDouble() * 0.02, 0.0);
         }
         if (time % 140 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+            outside(level, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
-                    net.minecraft.sounds.SoundSource.WEATHER, 0.30F, 0.45F, false);
+                    net.minecraft.sounds.SoundSource.WEATHER, 0.30F, 0.45F);
         }
         if (time % 46 == 0) {                       // le ciel brule : on l'entend
-            level.playLocalSound(player.getX(), player.getY() + 10, player.getZ(),
+            outside(level, player.getX(), player.getY() + 10, player.getZ(),
                     net.minecraft.sounds.SoundEvents.FIRE_AMBIENT,
-                    net.minecraft.sounds.SoundSource.WEATHER, 1.2F, 0.4F + random.nextFloat() * 0.15F, false);
+                    net.minecraft.sounds.SoundSource.WEATHER, 1.2F, 0.4F + random.nextFloat() * 0.15F);
         }
     }
 
@@ -475,14 +513,14 @@ public final class WeatherClient {
             level.addParticle(ModParticles.FLOAT_BLADE.get(), p[0], ground(level, p[0], p[1]) + 0.2, p[1], 0, 0, 0);
         }
         if (time % 420 == 200) {                    // le ciel se plaint
-            level.playLocalSound(player.getX(), player.getY() + 20, player.getZ(),
+            outside(level, player.getX(), player.getY() + 20, player.getZ(),
                     net.minecraft.sounds.SoundEvents.ENDER_DRAGON_GROWL,
-                    net.minecraft.sounds.SoundSource.WEATHER, 0.9F, 0.3F, false);
+                    net.minecraft.sounds.SoundSource.WEATHER, 0.9F, 0.3F);
         }
         if (time % 70 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+            outside(level, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.PORTAL_AMBIENT,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 0.45F, false);
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 0.45F);
         }
     }
 
@@ -519,36 +557,40 @@ public final class WeatherClient {
             gustTimer = 60 + random.nextInt(160);
             if (strong) {
                 // elle arrive d'ou vient le vent
-                level.playLocalSound(player.getX() - Math.cos(wind) * 8, player.getY() + 3,
+                outside(level, player.getX() - Math.cos(wind) * 8, player.getY() + 3,
                         player.getZ() - Math.sin(wind) * 8,
                         net.minecraft.sounds.SoundEvents.BREEZE_WHIRL,
                         net.minecraft.sounds.SoundSource.WEATHER, 0.9F,
-                        0.55F + random.nextFloat() * 0.2F, false);
+                        0.55F + random.nextFloat() * 0.2F);
             }
         }
         gust += (gustTarget - gust) * 0.04;
         double mag = 0.10 + 0.32 * gust;
         double wx = Math.cos(wind) * mag;
         double wz = Math.sin(wind) * mag;
-        int drops = 6 + (int) (16 * gust);
+        // sous le ciel peint, la pluie du moteur les remplace (rain.fsh) : elle s'arrete aux toits, et n'a pas de carres
+        int drops = WeatherSky.paints(Weather.ORAGE) ? 0 : 6 + (int) (16 * gust);
         for (int i = 0; i < drops; i++) {
             // semees un peu au vent, pour qu'elles traversent le regard
-            level.addParticle(ModParticles.WIND_RAIN.get(),
-                    player.getX() + (random.nextDouble() - 0.5) * 22 - wx * 14,
-                    player.getY() + 5 + random.nextDouble() * 7,
-                    player.getZ() + (random.nextDouble() - 0.5) * 22 - wz * 14, wx, 0.0, wz);
+            double x = player.getX() + (random.nextDouble() - 0.5) * 22 - wx * 14;
+            double y = player.getY() + 5 + random.nextDouble() * 7;
+            double z = player.getZ() + (random.nextDouble() - 0.5) * 22 - wz * 14;
+            if (rains(level, x, y, z)) {
+                level.addParticle(ModParticles.WIND_RAIN.get(), x, y, z, wx, 0.0, wz);
+            }
         }
         if (gust > 0.6 && time % 45 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+            outside(level, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.BREEZE_IDLE_AIR,
-                    net.minecraft.sounds.SoundSource.WEATHER, (float) (0.5 * gust), 0.5F, false);
+                    net.minecraft.sounds.SoundSource.WEATHER, (float) (0.5 * gust), 0.5F);
         }
         // le metal gresille : on cherche ce qui conduit, autour du joueur
         if (time % 3 == 0) {
             BlockPos centre = player.blockPosition();
             int found = 0;
             for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-7, -3, -7), centre.offset(7, 4, 7))) {
-                if (!conducts(level.getBlockState(pos))) {
+                // l'orage charge ce qu'il touche : les rails d'une mine, eux, ne gresillent pas
+                if (!conducts(level.getBlockState(pos)) || level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos.above()) == 0) {
                     continue;
                 }
                 level.addParticle(ModParticles.STATIC_SPARK.get(),
@@ -561,9 +603,9 @@ public final class WeatherClient {
         }
         // les eclairs de chaleur et leur tonnerre lointain : SkyScenes les dessine, en geants
         if (time % 90 == 0) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(),
+            outside(level, player.getX(), player.getY(), player.getZ(),
                     net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(),
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.7F, 0.35F, false);
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.7F, 0.35F);
         }
     }
 

@@ -54,6 +54,8 @@ public final class DriftParticle extends TextureSheetParticle {
     private final float phase;
     private final float spin;
     private final float peak;
+    /** Sa taille entiere : une feuille, une plume parait et disparait en taille -- a demi transparente, elle laisserait voir l'ancien ciel. */
+    private float whole;
 
     private DriftParticle(ClientLevel level, double x, double y, double z, double dx, double dy, double dz,
                           Kind kind, SpriteSet sprites) {
@@ -71,6 +73,7 @@ public final class DriftParticle extends TextureSheetParticle {
         this.spin = kind.spin() * (this.random.nextFloat() * 2.0F - 1.0F);
         this.roll = this.oRoll = kind.flat() ? 0.0F : this.random.nextFloat() * Mth.TWO_PI;
         this.peak = kind.alpha() * (0.7F + 0.3F * this.random.nextFloat());
+        this.whole = this.quadSize;
         this.alpha = 0.0F;
         paint(0.0F);
         this.pickSprite(sprites);
@@ -95,11 +98,17 @@ public final class DriftParticle extends TextureSheetParticle {
             this.oRoll = this.roll;
             this.roll += this.spin;
         }
-        this.quadSize += this.kind.grow();
+        this.whole += this.kind.grow();
+        this.quadSize = this.whole;
         paint(t);
         float life = t < 0.12F ? t / 0.12F : t > 0.65F ? (1.0F - t) / 0.35F : 1.0F;
         float wink = 1.0F - this.kind.twinkle() * (0.5F + 0.5F * Mth.sin(this.age * 0.45F + this.phase));
-        this.alpha = Mth.clamp(this.peak * life * wink, 0.0F, 1.0F);
+        if (this.kind.ground()) {
+            this.quadSize = this.whole * life;
+            this.alpha = 1.0F;
+        } else {
+            this.alpha = Mth.clamp(this.peak * life * wink, 0.0F, 1.0F);
+        }
     }
 
     @Override

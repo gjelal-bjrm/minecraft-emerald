@@ -10908,3 +10908,137 @@ chute, du dehors ou du sable, en dernier). `arene:village_vide/orage` : le ciel 
 - Une lueur additive ne se voit pas de jour. Ce qui se voit de loin et de jour est PLEIN et plus SOMBRE que le ciel.
 - Les lianes de la jungle restaient suspendues au-dessus de l'arene : la hauteur du sol les ignore. On nettoie jusqu'a la
   plus haute chose posee (`WORLD_SURFACE`).
+
+## 134. Les meteos : neuf ciels, et de petites failles *(24 dec. 2026)*
+
+« Une meilleure ambiance specifique a chacune des meteos [...] Je veux des beaux effets, un effet wow ou un effet impressionnant,
+terrifiant, dramatique, ca dependra des meteos et de ce qu'elles sont censees amener avec elles. » Et : « il y avait l'histoire des
+failles [...] des petites failles qui apparaissaient en bas, qu'on pouvait prendre, qui pouvaient nous amener dans des endroits
+utiles, ou nous teleporter dans des endroits dangereux [...] j'en ai pas vu beaucoup [...] et que certaines nous fassent
+apparaitre en haut, puis on retombe [...] certaines seulement. »
+
+### A. Les petites failles de la Dechirure (`weather/Rifts`, `mine/RiftRooms`, `client/meteo/Gates`)
+
+Il y en avait trois au plus, au hasard jusqu'a trente-cinq blocs, larges de soixante centimetres, et toutes menaient au meme genre
+d'endroit. Il y en a desormais jusqu'a CINQ autour de chaque joueur, la premiere devant ses yeux, de trois sortes :
+
+| Couleur | Ou elle mene | Ce qu'on y trouve |
+|---|---|---|
+| Verte | un lieu utile : devant un sanctuaire a prendre, au village, ou une geode | du chemin gagne, ou un coffre |
+| Rouge | un lieu dangereux : un repaire garde, ou la cour d'un sanctuaire avec sa garnison | un combat, et le meilleur coffre |
+| Bleue | le ciel : 62 blocs au-dessus du sol, lance 27 blocs plus haut | on redescend doucement, des eclats a cueillir en vol |
+
+ON VOIT AU TRAVERS, et c'est le vrai lieu : il est choisi, charge ou creuse pendant que l'air se fend, puis photographie en blocs
+(`RiftSight`) avant que le trou s'ouvre. On arrive exactement la ou l'on regardait. Une FAILLE DE RETOUR s'ouvre toujours a
+l'arrivee et ramene d'ou l'on vient ; celle d'un endroit dangereux attend que ses gardes soient morts, ou vingt-cinq secondes.
+Une seule ligne d'aide, la premiere fois qu'on approche d'une couleur.
+
+### B. Neuf ciels
+
+| Meteo | Dans le ciel et sur le pays | Ce qu'on doit ressentir |
+|---|---|---|
+| Orage | une supercellule : un tambour de nuage qui tourne, un ventre vert, un mur de grele a l'horizon | on est petit |
+| Nuit d'Arcencium | la voie lactee, et tout autour cinq orages hauts comme des montagnes, eclaires de l'interieur par leur couleur | emerveillement, puis menace |
+| Pluie de Meteores | la lune carree s'est ouverte : lave dans ses failles, blocs qui s'en detachent, trainees qui tombent sur la campagne | la fin du monde |
+| Dechirure | le ciel fendu comme une vitre, des eclats qui bougent, une lumiere violette derriere | le monde lache |
+| Eclipse | la lune se pose devant le soleil ; couronne de sang, horizon rouge tout autour, brume noire aux chevilles | la peur |
+| Aurore | des rideaux de lumiere dans tout le ciel ; toutes les quarante secondes une vague y court et la neige en prend la couleur | le froid, la paix |
+| Battue | l'aube : un ciel pommele qui prend feu, des rayons, de la brume dans les creux | un depart de chasse |
+| Heure Doree | un grand soleil bas, des montagnes de nuages bordees d'or, la lumiere qui tombe entre elles | on souffle |
+| Embellie | la tempete s'eloigne : mur d'ardoise au sommet blanc, et devant lui le vrai double arc-en-ciel | on a survecu |
+
+Le paysage suit : la couleur de l'air au loin, la brume dans les creux, la lumiere qui eclaire les faces tournees vers elle, le
+contraste. JAMAIS UN BROUILLARD QUI CACHE LA VUE : c'est ce qui avait condamne la Brume. Sous un toit, ce qui est pres garde ses
+couleurs ; sous terre, plus rien n'est peint.
+
+Les eclairs lointains et les grosses chutes S'ENTENDENT, d'autant plus tard qu'ils sont loin (340 blocs par seconde), du bon cote.
+
+LA TERRE QUI SE FEND, sous la Pluie de Meteores (`client/meteo/Clefts`, `shaders/arena/cleft.fsh`). Le trou existait et creusait
+vraiment le sol, mais la fente qui l'annonce n'avait JAMAIS ete vue (voir les lecons) ; et c'etait un ruban plat pose sur l'herbe.
+Elle est desormais peinte SUR LE RELIEF : chaque point du decor regarde a combien il est de la fente, et se peint lui-meme, au
+seizieme de bloc. Elle suit donc les marches, descend le long des blocs, et reste au fond du trou.
+
+| Quand | Ce qu'on voit |
+|---|---|
+| 0 a 0,6 s | elle court dans le sol, du milieu vers les bouts, la terre se craquelle en plaques tout autour |
+| 0,6 a 1,5 s | la roche en fusion monte dedans, des cailloux sautillent au bord : IL FAUT PARTIR |
+| 1,5 a 2,7 s | le sol cede du milieu vers les bouts : blocs projetes, poussiere, eclat, grondement |
+| ensuite | le fond du trou garde ses braises, qui s'eteignent ; celles d'une grande fissure durent jusqu'a ce qu'elle disparaisse |
+
+LA FOUDRE A DIX PAS (`client/meteo/Thunder`), l'Orage et les eclairs de couleur de la Nuit. C'etait la geometrie du jeu, quatre boites
+emboitees : de loin un eclair, a cinq pas une colonne plate de deux blocs de large. Le coup est maintenant un trait casse et ramifie qui
+bat deux ou trois fois, et surtout il FAIT quelque chose : le pays s'allume de sa couleur, l'electricite s'echappe au ras du sol, des
+etincelles giclent et rebondissent, la terre mouillee fume et garde un instant la brulure. L'onde de l'eclair jaune se voit : un
+muret d'electricite qui s'elargit en epousant le relief, exactement la ou le serveur frappe, et s'arrete au bord des falaises. Et l'Orage s'annonce sans cercle trace : pendant deux secondes et
+demie des aigrettes se dressent dans l'herbe, partout ou le coup va blesser et nulle part ailleurs, de plus en plus nombreuses.
+Les arcs qui courent au sol et autour de qui porte la Surcharge passent par le meme trait. L'ancien dessin reste en secours.
+
+### C. Comment
+
+Le moteur de l'arene (§133), une scene par meteo dans `client/meteo` et un programme par ciel (`shaders/arena/<nom>.fsh`), dessines
+a l'etape AFTER_LEVEL par `client/WeatherSky`. Chaque ciel est compile a l'annonce de sa meteo, jamais au moment ou il se leve.
+Si une carte graphique en refuse un, les anciens effets (`SkyScenes`, `AuroraRenderer`) reprennent la main, pour lui seul. Les
+nuages plats du jeu et de Distant Horizons s'effacent le temps d'un ciel peint. Pendant le combat du boss, c'est le ciel du boss.
+
+Les nuages sont des VOLUMES que le regard traverse (`cloud`, `climb` dans `sky.glsl`), a moitie resolution, puis lisses ; ce qui
+doit etre net (soleil, lune, etoiles, fissures) est dessine ensuite en pleine resolution. Cout mesure en 2560 x 1440 : 0,6 a 1,6 ms
+de carte graphique par image, 1,5 a 2,9 ms pour l'Aurore, l'Embellie et l'Heure Doree ; une fente au sol, un quart de milliseconde.
+Une eclaircie reste toujours au-dessus du joueur dans les ciels a nuages : ils font un paysage, jamais un couvercle.
+
+LA METEO NE SORT PAS DU MONDE. Le serveur ne la disait qu'aux joueurs du monde : passe a Haven ou dans le Nether pendant une
+tempete, on l'emportait avec soi -- voile, bruits, noir de l'Eclipse -- et plus rien ne l'arretait. Elle est desormais dite a tous,
+et chacun ne la voit que dans le monde (`WeatherClient.current`) ; ce qui se CALCULE (les chances de la forge pendant l'Heure
+Doree) demande la meteo du monde (`WeatherClient.ofWorld`).
+
+LE SOLEIL PEINT EST A LA PLACE DU VRAI. Le shader du joueur incline sa course de quarante degres (`client/SunPath` le lit dans
+Iris) : les ombres du sol et le soleil peint tombent d'accord.
+
+Ce qui vole pres de l'oeil (`arena/Drift` : grains d'or, givre, cendre de sang, braises, poussiere) est dessine par le meme moteur,
+par-dessus le ciel.
+
+CE QUI TOMBE S'ARRETE AUX TOITS. Dessine apres le jeu, le ciel peint ne sait rien des maisons : sa pluie tombait dans la cabane, et sa
+cendre volait dans la mine. `WeatherSky` releve autour de l'oeil, sur soixante-quatre blocs de cote, la hauteur du premier bloc sous
+le ciel (`arena/Roof`, quatre rangs par tique) ; la pluie (`rain.fsh`) et ce qui vole s'y arretent, goutte par goutte. Sous la terre,
+les bruits du dehors s'etouffent, et les rails d'une mine ne gresillent plus.
+
+### D. Verifier
+
+`bash tools/arena_bench.sh sortie.png 2 1280 "m_orag@orage@30@1@0@0"` : releve, ciel, heure, naissance, colere, chute. Ciels :
+`orage nuit meteores dechirure eclipse aurore battue doree embellie`. Dans le jeu : `nom@meteo:orage`, avec les suffixes `_ciel`,
+`_2`, `_sol`, `_abri` (dans une cabane), `_grotte` (sous terre), `_eau` ; `nom@meteo:meteores_fissure`, `_cede`, `_gouffre` (la fente
+s'ouvre d'elle-meme sur le sol le plus plat des environs) ; `nom@meteo:orage_charge`, `orage_eclair`, `nuit_eclair`, `nuit_onde` (la
+foudre a dix pas) ; et `nom@faille:geode_6_-2/repaire_11_3/ciel_16_-5`. Au banc, la fente :
+`FENTE=largeur:distance:graine:hauteur bash tools/arena_bench.sh sortie.png 1 1600 "f_d30_n@meteores+fente~26@100@1@0@0"`, le nombre
+apres `~` etant son age en tiques ; la foudre, `FOUDRE=distance:couleur:graine:hauteur` avec `orage+foudre~3` ou `orage+charge~40`.
+
+Les bancs du serveur, eux, veulent chacun leurs mods (`tools/dev_mods.py --server ...`, puis `--server --clean`) : `ecran` et `armes`,
+`sophisticatedbackpacks curios` seuls ; `quetes`, `alexsmobs` (les mouettes de Haven) ; `faune`, `alexsmobs aquaculture
+livingthings` ; `haven`, `parcours` et `vehicules`, aucun en particulier ; `partie`, toutes les creatures :
+`aquaculture creeperoverhaul cataclysm lionfishapi mutantmonsters undergarden alexsmobs born_in_chaos_v1 deeperdarker
+endermanoverhaul eternal_starlight evilcraft graveyard irons_spellbooks livingthings sophisticatedbackpacks twilightforest
+variantsandventures curios` (Cataclysm a besoin de `lionfishapi` sans le declarer : sans lui, le serveur ne demarre pas).
+
+### E. Lecons
+
+- Une particule du jeu a demi transparente ecrit sa profondeur : le ciel peint la contourne et laisse autour d'elle un rond de
+  l'ANCIEN ciel. Les grains de lumiere passent donc par le moteur ; feuilles, plumes et eclats de terre, pleins, disparaissent en
+  taille et non en transparence.
+- Un lissage qui ne lit que quatre points sur seize laisse la trame du tirage au sort : une grille fine sur tout le ciel, invisible
+  sur une image reduite. Juger un ciel en pleine resolution, et en JPEG : reduite a une palette, une image invente des paliers.
+- `fwidth` se calcule avant tout `return` et tout `if` : apres, il rend n'importe quoi au bord des feuilles.
+- Un nuage dont la hauteur suit simplement l'epaisseur est un CONE. Des flancs raides, une tete ronde, et seul le coeur d'un banc
+  monte haut.
+- LA CARTE DES HAUTEURS « SANS FEUILLAGE » N'EXISTE QUE CHEZ LE SERVEUR. Demandee au client, elle repond « le fond du monde », sans une
+  erreur. La brume des vallees et les impacts lointains, regles au banc d'images, ne se voyaient donc pas en jeu ; ni, depuis le
+  premier jour, la fente qui annonce une fissure des Meteores. Chez le client : `WeatherFxClient.ground`, et rien d'autre.
+- Un banc d'images qui choisit lui-meme une valeur (la hauteur du sol) cache que le jeu en donne une autre.
+- Le souffle gele du Grand Froid est pour les AUTRES : de ses propres yeux, un flocon a trente centimetres couvre l'ecran.
+- Un arc-en-ciel sur un nuage blanc est blanc. Il lui faut son orage sombre derriere : c'est aussi comme cela qu'il existe.
+- Un regard qui s'arrete « a peu pres » a la surface d'un nuage laisse, dans ses creux, la trame du tirage au sort : des hachures.
+  Quatre pas de plus pour serrer l'endroit exact, et elles disparaissent ; lisser davantage n'aurait rien fait.
+- Un effet de sol se peint sur le decor, pas par-dessus : un ruban flotte sur les marches et traverse les herbes.
+- Un essai qui fait naitre un monstre NATUREL depend des autres mods : dans la plaine de neige des bancs, Variants & Ventures met une de
+  ses creatures a la place de huit zombies sur dix, et rend « rien » a qui l'avait demande. L'essai ne passait que par chance ; il fait
+  naitre le sien par EVENT. Trois suppositions fausses avant de faire ecrire a l'essai ce qu'il voyait : commencer par la.
+- Un trait casse vu d'en dessous revient sans cesse sur lui-meme : si ses troncons partagent leur bord au coude, il s'y noue en
+  papillon. La ou il fait demi-tour, chaque troncon garde le sien (`Lightning.draw`).

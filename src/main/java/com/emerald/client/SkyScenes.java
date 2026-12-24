@@ -29,6 +29,9 @@ import java.util.Map;
  *   - l'Embellie : l'ARC-EN-CIEL, double, en face du soleil.
  * L'Aurore a les siens (AuroraRenderer). Rien ici ne blesse ni ne se synchronise : c'est du decor.
  *
+ * DEPUIS LE §134 CE N'EST PLUS QUE LA ROUE DE SECOURS : chaque meteo a son ciel peint (WeatherSky, client/meteo) ; ce qui suit ne se
+ * dessine que si la carte graphique le refuse.
+ *
  * Tout se mesure en ANGLES, a une meme distance : la taille apparente ne depend pas de la distance
  * d'affichage. Appele par SkyVeilRenderer, apres le voile : celui-ci ecrit la profondeur, ce qui
  * serait derriere lui disparaitrait.
@@ -109,7 +112,10 @@ final class SkyScenes {
         bolts.removeIf(b -> ++b.age >= b.life);
         blasts.removeIf(b -> clock - b.born() > 34);
         RandomSource random = level.random;
-        boolean storm = current == Weather.NUIT || current == Weather.ORAGE;
+        // une meteo qui a son ciel peint (WeatherSky) a aussi ses eclairs et ses etoiles : ceux d'ici ne servent qu'a une carte
+        // graphique qui l'aurait refuse
+        boolean painted = WeatherSky.paints(current);
+        boolean storm = !painted && (current == Weather.NUIT || current == Weather.ORAGE);
         if (storm && --nextBolt <= 0) {
             nextBolt = PHOTOS ? 6 : current == Weather.NUIT ? 30 + random.nextInt(70) : 45 + random.nextInt(100);
             strike(level, player, random, current);
@@ -119,7 +125,7 @@ final class SkyScenes {
             level.playLocalSound(player.getX() + from.x, player.getY() + from.y, player.getZ() + from.z,
                     SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 5.0F, thunderPitch, false);
         }
-        if (current == Weather.METEORES && --nextStar <= 0) {
+        if (!painted && current == Weather.METEORES && --nextStar <= 0) {
             nextStar = 14 + random.nextInt(34);
             double az = random.nextDouble() * 360.0;
             stars.add(new Star(az, 38.0 + random.nextDouble() * 40.0, az + (random.nextDouble() - 0.5) * 60.0,
@@ -196,14 +202,14 @@ final class SkyScenes {
     static void draw(Matrix4f m, ClientLevel level, double radius, float partial) {
         MultiBufferSource.BufferSource buffer = SkyDraw.source();
         double time = clock + partial;
-        if (fade(Weather.ECLIPSE) > 0.01F) {
+        if (fade(Weather.ECLIPSE) > 0.01F && !WeatherSky.paints(Weather.ECLIPSE)) {
             blackSun(m, buffer, 6.0, time, fade(Weather.ECLIPSE));
         }
         if (fade(Weather.DECHIRURE) > 0.01F && !WeatherSky.paints(Weather.DECHIRURE)) {
             tear(m, buffer, radius, time, fade(Weather.DECHIRURE));
         }
         VertexConsumer light = buffer.getBuffer(ModRenderTypes.SKY_LIGHT);
-        if (fade(Weather.EMBELLIE) > 0.01F) {
+        if (fade(Weather.EMBELLIE) > 0.01F && !WeatherSky.paints(Weather.EMBELLIE)) {
             rainbow(m, light, level, radius, partial, fade(Weather.EMBELLIE));
         }
         for (Bolt bolt : bolts) {

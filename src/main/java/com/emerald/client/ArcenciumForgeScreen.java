@@ -54,7 +54,7 @@ public class ArcenciumForgeScreen extends AbstractContainerScreen<ArcenciumForge
      * pari est pire qu'une interface muette.
      */
     private static boolean golden() {
-        return com.emerald.client.WeatherClient.current()
+        return com.emerald.client.WeatherClient.ofWorld()
                 == com.emerald.weather.Weather.HEURE_DOREE;
     }
 

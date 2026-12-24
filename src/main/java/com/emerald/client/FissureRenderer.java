@@ -1,5 +1,7 @@
 package com.emerald.client;
 
+import com.emerald.client.arena.Canvas;
+import com.emerald.client.meteo.Clefts;
 import com.emerald.main.EmeraldWeaponsMod;
 import com.emerald.network.FissureSyncPayload;
 import com.emerald.weather.FissureShape;
@@ -10,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,13 +20,17 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * Les fissures de la Pluie de Meteores, cote image.
  *
- * Le trou est REEL : c'est le serveur qui creuse (voir WeatherEffects). Ici on
- * ne dessine que ce qu'un trou ne montre pas de lui-meme :
+ * Le trou est REEL : c'est le serveur qui creuse (voir WeatherEffects). Leur dessin est dans client/meteo/Clefts, avec le moteur des
+ * ciels (cahier §134) : la fente se peint sur le relief lui-meme. Ici, on retient ou en est chacune, et le sol d'AVANT -- une fois le
+ * trou creuse, il n'y est plus.
+ *
+ * Ce qui suit ne sert plus que de secours, quand la carte graphique refuse ce moteur ; un trait simple :
  *
  *   - la FENTE, un trait sombre et fin qui court sur le sol et se propage
  *     depuis le centre : c'est l'annonce, une seconde et demie avant que le
@@ -43,12 +48,81 @@ import java.util.List;
 @EventBusSubscriber(modid = EmeraldWeaponsMod.MODID, value = Dist.CLIENT)
 public final class FissureRenderer {
 
-    private record Fissure(double x, double z, float dir, float length, float width, int life,
-                           int maxLife) {
+    private static final class Fissure {
+        final double x;
+        final double z;
+        final float width;
+        final int maxLife;
+        final List<FissureShape.Line> lines;
+        /** La hauteur du sol sous chaque point, avant qu'il ne cede. */
+        final double[][] ground;
+        /** La tique du monde ou elle est nee : elle vieillit toute seule entre deux nouvelles du serveur. */
+        double born;
+        /** De combien le sol est descendu, au plus profond, et quand on l'a mesure. */
+        double depth;
+        long measured;
+        /** Faux tant que le terrain de la fissure n'est pas arrive chez le joueur : sa hauteur serait celle du fond du monde. */
+        boolean stands;
+
+        Fissure(ClientLevel level, FissureSyncPayload.Entry e) {
+            this.x = e.x();
+            this.z = e.z();
+            this.width = e.width();
+            this.maxLife = e.maxLife();
+            this.lines = FissureShape.lines(e.x(), e.z(), e.dir(), e.length(), e.width(), 0);
+            this.ground = new double[this.lines.size()][FissureShape.POINTS];
+            stand(level, e.life() >= FissureShape.COLLAPSE_AT);
+        }
+
+        private void stand(ClientLevel level, boolean late) {
+            this.stands = true;
+            for (FissureShape.Line line : this.lines) {
+                for (int i = 0; i < FissureShape.POINTS; i += FissureShape.POINTS - 1) {
+                    double[] p = line.point(i);
+                    this.stands &= level.getChunkSource().hasChunk((int) Math.floor(p[0]) >> 4, (int) Math.floor(p[1]) >> 4);
+                }
+            }
+            if (!this.stands) {
+                return;
+            }
+            for (int k = 0; k < this.ground.length; k++) {
+                FissureShape.Line line = this.lines.get(k);
+                double sx = -Math.sin(line.dir());
+                double sz = Math.cos(line.dir());
+                for (int i = 0; i < FissureShape.POINTS; i++) {
+                    double[] p = line.point(i);
+                    // on arrive quand le trou est deja la : son bord dit encore ou etait le sol
+                    double out = 1.4 + line.width() * 0.6;
+                    this.ground[k][i] = late ? Math.max(WeatherFxClient.ground(level, p[0] + sx * out, p[1] + sz * out), WeatherFxClient.ground(level, p[0] - sx * out, p[1] - sz * out))
+                            : WeatherFxClient.ground(level, p[0], p[1]);
+                }
+            }
+        }
+
+        void measure(ClientLevel level) {
+            if (this.measured == level.getGameTime()) {
+                return;
+            }
+            this.measured = level.getGameTime();
+            if (!this.stands) {
+                stand(level, this.measured - this.born >= FissureShape.COLLAPSE_AT);
+                if (!this.stands) {
+                    return;
+                }
+            }
+            double most = 0;
+            for (int i = FissureShape.POINTS / 4; i < FissureShape.POINTS * 3 / 4; i++) {
+                double[] p = this.lines.get(0).point(i);
+                most = Math.max(most, this.ground[0][i] - WeatherFxClient.ground(level, p[0], p[1]));
+            }
+            this.depth = Math.min(most, 34);
+        }
     }
 
     private static List<Fissure> fissures = List.of();
     private static long stamp;
+    /** Au-dela, elle ne se dessine plus. */
+    private static final double FAR = 130.0;
 
     /** Ticks de fondu a la fin. */
     private static final float CLOSE_TICKS = 40.0F;
@@ -59,18 +133,63 @@ public final class FissureRenderer {
     }
 
     public static void accept(FissureSyncPayload payload) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || WeatherClient.elsewhere()) {
+            leave();
+            return;
+        }
         List<Fissure> next = new ArrayList<>(payload.fissures().size());
+        stamp = level.getGameTime();
         for (FissureSyncPayload.Entry e : payload.fissures()) {
-            next.add(new Fissure(e.x(), e.z(), e.dir(), e.length(), e.width(), e.life(), e.maxLife()));
+            Fissure known = null;
+            for (Fissure f : fissures) {
+                if (f.x == e.x() && f.z == e.z()) {
+                    known = f;
+                }
+            }
+            if (known == null) {
+                known = new Fissure(level, e);
+                known.born = stamp - e.life();
+            } else if (Math.abs(stamp - e.life() - known.born) > 3) {
+                known.born = stamp - e.life();                  // a une tique pres, la corriger ferait trembler l'image
+            }
+            next.add(known);
         }
         fissures = next;
-        Minecraft mc = Minecraft.getInstance();
-        stamp = mc.level == null ? 0 : mc.level.getGameTime();
+    }
+
+    static void leave() {
+        fissures = List.of();
+    }
+
+    /** Vrai si le moteur des ciels a une fente a peindre. */
+    static boolean any() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return !fissures.isEmpty() && level != null && level.getGameTime() - stamp <= 60;
+    }
+
+    /** Les plus proches, sur la toile du moteur. */
+    static void draw(Canvas c, Vec3 eye, double tick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (!any()) {
+            return;
+        }
+        List<Fissure> near = new ArrayList<>(fissures);
+        near.removeIf(f -> Math.hypot(f.x - eye.x, f.z - eye.z) > FAR);
+        near.sort(Comparator.comparingDouble(f -> Math.hypot(f.x - eye.x, f.z - eye.z)));
+        for (int i = 0; i < Math.min(near.size(), Canvas.CLEFTS); i++) {
+            Fissure f = near.get(i);
+            f.measure(level);
+            if (!f.stands) {
+                continue;
+            }
+            Clefts.draw(c, f.lines, f.ground, f.width, f.depth, tick - f.born, f.maxLife, tick / 20.0);
+        }
     }
 
     @SubscribeEvent
     public static void onRenderStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || fissures.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || fissures.isEmpty() || SkyStage.ready()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -83,31 +202,26 @@ public final class FissureRenderer {
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         double time = mc.level.getGameTime() + partial;
-        // la fissure a vieilli depuis la derniere synchro : on la fait vieillir
-        // ici aussi, sinon la propagation avancerait par a-coups
-        double aged = mc.level.getGameTime() - stamp + partial;
-        draw(mc.level, event.getPoseStack(), event.getCamera(), time, aged);
+        draw(mc.level, event.getPoseStack(), event.getCamera(), time);
     }
 
-    private static void draw(ClientLevel level, PoseStack pose, Camera camera, double time,
-                             double aged) {
+    private static void draw(ClientLevel level, PoseStack pose, Camera camera, double time) {
         MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
         Matrix4f matrix = pose.last().pose();
         Vec3 cam = camera.getPosition();
 
         for (Fissure f : fissures) {
-            double life = f.life() + aged;
-            float close = (float) Math.max(0.0, Math.min(1.0, (f.maxLife() - life) / CLOSE_TICKS));
+            double life = time - f.born;
+            float close = (float) Math.max(0.0, Math.min(1.0, (f.maxLife - life) / CLOSE_TICKS));
             if (close <= 0.0F) {
                 continue;
             }
             boolean collapsed = life >= FissureShape.COLLAPSE_AT;
             float reach = collapsed ? 1.0F : (float) Math.min(1.0, life / FissureShape.OPEN_TICKS);
-            boolean deep = f.width() >= DEEP_WIDTH;
-            float breath = 0.70F + 0.30F * (float) Math.sin(time * 0.08 + f.x());
+            boolean deep = f.width >= DEEP_WIDTH;
+            float breath = 0.70F + 0.30F * (float) Math.sin(time * 0.08 + f.x);
 
-            for (FissureShape.Line line : FissureShape.lines(f.x(), f.z(), f.dir(), f.length(),
-                    f.width(), 0)) {
+            for (FissureShape.Line line : f.lines) {
                 Vec3 side = new Vec3(-Math.sin(line.dir()), 0.0, Math.cos(line.dir()));
                 double[][] spine = spine(level, line, cam);
 
@@ -144,8 +258,8 @@ public final class FissureRenderer {
     }
 
     private static double ground(ClientLevel level, double x, double z) {
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                (int) Math.floor(x), (int) Math.floor(z));
+        // pas la carte des hauteurs « sans feuillage » : le serveur ne l'envoie pas, elle repond « le fond du monde »
+        return WeatherFxClient.ground(level, x, z);
     }
 
     /**

@@ -170,6 +170,11 @@ public final class EclipseClient {
         return dark;
     }
 
+    /** A quel point une horreur est proche, de 0 a 1 : le ciel se retire avec la lumiere (client/meteo/Blackout). */
+    static double danger() {
+        return Mth.clamp((dark - BASE - BREATH) / (CLOSED - BASE - BREATH), 0.0F, 1.0F);
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();

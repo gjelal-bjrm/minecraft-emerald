@@ -1,6 +1,7 @@
 package com.emerald.client.meteo;
 
 import com.emerald.client.arena.Canvas;
+import com.emerald.client.arena.Drift;
 import com.emerald.client.arena.Mood;
 import com.emerald.client.arena.Phenomenon;
 
@@ -21,6 +22,8 @@ public final class Aurora implements Phenomenon {
         return smooth(0.52, 0.60, t) * (1 - smooth(0.66, 0.98, t));
     }
 
+    private final Drift drift = new Drift();
+
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         Mood m = c.mood;
@@ -32,6 +35,7 @@ public final class Aurora implements Phenomenon {
         m.fine = true;
         m.knob(0, lit * (0.85 + 0.12 * Math.sin(time * 0.21) + 0.65 * surge), surge, 0.10 + 0.10 * surge, 1);
         m.knob(1, MOON[0], MOON[1], MOON[2], in);
+        this.drift.frost(c, time, in * m.inside * m.home, 0.62F, 1.35F, 1.25F);
 
         Mood.set(m.fog, 0.070, 0.135, 0.205);
         m.thick = 0.0008F;

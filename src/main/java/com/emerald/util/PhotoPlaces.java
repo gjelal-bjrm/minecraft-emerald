@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.HashMap;
@@ -67,8 +68,21 @@ final class PhotoPlaces {
         level.setWeatherParameters(rain ? 0 : 1000000, rain ? 1000000 : 0, rain, rain);
         player.setGameMode(GameType.SPECTATOR);
         player.teleportTo(level, view.x, view.y, view.z, view.yaw + turn, pitch);
+        heal(level, BlockPos.containing(view.x, view.y, view.z));
         LogUtils.getLogger().info("photos : lieu {} en {} {} {}, regard {}", path, view.x, view.y, view.z, view.yaw + turn);
         return true;
+    }
+
+    /** Le monde de photos garde les cicatrices des prises d'avant (la lave des fissures, le feu des eclairs) : on les efface. */
+    private static void heal(ServerLevel level, BlockPos at) {
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-34, -14, -34), at.offset(34, 6, 34))) {
+            var state = level.getBlockState(p);
+            if (state.is(Blocks.FIRE)) {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            } else if (state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.BLACKSTONE) || state.is(Blocks.SMOOTH_BASALT)) {
+                level.setBlock(p, (level.getBlockState(p.above()).isAir() ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+            }
+        }
     }
 
     /**

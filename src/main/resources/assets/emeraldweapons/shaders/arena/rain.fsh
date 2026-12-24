@@ -9,6 +9,8 @@ uniform float uRain;
 uniform vec4 uFall;         // la chute, en blocs par seconde ; ce qu'elle a d'irise
 uniform vec3 uTint;
 uniform vec3 uFlash;
+uniform sampler2D uRoof;    // autour de l'oeil, colonne par colonne, la hauteur ou la pluie s'arrete
+uniform vec4 uFrom;         // l'oeil dans ce releve ; 1 : il y en a un
 in vec2 vUv;
 out vec4 oColour;
 
@@ -16,6 +18,12 @@ vec3 dice(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
     q += dot(q, q.yzx + 33.33);
     return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+/** Sous un toit, sous un arbre, sous la terre ; « p » par rapport a l'oeil. */
+bool dry(vec3 p) {
+    if (uFrom.w < 0.5 || max(abs(p.x), abs(p.z)) > 31.0) return false;
+    return uFrom.y + p.y < texelFetch(uRoof, ivec2(floor(uFrom.xz + p.xz)) & 63, 0).r;
 }
 
 void main() {
@@ -44,7 +52,7 @@ void main() {
         float v = (along / round1 * far - uTime * speed * (0.86 + 0.28 * c.x)) / len + c.z * 9.0;
         float row = floor(v);
         vec3 d = dice(vec2(mod(col, n) + 3.0, row + float(i) * 31.0));
-        if (d.x < uRain) {
+        if (d.x < uRain && !dry(dir * reach)) {
             float x = (fract(u) - 0.5 - (d.y - 0.5) * 0.7) * 0.42;
             float y = fract(v);
             float wide = 0.006 + 0.0016 * far;

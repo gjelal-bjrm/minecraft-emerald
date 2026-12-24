@@ -413,7 +413,8 @@ public final class WeatherManager {
         WeatherSyncPayload payload = new WeatherSyncPayload(
                 current.ordinal(), remaining,
                 pending == null ? -1 : pending.ordinal(), warningTicks);
-        for (ServerPlayer player : level.players()) {
+        // a tous, ou qu'ils soient : la forge de Haven doit savoir qu'une Heure Doree est finie dans le monde
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             PacketDistributor.sendToPlayer(player, payload);
         }
     }

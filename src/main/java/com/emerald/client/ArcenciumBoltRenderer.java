@@ -20,6 +20,9 @@ import org.joml.Matrix4f;
  * en plus : la couleur, prise sur la variante de l'entite, et la largeur, que
  * la frappe de l'Orage double presque. Le renderer vanilla a sa couleur en
  * dur, c'etait l'unique raison de le copier.
+ *
+ * Vu de loin, c'est un eclair ; a cinq pas, quatre boites emboitees. Il ne sert plus que de secours, quand la carte graphique refuse
+ * le moteur des ciels (cahier §134).
  */
 public class ArcenciumBoltRenderer extends EntityRenderer<ArcenciumBoltEntity> {
 
@@ -30,6 +33,9 @@ public class ArcenciumBoltRenderer extends EntityRenderer<ArcenciumBoltEntity> {
     @Override
     public void render(ArcenciumBoltEntity entity, float yaw, float partialTick,
                        PoseStack pose, MultiBufferSource buffer, int packedLight) {
+        if (SkyStage.ready()) {
+            return;                                            // le moteur des ciels le dessine bien mieux (client/meteo/Thunder)
+        }
         int rgb = entity.variant().color;
         float red = ((rgb >> 16) & 0xFF) / 255.0F;
         float green = ((rgb >> 8) & 0xFF) / 255.0F;

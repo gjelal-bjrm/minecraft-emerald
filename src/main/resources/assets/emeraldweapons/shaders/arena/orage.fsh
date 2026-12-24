@@ -77,7 +77,19 @@ void main() {
             vec3 p = dir * t;
             float d = under(p.xz, 1, r) - high(p);
             if (d < 0.0) {
-                hit = t - span * clamp(d / min(d - was, -0.001), 0.0, 1.0);
+                // le point exact, en quatre pas : trouve a peu pres, il laisserait la trame du tirage au sort dans les creux
+                float a0 = t - span;
+                float a1 = t;
+                float d0 = was;
+                float d1 = d;
+                for (int j = 0; j < 4; j++) {
+                    float m = mix(a0, a1, clamp(d0 / max(d0 - d1, 0.001), 0.12, 0.88));
+                    vec3 q = dir * m;
+                    float dm = under(q.xz, 1, r) - high(q);
+                    if (dm < 0.0) { a1 = m; d1 = dm; }
+                    else { a0 = m; d0 = dm; }
+                }
+                hit = mix(a0, a1, clamp(d0 / max(d0 - d1, 0.001), 0.0, 1.0));
                 break;
             }
             was = d;

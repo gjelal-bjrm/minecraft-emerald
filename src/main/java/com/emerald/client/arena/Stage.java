@@ -156,6 +156,8 @@ public final class Stage {
     /** Les failles du sol : leur dessin, et de combien elles decalent le paysage. */
     private Program portal;
     private Program bend;
+    /** Les fentes du sol, peintes sur le relief. */
+    private Program cleft;
     /** Le passage d'une faille : la derniere image d'avant, en eclats. */
     private Program brise;
     private final Target before = new Target(GL_RGBA8, true);
@@ -163,6 +165,10 @@ public final class Stage {
     private final Map<String, Program> paints = new HashMap<>();
     /** Le grain des nuages, un cube de 128. */
     private int grain;
+    /** Le releve des toits, tel que la carte graphique l'a recu pour la derniere fois. */
+    private int roof;
+    private Roof roofFrom;
+    private int roofStamp;
     private int vao;
     private int screenVao;
     private int vertices;
@@ -219,6 +225,7 @@ public final class Stage {
         this.bend = join("portal.vsh", compile(GL_VERTEX_SHADER, "portal.vsh"), "portal.fsh BEND", source(GL_FRAGMENT_SHADER, "portal.fsh BEND",
                 this.host.text("portal.fsh").replaceFirst("#version 150 core", "#version 150 core\n#define BEND")));
         this.brise = link("brise.vsh", "brise.fsh");
+        this.cleft = link("cleft.vsh", "cleft.fsh");
         this.vao = glGenVertexArrays();
         this.screenVao = glGenVertexArrays();
         this.vertices = glGenBuffers();
@@ -274,11 +281,8 @@ public final class Stage {
      * Prepare un ciel peint avant qu'on en ait besoin : la carte met parfois une demi-seconde a compiler un programme, et ce serait
      * en plein milieu de la meteo.
      */
-    public void warm(String paint, boolean fine) {
-        paint(paint, false);
-        if (fine) {
-            paint(paint, true);
-        }
+    public boolean warm(String paint, boolean fine) {
+        return paint(paint, false) != null && (!fine || paint(paint, true) != null);
     }
 
     private Program paint(String name, boolean fine) {
@@ -400,6 +404,7 @@ public final class Stage {
         glClearColor(0, 0, 0, 0);
         glClear(GL_COLOR_BUFFER_BIT);
         this.host.blend(true, false);
+        clefts(c, f, seconds);
         gates(this.portal, c, f, this.layer, seconds);
         if (images > 0) {
             glBindVertexArray(this.vao);
@@ -585,6 +590,45 @@ public final class Stage {
         }
     }
 
+    /** Les fentes du sol, sous tout le reste : elles sont dans la terre. */
+    private void clefts(Canvas c, Frame f, float seconds) {
+        if (c.cleftCount == 0) {
+            return;
+        }
+        Program p = this.cleft;
+        glBindVertexArray(this.screenVao);
+        glUseProgram(p.id);
+        sampler(p, "uAway", 0, this.world.texture);
+        glUniformMatrix4fv(p.at("uSee"), false, f.see);
+        glUniformMatrix3fv(p.at("uBack"), false, this.back);
+        glUniform2f(p.at("uPixel"), 1F / this.layer.w, 1F / this.layer.h);
+        glUniform1f(p.at("uFine"), 2 / (row(f.see, 1) * this.layer.h));
+        glUniform1f(p.at("uTime"), seconds);
+        // l'oeil dans la grille des blocs : loin de l'origine du monde, un nombre a virgule perdrait le seizieme
+        glUniform3f(p.at("uRoot"), (float) (c.ex - Math.floor(c.ex / 64) * 64), (float) (c.ey - Math.floor(c.ey / 64) * 64), (float) (c.ez - Math.floor(c.ez / 64) * 64));
+        for (int i = 0; i < c.cleftCount; i++) {
+            float[] at = c.cleftAt[i];
+            float[] is = c.cleftIs[i];
+            int n = c.cleftPoints[i];
+            float[] low = {1.0e9F, 1.0e9F, 1.0e9F};
+            float[] high = {-1.0e9F, -1.0e9F, -1.0e9F};
+            for (int k = 0; k < n * 4; k++) {
+                if ((k & 3) < 3) {
+                    low[k & 3] = Math.min(low[k & 3], at[k]);
+                    high[k & 3] = Math.max(high[k & 3], at[k]);
+                }
+            }
+            glUniform3f(p.at("uLow"), low[0] - 2.4F, low[1] - is[5] - 2, low[2] - 2.4F);
+            glUniform3f(p.at("uHigh"), high[0] + 2.4F, high[1] + 1.2F, high[2] + 2.4F);
+            glUniform1i(p.at("uPoints"), n);
+            glUniform4fv(p.at("uAt"), at);
+            glUniform2fv(p.at("uWhen"), c.cleftWhen[i]);
+            glUniform4f(p.at("uIs"), is[0], is[1], is[2], is[3]);
+            glUniform4f(p.at("uAlso"), is[4], is[5], is[6], 0);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
     /** Garde l'image finie : si l'on passe la faille maintenant, c'est elle qui se brisera. */
     public void keep(Frame f) {
         this.before.fit(f.width, f.height);
@@ -631,7 +675,41 @@ public final class Stage {
         glUniform4f(p.at("uFall"), m.rainX, -m.rainFall, m.rainZ, m.rainPrism);
         glUniform3f(p.at("uTint"), m.rainTint[0], m.rainTint[1], m.rainTint[2]);
         glUniform3f(p.at("uFlash"), m.flash[0], m.flash[1], m.flash[2]);
+        boolean roofs = c.roof != null && c.roof.stamp > 0;
+        if (roofs) {
+            roofs(c.roof);
+        }
+        sampler(p, "uRoof", 1, roofs ? this.roof : 0);
+        // d'ou part le regard dans le releve : loin de l'origine du monde, un nombre a virgule perdrait la case
+        glUniform4f(p.at("uFrom"), (float) (c.ex - Math.floor(c.ex / Roof.SIDE) * Roof.SIDE), (float) c.ey,
+                (float) (c.ez - Math.floor(c.ez / Roof.SIDE) * Roof.SIDE), roofs ? 1 : 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    /** Donne a la carte graphique la hauteur ou la pluie s'arrete, quand elle a change. */
+    private void roofs(Roof from) {
+        if (this.roof != 0 && this.roofFrom == from && this.roofStamp == from.stamp) {
+            return;
+        }
+        boolean first = this.roof == 0;
+        if (first) {
+            this.roof = glGenTextures();
+        }
+        this.host.texture(1, this.roof);
+        if (first) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, Roof.SIDE, Roof.SIDE, 0, GL_RED, GL_FLOAT, (ByteBuffer) null);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        }
+        // le jeu laisse parfois d'autres reglages de lecture derriere lui
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Roof.SIDE, Roof.SIDE, GL_RED, GL_FLOAT, from.rain);
+        this.roofFrom = from;
+        this.roofStamp = from.stamp;
     }
 
     /** Des rayons coulent d'un point du ciel entre les cimes : vrai s'il est assez pres de l'image pour qu'on les voie. */
@@ -801,7 +879,7 @@ public final class Stage {
         for (Target t : new Target[]{this.rough, this.heaven, this.crisp, this.rays, this.beams}) {
             t.free();
         }
-        for (Program p : new Program[]{this.image, this.warp, this.away, this.down, this.up, this.compose, this.noise, this.blur, this.sparkle, this.shafts, this.rain, this.portal, this.bend, this.brise}) {
+        for (Program p : new Program[]{this.image, this.warp, this.away, this.down, this.up, this.compose, this.noise, this.blur, this.sparkle, this.shafts, this.rain, this.portal, this.bend, this.brise, this.cleft}) {
             if (p != null) {
                 glDeleteProgram(p.id);
             }

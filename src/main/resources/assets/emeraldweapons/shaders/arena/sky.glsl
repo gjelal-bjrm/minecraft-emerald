@@ -176,7 +176,7 @@ vec4 march(Deck d, vec3 dir, vec3 sun, int steps, float reach, float jitter, out
     float c = dot(dir, sun);
     float phase = 0.55 + 0.85 * forward(c, 0.55) + 0.55 * forward(c, 0.86);
     float t = t0 + span * jitter;
-    for (int i = 0; i < steps && left > 0.012; i++) {
+    for (int i = 0; i < steps && left > 0.03; i++) {
         vec3 p = dir * t;
         float h = height(p);
         float b = body(d, p, h, true);
@@ -216,30 +216,59 @@ struct Peaks {
     vec2 wind;
     vec4 wall;              // un mur en plus : vers ou (x, z), a combien de blocs, son epaisseur (0 : pas de mur)
     float wide;             // la demi-largeur de ce mur
+    float open;             // une clairiere au-dessus de l'oeil, en blocs : un ventre de nuage au zenith ferait un ciel gris
     float gloom;            // jusqu'ou, de bas en haut, le soleil n'entre pas (0 : il eclaire tout)
     vec3 shade;             // leur ombre, en haut ; la lumiere d'en bas ; ce que le soleil y met
     vec3 under;
     vec3 light;
 };
 
+/** De pres (1) les bourgeons ont leurs propres bourgeons ; de loin (0) un pixel les avalerait. */
+float gNear = 0.0;
+/** Ce que les bourgeons ont creuse la ou l'on vient de regarder : 0 une bosse, 1 un creux. */
+float gLace = 0.0;
+
 /** Ce qu'il y a de matiere en « p » : rien sous zero. */
 float peak(Peaks d, vec3 p, float h, bool fine) {
     float up = (h - d.low) / (d.high - d.low);
     if (up <= 0.0 || up >= 1.0) return -1.0;
     vec2 w = vec2(uEye.x + p.x + d.wind.x * uTime, uEye.z + p.z + d.wind.y * uTime) / d.size;
-    float tall = (vol(vec3(w * 0.31, 0.21)).a - 0.5) * 2.3 + (vol(vec3(w * 0.93, 0.63)).a - 0.5) * 1.5 + d.cover;
+    vec4 far = vol(vec3(w * 0.31, 0.21));
+    float bank = (far.a - 0.5) * 2.3 + d.cover;
+    float core = 0.0;
+    float slope = 1.0;
     if (d.wall.w > 0.0) {
         vec2 q = vec2((dot(p.xz, d.wall.xy) - d.wall.z) / d.wall.w, dot(p.xz, vec2(-d.wall.y, d.wall.x)) / d.wide);
-        tall += 2.2 * smoothstep(1.20, 0.35, length(q));
+        // ses bouts s'effilochent : un bord net en ferait un cylindre
+        core = smoothstep(1.22, 0.30, length(q) + (far.g - 0.5) * 0.9 * smoothstep(0.45, 0.9, abs(q.y)));
+        bank += 2.2 * core;
+        slope = 1.0 - 0.50 * smoothstep(0.30, 1.0, abs(q.y));                // et ils descendent : une falaise de nuage ne finit pas a pic
     }
+    if (d.open > 0.0) bank -= 1.7 * smoothstep(d.open, d.open * 0.40, length(p.xz + (far.gb - 0.5) * d.open * 0.9));
+    if (bank < -0.85) return -1.0;
+    vec4 heap = vol(vec3(w * 0.93, 0.63));
+    float tall = bank + (heap.a - 0.5) * 1.5;
     if (tall <= -0.35) return -1.0;
-    float c = min(min(tall, 1.0) - up, up * 7.0);
-    if (c < -0.42) return -1.0;
+    // des flancs raides et des tetes rondes, jamais des cones ; et seul le coeur d'un banc monte haut : un petit nuage reste bas
+    float dome = 1.0 - clamp(tall * 1.75, 0.0, 1.0);
+    float top = tall < 0.0 ? tall : (1.0 - dome * dome) * mix(0.24, 0.62 + 0.62 * far.g, smoothstep(-0.45, 0.60, bank)) * slope;
+    float c = min(top - up, up * 7.0);
+    if (c < -0.24) return -1.0;
     vec3 q3 = vec3(w.x, h / d.size - uTime * 0.0006, w.y);
-    float b = c * 1.25 + (vol(q3 * 1.7 + 0.13).r - 0.52) * 0.95;
+    // le relief creuse plus qu'il ne pousse : autant des deux cotes, il ferait des filets au-dessus des tetes
+    float knot = (vol(q3 * 1.7 + 0.13).r - 0.52) * 0.95;
+    if (knot > 0.0) knot /= 1.0 + 1.7 * knot;
+    else knot *= 1.0 - 0.55 * core * smoothstep(0.0, 0.14, c);             // un mur n'a pas de trous : on y verrait le bleu
+    float b = c * 1.25 + knot + 0.02;
     if (b <= 0.0 || !fine) return b;
     vec4 m = vol(q3 * 6.1 + 0.4);
-    return b - (0.60 * m.g + 0.40 * m.b) * 0.34 * (1.0 - 0.5 * min(b, 1.0));
+    float lace = 0.52 * m.g + 0.30 * m.b + 0.18 * vol(q3 * 17.3 + 0.8).g;
+    if (gNear > 0.02) {
+        vec4 bud = vol(q3 * 21.0 + 0.3);
+        lace += gNear * ((bud.g - 0.5) * 0.34 + (vol(q3 * 57.0 + 0.7).g - 0.5) * 0.20);
+    }
+    gLace = lace;
+    return b - lace * 0.36 * (1.0 - 0.5 * min(b, 1.0));
 }
 
 /** Le regard avance a grands pas dans le vide, a petits pas dans le nuage. Rend la couleur ramassee et, dans « a », ce qui passe encore. */
@@ -265,29 +294,31 @@ vec4 climb(Peaks d, vec3 dir, vec3 sun, float reach, float jitter, out float fir
     vec3 sum = vec3(0.0);
     float c = dot(dir, sun);
     float glow1 = min(forward(c, 0.60) * 0.50 + forward(c, 0.86) * 0.32, 3.2);
-    float big = clamp(t0 * 0.045, 60.0, 260.0);
-    float small = big * 0.2;
+    float big = clamp(t0 * 0.045, 55.0, 260.0);
+    float small = big * 0.19;
     float t = t0 + big * jitter;
     int empty = -1;
-    for (int i = 0; i < 72 && t < t1 && left > 0.012; i++) {
+    for (int i = 0; i < 72 && t < t1 && left > 0.03; i++) {
         vec3 p = dir * t;
         float h = height(p);
         if (empty < 0) {
             if (peak(d, p, h, false) > 0.0) {
                 empty = 0;
-                small = big * 0.2;
+                small = big * 0.19;
                 t = max(t - big, t0) + small * jitter;
             } else {
-                big = clamp(t * 0.045, 60.0, 260.0);
+                big = clamp(t * 0.045, 55.0, 260.0);
                 t += big;
             }
             continue;
         }
+        gNear = smoothstep(5200.0, 1300.0, t);
         float b = peak(d, p, h, true);
+        float dent = gLace;
         if (b > 0.0) {
             empty = 0;
             first = min(first, t);
-            float dense = smoothstep(0.0, 0.16, b);
+            float dense = smoothstep(0.0, mix(0.16, 0.09, gNear), b);
             float k = 1.0 - exp(-dense * small * 0.045);
             float up = clamp((h - d.low) / (d.high - d.low), 0.0, 1.0);
             // vers le soleil, de tout pres a loin : le relief, puis les grandes ombres
@@ -295,10 +326,13 @@ vec4 climb(Peaks d, vec3 dir, vec3 sun, float reach, float jitter, out float fir
             float b2 = peak(d, p + sun * d.size * 0.045, h + sun.y * d.size * 0.045, false);
             float b3 = peak(d, p + sun * d.size * 0.170, h + sun.y * d.size * 0.170, false);
             float open = 0.50 + (b - b1) * 2.4 + (b - b2) * 0.85 - 0.42 * smoothstep(-0.05, 0.45, b3);
-            float shape = clamp(open, 0.0, 1.0);
+            // jamais blanche a plat : meme en plein soleil, la matiere garde ses bosses
+            float shape = 1.0 - exp(-1.35 * max(open, 0.0));
             open = shape * mix(0.16, 1.0, smoothstep(d.gloom * 0.70 - 0.01, d.gloom * 1.35, up));
             vec3 dark = mix(d.under, d.shade, smoothstep(0.0, 0.42, up));
-            vec3 lit = dark * (0.66 + 0.52 * shape) + d.light * open * open * (0.92 + glow1 * 0.55);
+            vec3 lit = dark * (0.66 + 0.52 * shape) + d.light * open * open * (1.10 + glow1 * 0.62);
+            // un creux garde son ombre meme en plein soleil : c'est elle qui dessine le chou-fleur (a l'ombre, il ferait des taches)
+            lit *= 1.0 + (0.14 - 0.46 * smoothstep(0.30, 0.74, dent)) * smoothstep(0.16, 0.46, open);
             // le bord mince, devant le soleil, prend feu
             lit += d.light * glow1 * (1.0 - dense) * 1.7;
             sum += (lit + inner(p)) * (left * k);

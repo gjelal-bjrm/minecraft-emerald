@@ -122,6 +122,8 @@ public final class Canvas {
     public float solid;
     /** L'air de l'arene. */
     public final Mood mood = new Mood();
+    /** Ce qui abrite de la pluie et de la cendre autour de l'oeil ; null : rien. */
+    public Roof roof;
     /** Place par rapport a l'oeil, portee, couleur, rien. */
     public final float[] lamps = new float[LAMPS * 8];
     public int lampCount;
@@ -137,6 +139,17 @@ public final class Canvas {
     public final float[] placeTop = {0.10F, 0.05F, 0.22F};
     public int gateCount;
 
+    /** Les fentes du sol (cahier §134, les Meteores) : des lignes brisees que la carte graphique peint sur le relief. */
+    public static final int CLEFTS = 3;
+    public static final int CLEFT_POINTS = 54;
+    /** Par point : sa place depuis l'oeil et sa demi-largeur ; puis quand la fente y passe, et si un autre trait y commence. */
+    public final float[][] cleftAt = new float[CLEFTS][CLEFT_POINTS * 4];
+    public final float[][] cleftWhen = new float[CLEFTS][CLEFT_POINTS * 2];
+    public final int[] cleftPoints = new int[CLEFTS];
+    /** Jusqu'ou elle a couru, sa chaleur, celle du fond, ce qu'il reste d'elle ; sa graine, la profondeur du trou, l'eclat du bout qui court. */
+    public final float[][] cleftIs = new float[CLEFTS][8];
+    public int cleftCount;
+
     private final float[][] data = new float[5][STRIDE * 256];
     private final int[] count = new int[5];
     private long[] order = new long[256];
@@ -150,6 +163,8 @@ public final class Canvas {
         this.solid = 0.6F * this.day;
         this.lampCount = 0;
         this.gateCount = 0;
+        this.cleftCount = 0;
+        this.roof = null;
         this.mood.clear();
         this.mood.sunlit = this.day;
     }
@@ -181,6 +196,41 @@ public final class Canvas {
         d[i + 7] = (float) seed;
         d[i + 8] = (float) tall;
         d[i + 9] = (float) flash;
+    }
+
+    /** Commence une fente : ses points se donnent ensuite, trait par trait ({@link #cleft}). Faux : il y en a deja trop. */
+    public boolean cleave(double reach, double heat, double floor, double left, double seed, double depth, double front) {
+        if (this.cleftCount >= CLEFTS || left < 0.004) {
+            return false;
+        }
+        int i = this.cleftCount++;
+        this.cleftPoints[i] = 0;
+        float[] k = this.cleftIs[i];
+        k[0] = (float) reach;
+        k[1] = (float) heat;
+        k[2] = (float) floor;
+        k[3] = (float) left;
+        k[4] = (float) seed;
+        k[5] = (float) depth;
+        k[6] = (float) front;
+        return true;
+    }
+
+    /** Un point de la fente commencee ; « when » : quand elle y passe, de 0 a 1 ; « first » : un autre trait commence ici. */
+    public void cleft(double x, double y, double z, double half, double when, boolean first) {
+        int i = this.cleftCount - 1;
+        int n = this.cleftPoints[i];
+        if (n >= CLEFT_POINTS) {
+            return;
+        }
+        this.cleftPoints[i]++;
+        float[] at = this.cleftAt[i];
+        at[n * 4] = (float) (x - this.ex);
+        at[n * 4 + 1] = (float) (y - this.ey);
+        at[n * 4 + 2] = (float) (z - this.ez);
+        at[n * 4 + 3] = (float) half;
+        this.cleftWhen[i][n * 2] = (float) when;
+        this.cleftWhen[i][n * 2 + 1] = first ? 1 : 0;
     }
 
     /** Une lumiere qui eclaire vraiment la roche, les murs et les creatures autour d'elle. */

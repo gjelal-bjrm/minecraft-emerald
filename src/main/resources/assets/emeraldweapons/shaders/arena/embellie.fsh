@@ -41,6 +41,7 @@ void main() {
     d.wall = wall;
     d.wide = uKnob[3].w;
     d.gloom = 0.56;
+    d.open = 0.0;
     d.shade = vec3(0.265, 0.340, 0.480);
     d.under = vec3(0.105, 0.145, 0.215);
     d.light = vec3(1.12, 0.98, 0.80);
@@ -73,6 +74,7 @@ void main() {
     w.wall = vec4(0.0);
     w.wide = 1.0;
     w.gloom = 0.0;
+    w.open = 0.0;
     w.shade = vec3(0.520, 0.620, 0.780);
     w.under = vec3(0.440, 0.520, 0.640);
     w.light = vec3(0.98, 0.88, 0.72);

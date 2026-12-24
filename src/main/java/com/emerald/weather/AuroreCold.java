@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -87,9 +88,14 @@ public final class AuroreCold {
             player.setTicksFrozen(Math.min(need + OVERSHOOT, player.getTicksFrozen() + ADD));
         }
         if (now % 20 == 0) {
-            // le souffle gele
-            level.sendParticles(ParticleTypes.SNOWFLAKE, player.getX(), player.getEyeY() - 0.1, player.getZ(),
-                    3, 0.15, 0.08, 0.15, 0.01);
+            // le souffle gele, devant la bouche : pour les autres seulement. De ses propres yeux, un flocon couvre l'ecran
+            Vec3 way = Vec3.directionFromRotation(0.0F, player.getYHeadRot());
+            for (ServerPlayer other : level.players()) {
+                if (other != player) {
+                    level.sendParticles(other, ParticleTypes.SNOWFLAKE, false, player.getX() + way.x * 0.35, player.getEyeY() - 0.12, player.getZ() + way.z * 0.35,
+                            3, 0.08, 0.05, 0.08, 0.01);
+                }
+            }
         }
         boolean frozen = player.getTicksFrozen() >= need;
         if (frozen && now % DAMAGE_EVERY == 0) {

@@ -731,7 +731,9 @@ public final class WeatherParticles {
             this.oRoll = this.roll;
             this.roll += this.spin;
             float t = (float) this.age / this.lifetime;
-            this.alpha = t > 0.8F ? (1.0F - t) / 0.2F : 1.0F;
+            if (t > 0.8F) {
+                this.quadSize *= 0.92F;            // il s'amenuise ; a demi transparent, il laisserait voir l'ancien ciel
+            }
         }
 
         @Override
@@ -780,7 +782,9 @@ public final class WeatherParticles {
             this.oRoll = this.roll;
             this.roll += this.spin;
             float t = (float) this.age / this.lifetime;
-            this.alpha = t > 0.8F ? (1.0F - t) / 0.2F : 1.0F;
+            if (t > 0.8F) {
+                this.quadSize *= 0.92F;            // il s'amenuise ; a demi transparent, il laisserait voir l'ancien ciel
+            }
         }
 
         @Override

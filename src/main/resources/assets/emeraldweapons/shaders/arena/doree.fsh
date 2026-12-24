@@ -32,16 +32,18 @@ void main() {
     }
     Peaks d;
     d.low = 330.0;
-    d.high = 2050.0;
+    d.high = 1700.0;
     d.cover = uKnob[1].x;
     d.size = 4200.0;
     d.wind = vec2(4.0, 2.0);
     d.wall = vec4(0.0);
     d.wide = 1.0;
     d.gloom = 0.0;
-    d.shade = mix(vec3(0.400, 0.400, 0.590), vec3(0.420, 0.330, 0.400), to * to);
-    d.under = mix(vec3(0.520, 0.400, 0.480), vec3(0.640, 0.390, 0.270), to * to);
-    d.light = mix(vec3(1.10, 0.700, 0.470), vec3(1.16, 0.690, 0.260), to);
+    d.open = 2300.0;
+    d.shade = mix(vec3(0.350, 0.300, 0.410), vec3(0.400, 0.290, 0.310), to * to);
+    d.under = mix(vec3(0.490, 0.360, 0.400), vec3(0.600, 0.360, 0.240), to * to);
+    // a l'oppose du soleil les nuages sont eclaires de face : plus forts, ils y perdraient leur or et deviendraient blancs
+    d.light = mix(vec3(0.660, 0.310, 0.090), vec3(1.32, 0.730, 0.180), smoothstep(0.05, 0.85, to));
     float left = 1.0;
     float first = 1.0e9;
     if (dir.y > -0.01) {
@@ -55,8 +57,8 @@ void main() {
     float sum = 0.0;
     float g = grain();
     float reach = min(first, 3600.0);
-    for (int i = 0; i < 11; i++) {
-        float t = reach * pow((float(i) + g) / 11.0, 1.4) + 20.0;
+    for (int i = 0; i < 7; i++) {
+        float t = reach * pow((float(i) + g) / 7.0, 1.4) + 20.0;
         vec3 p = dir * t;
         float h = height(p);
         if (h > d.low) break;

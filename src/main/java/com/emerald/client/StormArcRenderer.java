@@ -1,8 +1,12 @@
 package com.emerald.client;
 
+import com.emerald.client.arena.Canvas;
+import com.emerald.client.meteo.Lightning;
+import com.emerald.client.meteo.Thunder;
 import com.emerald.main.EmeraldWeaponsMod;
 import com.emerald.network.StormStrikePayload;
 import com.emerald.particles.ModParticles;
+import com.emerald.weather.ArcenciumBoltEntity;
 import com.emerald.weather.Weather;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -28,6 +32,7 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.DoubleBinaryOperator;
 
 /**
  * Les arcs de l'Orage : l'electricite qui COURT AU SOL.
@@ -63,18 +68,33 @@ public final class StormArcRenderer {
         final double x;
         final double y;
         final double z;
+        final double span;
         int ticks;
 
         Warn(double x, double y, double z, int ticks) {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.span = Math.max(1, ticks);
             this.ticks = ticks;
         }
     }
 
+    /** Un eclair tombe, de l'Orage ou de la Nuit : on le suit apres la fin de son entite, le temps que la terre finisse de fumer. */
+    private record Bolt(double x, double y, double z, ArcenciumBoltEntity.Variant kind, long seed, double born) {
+    }
+
     private static final List<Arc> arcs = new ArrayList<>();
     private static final List<Warn> warns = new ArrayList<>();
+    private static final List<Bolt> bolts = new ArrayList<>();
+
+    static {
+        ArcenciumBoltEntity.seen = StormArcRenderer::strike;
+    }
+
+    private static final float[] VIOLET = {0.725F, 0.55F, 1.0F};
+    /** Le rayon ou la foudre de l'Orage blesse (WeatherEffects.orageStrike). */
+    private static final double REACH = 3.5;
 
     /** Nombre de segments d'un arc. */
     private static final int SEGMENTS = 9;
@@ -106,6 +126,61 @@ public final class StormArcRenderer {
         }
     }
 
+    private static void strike(ArcenciumBoltEntity bolt) {
+        if (bolts.size() < 16) {
+            bolts.add(new Bolt(bolt.getX(), bolt.getY(), bolt.getZ(), bolt.variant(), bolt.getId() * 7919L, bolt.level().getGameTime()));
+        }
+    }
+
+    // ------------------------------------------------------------ avec le moteur des ciels (cahier §134)
+
+    static boolean any() {
+        return !arcs.isEmpty() || !bolts.isEmpty() || !warns.isEmpty();
+    }
+
+    static void leave() {
+        arcs.clear();
+        warns.clear();
+        bolts.clear();
+    }
+
+    static void draw(Canvas c, double tick, float partial) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        DoubleBinaryOperator ground = (x, z) -> WeatherFxClient.ground(level, x, z);
+        for (Bolt b : bolts) {
+            int rgb = b.kind().color;
+            float red = (rgb >> 16 & 255) / 255F;
+            float green = (rgb >> 8 & 255) / 255F;
+            float blue = (rgb & 255) / 255F;
+            double age = (tick - b.born()) / 20.0;
+            Thunder.draw(c, b.seed(), age, b.x(), b.y(), b.z(), b.kind() == ArcenciumBoltEntity.Variant.ORAGE, b.kind().width, red, green, blue, ground);
+            if (b.kind() == ArcenciumBoltEntity.Variant.YELLOW) {
+                Thunder.wave(c, b.seed(), age, b.x(), b.y(), b.z(), red, green, blue, ground);
+            }
+        }
+        for (Warn w : warns) {
+            Thunder.charge(c, Double.doubleToLongBits(w.x * 31 + w.z), Math.min(1, 1 - (w.ticks - partial) / w.span), w.x, w.y, w.z, REACH, tick / 20.0, VIOLET[0], VIOLET[1], VIOLET[2], ground);
+        }
+        double clear = c.clear;
+        double fade = c.fade;
+        c.clear = 0.5;
+        c.fade = 0.8;
+        for (Arc arc : arcs) {
+            double t = (arc.life() + partial) / arc.maxLife();
+            double[] points = new double[arc.points().length * 3];
+            for (int i = 0; i < arc.points().length; i++) {
+                System.arraycopy(arc.points()[i], 0, points, i * 3, 3);
+            }
+            // il court d'un bout a l'autre, puis meurt en un souffle
+            Lightning.arc(c, points, 0.020, t * 3.2, VIOLET[0], VIOLET[1], VIOLET[2], (1 - t) * (0.75 + 0.25 * Math.sin(t * 40 + arc.seed() * 10)));
+        }
+        c.clear = clear;
+        c.fade = fade;
+    }
+
     // ------------------------------------------------------------ naissance
 
     @SubscribeEvent
@@ -114,10 +189,10 @@ public final class StormArcRenderer {
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
         if (level == null || player == null) {
-            arcs.clear();
-            warns.clear();
+            leave();
             return;
         }
+        bolts.removeIf(b -> level.getGameTime() - b.born() > Thunder.LIFE * 20 || level.getGameTime() < b.born());
         // vieillissement
         List<Arc> aged = new ArrayList<>(arcs.size());
         for (Arc arc : arcs) {
@@ -264,7 +339,7 @@ public final class StormArcRenderer {
 
     @SubscribeEvent
     public static void onRenderStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || arcs.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || arcs.isEmpty() || SkyStage.ready()) {
             return;
         }
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);

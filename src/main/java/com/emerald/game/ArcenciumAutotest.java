@@ -125,8 +125,14 @@ public final class ArcenciumAutotest {
         if (!ENABLED || done || ++waited < START_DELAY) {
             return;
         }
-        done = true;
         MinecraftServer server = event.getServer();
+        // les creatures du point d'apparition arrivent du disque apres le terrain : on les attend, puis on balaie
+        if (waited < 1200 && !server.overworld().areEntitiesLoaded(
+                net.minecraft.world.level.ChunkPos.asLong(server.overworld().getSharedSpawnPos()))) {
+            return;
+        }
+        done = true;
+        sweep(server.overworld());
         line("autotest de la partie (cahier §83), " + LocalDateTime.now().withNano(0));
         try {
             ServerLevel level = server.overworld();
@@ -163,8 +169,22 @@ public final class ArcenciumAutotest {
                 }
             }
             SanctuariesTakenCondition.forcedProgress = null;
+            sweep(server.overworld());
             end(server);
         }
+    }
+
+    /** Ce que les essais laissent au point d'apparition : butin, experience, esprits d'EvilCraft. Le monde des bancs sert d'une fois sur l'autre. */
+    private static void sweep(ServerLevel level) {
+        BlockPos spawn = level.getSharedSpawnPos();
+        List<Entity> left = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof net.minecraft.world.entity.player.Player) && entity.blockPosition().distManhattan(spawn) < 160) {
+                left.add(entity);
+            }
+        }
+        left.forEach(Entity::discard);
+        line("balaye autour du point d'apparition : " + left.size());
     }
 
     // ================================================================ 1. la forge
@@ -1000,6 +1020,7 @@ public final class ArcenciumAutotest {
         float strike = (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
         for (int t = 0; t < trials; t++) {
             net.minecraft.world.entity.Mob mob = make.get();
+            mob.moveTo(player.position());                     // sans place, son butin tombait a l'origine du monde, et s'y entassait
             equipNow(mob);
             mob.setHealth(mob.getMaxHealth());
             mobHealth += mob.getMaxHealth();
@@ -1214,8 +1235,10 @@ public final class ArcenciumAutotest {
         if (was == GameState.Status.LOBBY) {
             state.beginPrologue();
         }
+        //    (EVENT et non NATURAL : dans cette plaine de neige, Variants & Ventures met une de ses creatures a la
+        //    place de huit zombies naturels sur dix, et l'essai ne passait que par chance)
         net.minecraft.world.entity.Entity walker = EntityType.ZOMBIE.spawn(level, feet,
-                net.minecraft.world.entity.MobSpawnType.NATURAL);
+                net.minecraft.world.entity.MobSpawnType.EVENT);
         boolean tagged = false;
         boolean helmet = false;
         if (walker != null) {
@@ -1230,7 +1253,7 @@ public final class ArcenciumAutotest {
             state.returnToLobby();
         }
         check("un zombie qui apparait en pleine partie est habille a la tique suivante (marque, niveau, casque)",
-                tagged && helmet, "marque et niveau " + tagged + ", casque " + helmet);
+                tagged && helmet, "marque et niveau " + tagged + ", casque " + helmet + ", apparu " + (walker != null));
 
         check("apres l'alignement, un zombie ou un vindicateur de votre niveau encaisse 3 a 5 de vos coups, et ils frappent plus fort",
                 // un palier du Defi (§127) durcit les monstres : les victoires jouees plus haut l'ont fait monter
@@ -1993,22 +2016,24 @@ public final class ArcenciumAutotest {
             line("pas assez de roche pleine ici : le rebouchage n'a pas ete essaye");
         }
 
-        // 5. le ciel
+        // 5. le ciel, sous la vraie tempete : hors d'elle, un eclat suspendu retombe aussitot (WeatherEffects.rescueShard)
         com.emerald.weather.Rifts.clearForAutotest();
+        com.emerald.weather.WeatherManager.force(level, com.emerald.weather.Weather.DECHIRURE, 2400);
         int blue = com.emerald.weather.Rifts.debugOpen(level, com.emerald.weather.Rifts.Kind.SKY, door, player, null);
         look = ripe(level, blue, 60);
         com.emerald.weather.Rifts.enterForAutotest(level, player, blue);
         double up = player.getY() - surface(level, player.getBlockX(), player.getBlockZ()).getY();
         List<net.minecraft.world.entity.item.ItemEntity> gifts = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                new net.minecraft.world.phys.AABB(player.blockPosition()).inflate(30, 70, 30));
+                new net.minecraft.world.phys.AABB(player.blockPosition()).inflate(30, 70, 30), Entity::isNoGravity);      // pas le butin tombe au sol
         player.setOnGround(false);
-        check("la bleue : lance a soixante blocs du sol, vers le haut, la chute lente, six eclats a cueillir, et le choc l'epargne",
+        check("la bleue : lance a soixante blocs du sol, vers le haut, la chute lente, six eclats suspendus a cueillir, et le choc l'epargne",
                 up >= 60 && up <= 140 && player.getDeltaMovement().y > 1.2 && player.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)
                         && gifts.size() == 6 && com.emerald.weather.Rifts.flying(player)
                         && com.emerald.weather.GravityShock.slam(level, player) == 0.0F,
                 "a " + Math.round(up) + " blocs, elan " + String.format(java.util.Locale.ROOT, "%.2f", player.getDeltaMovement().y) + ", "
                         + gifts.size() + " eclats");
         gifts.forEach(Entity::discard);
+        com.emerald.weather.WeatherManager.stop(level);
 
         // 6. la fin de la tempete ; le prix en temps
         com.emerald.weather.Rifts.clearForAutotest();

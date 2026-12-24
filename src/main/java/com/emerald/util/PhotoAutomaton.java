@@ -473,6 +473,11 @@ public final class PhotoAutomaton {
         if (effectStep != null) {
             effectStep.accept(waited);
         }
+        if (shot.weather() && waited >= pendingSettle - 40 && !shot.biome().getPath().endsWith("_nether")) {
+            // une creature collee a l'objectif ne laisse rien voir du ciel
+            overworld.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(16.0, 24.0, 16.0))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+        }
         if (shot.wings() && handsView != null && handsView.startsWith("vol")) {
             orbit(player);
         }
@@ -499,8 +504,8 @@ public final class PhotoAutomaton {
                 player.setHealth(player.getMaxHealth());
                 combatActive = false;
             }
-            LOGGER.info("photos : prise {} faite apres {} tiques{}", shot.name(), waited,
-                    waited >= MAX_WAIT ? " (terrain pas entierement dessine)" : "");
+            LOGGER.info("photos : prise {} faite apres {} tiques, a {} images par seconde{}", shot.name(), waited,
+                    net.minecraft.client.Minecraft.getInstance().getFps(), waited >= MAX_WAIT ? " (terrain pas entierement dessine)" : "");
             pending = null;
             pendingGui = false;
             effectStep = null;
@@ -2854,12 +2859,19 @@ public final class PhotoAutomaton {
         }
         if (shot.weather()) {
             // « orage » lance la meteo ; un suffixe reprend celle en cours : « _2 » un quart de tour plus
-            // loin, « _ciel » face a la piece du ciel, « _chute » un meteore (ou un choc) devant soi
-            String[] parts = shot.biome().getPath().split("_(?=2$|ciel$|chute$|impact$|choc$|sol$)");
+            // loin, « _ciel » face a la piece du ciel, « _chute » un meteore (ou un choc) devant soi ; « _abri », « _grotte »,
+            // « _eau » : dans une cabane a fenetres, dans une salle sous la terre, dans un bassin -- la ou le ciel peint se retient ;
+            // « _nether » : hors du monde, ou aucune meteo ne doit suivre le joueur ; « _fissure », « _cede », « _gouffre » : la terre qui se
+            // fend, l'instant ou elle cede, le trou qu'elle laisse ; « _charge », « _eclair », « _onde » : la foudre a dix pas
+            String[] parts = shot.biome().getPath().split("_(?=2$|ciel$|chute$|impact$|choc$|sol$|abri$|grotte$|eau$|nether$|fissure$|cede$|gouffre$|charge$|eclair$|onde$)");
             String view = parts.length > 1 ? parts[1] : "";
             if (view.isEmpty()) {
                 player.setGameMode(GameType.SURVIVAL);
                 player.getAbilities().invulnerable = true;
+                // les horreurs de la prise d'avant, et ce qu'elles ont colle au joueur (des mouches), n'ont rien a faire sur celle-ci
+                player.removeAllEffects();
+                level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, player.getBoundingBox().inflate(64.0))
+                        .forEach(net.minecraft.world.entity.Entity::discard);
                 for (com.emerald.weather.Weather weather : com.emerald.weather.Weather.values()) {
                     if (weather.id().equals(parts[0])) {
                         com.emerald.weather.WeatherManager.force(level, weather, 20 * 280);
@@ -2868,12 +2880,15 @@ public final class PhotoAutomaton {
             }
             float yaw = player.getYRot() + ("2".equals(view) ? 90.0F : 0.0F);
             float pitch = view.isEmpty() ? 4.0F : -8.0F;
-            pendingSettle = view.isEmpty() ? 240 : 40;
+            // la precedente finit de tomber (cinq secondes), la nouvelle se leve (huit)
+            pendingSettle = view.isEmpty() ? 300 : 40;
             if ("ciel".equals(view)) {
                 yaw = switch (parts[0]) {
                     case "eclipse" -> 160.0F;
                     case "dechirure" -> 180.0F;
                     case "embellie" -> 90.0F;
+                    case "heure_doree" -> 80.0F;
+                    case "battue" -> 272.0F;
                     default -> yaw;
                 };
                 pitch = "dechirure".equals(parts[0]) ? -44.0F : -26.0F;
@@ -2901,6 +2916,79 @@ public final class PhotoAutomaton {
             }
             if ("sol".equals(view)) {
                 pitch = 16.0F;
+            }
+            if ("charge".equals(view) || "eclair".equals(view) || "onde".equals(view)) {
+                // la foudre a dix pas : son annonce, le coup, et l'onde de l'eclair jaune
+                boolean storm = parts[0].equals("orage");
+                double rad = Math.toRadians(yaw);
+                int bx = (int) Math.floor(player.getX() - Math.sin(rad) * 10.0);
+                int bz = (int) Math.floor(player.getZ() + Math.cos(rad) * 10.0);
+                BlockPos spot = new BlockPos(bx, com.emerald.game.WorldSetup.surfaceY(level, bx, bz), bz);
+                pitch = 6.0F;
+                pendingSettle = 44 + ("charge".equals(view) ? 45 : "onde".equals(view) ? 13 : 3);
+                effectStep = w -> {
+                    if (w == 44) {
+                        com.emerald.weather.WeatherEffects.debugStrike(level, spot, storm ? com.emerald.weather.ArcenciumBoltEntity.Variant.ORAGE
+                                : "onde".equals(view) ? com.emerald.weather.ArcenciumBoltEntity.Variant.YELLOW : com.emerald.weather.ArcenciumBoltEntity.Variant.RED, "charge".equals(view));
+                    }
+                };
+            }
+            if ("fissure".equals(view) || "cede".equals(view)) {
+                // le client met quarante tiques a se dire pret : la terre se fend apres, et la prise tombe a l'age voulu ;
+                // sur le sol le plus plat des environs, car un talus suffit a cacher la fente
+                BlockPos flat = flatGround(level, player.blockPosition());
+                yaw = 24.0F;
+                double back = Math.toRadians(yaw);
+                double px = flat.getX() + 0.5 + Math.sin(back) * 11.4;
+                double pz = flat.getZ() + 0.5 - Math.cos(back) * 11.4;
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(level, px, flat.getY() + 1.9, pz, yaw, 20.0F);
+                pitch = 20.0F;
+                pendingSettle = 44 + ("cede".equals(view) ? 40 : 26);
+                effectStep = w -> {
+                    if (w == 44) {
+                        com.emerald.weather.WeatherEffects.debugFissure(level, player, "grande");
+                    }
+                };
+            }
+            if ("gouffre".equals(view)) {
+                // le trou que la prise d'avant a ouvert, vu de son bord
+                double[] last = com.emerald.weather.WeatherEffects.lastFissure();
+                yaw = player.getYRot();
+                pitch = 34.0F;
+                if (last != null) {
+                    double px = last[0] - Math.cos(last[2] + 0.35) * 6.2;
+                    double pz = last[1] - Math.sin(last[2] + 0.35) * 6.2;
+                    yaw = (float) Math.toDegrees(Math.atan2(-(last[0] - px), last[1] - pz));
+                    pitch = 42.0F;
+                    player.setGameMode(GameType.SPECTATOR);
+                    player.teleportTo(level, px, last[3] + 3.2, pz, yaw, pitch);
+                }
+                pendingSettle = 50;
+            }
+            if ("nether".equals(view)) {
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(level.getServer().getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 70.0, 0.5, yaw, 0.0F);
+                pendingSettle = 200;
+                return true;
+            }
+            if ("abri".equals(view) || "grotte".equals(view) || "eau".equals(view)) {
+                BlockPos at = player.blockPosition().below("grotte".equals(view) ? 26 : 0);
+                java.util.function.Consumer<String> fill = box -> run(level.getServer(), "fill " + box);
+                if ("eau".equals(view)) {
+                    fill.accept(box(at, -6, -1, -6, 6, 5, 6) + " glass hollow");
+                    fill.accept(box(at, -5, 0, -5, 5, 4, 5) + " water");
+                } else {
+                    fill.accept(box(at, -5, -1, -5, 5, 4, 5) + " oak_planks hollow");
+                    if ("abri".equals(view)) {
+                        fill.accept(box(at, -5, 1, -3, 5, 2, 3) + " glass replace oak_planks");
+                        fill.accept(box(at, -3, 1, -5, 3, 2, 5) + " glass replace oak_planks");
+                    }
+                    fill.accept(box(at, -4, 3, -4, -4, 3, -4) + " glowstone");
+                }
+                player.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, "eau".equals(view) ? -18.0F : 0.0F);
+                pendingSettle = 130;
+                return true;
             }
             if ("impact".equals(view)) {
                 pitch = 6.0F;
@@ -2952,6 +3040,11 @@ public final class PhotoAutomaton {
         return true;
     }
 
+    /** Une boite de blocs autour d'un point, telle que la commande « fill » la veut. */
+    private static String box(BlockPos at, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return (at.getX() + x0) + " " + (at.getY() + y0) + " " + (at.getZ() + z0) + " " + (at.getX() + x1) + " " + (at.getY() + y1) + " " + (at.getZ() + z1);
+    }
+
     /** Une place et la direction du regard. */
     private record Spot(BlockPos feet, float yaw) {
     }
@@ -2969,7 +3062,7 @@ public final class PhotoAutomaton {
      */
     private static Spot standingSpot(ServerLevel level, BlockPos at) {
         Spot fallback = null;
-        for (int r = 0; r <= 10; r++) {
+        for (int r = 0; r <= 24; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
@@ -2979,8 +3072,9 @@ public final class PhotoAutomaton {
                     int z = at.getZ() + dz;
                     int ground = groundY(level, x, z);
                     BlockPos feet = new BlockPos(x, ground + 1, z);
-                    if (!free(level, feet) || !free(level, feet.above())) {
-                        continue;
+                    if (!free(level, feet) || !free(level, feet.above())
+                            || !level.getFluidState(feet.below()).isEmpty()) {
+                        continue;             // pas sur l'eau : le joueur y coulait, et la prise montrait des algues
                     }
                     // la direction ou l'oeil voit le plus loin, sur dix blocs
                     int best = -1;
@@ -3006,6 +3100,39 @@ public final class PhotoAutomaton {
         }
         return fallback != null ? fallback
                 : new Spot(new BlockPos(at.getX(), groundY(level, at.getX(), at.getZ()) + 1, at.getZ()), -90.0F);
+    }
+
+    /** Le sol le plus plat, au sec, a quarante blocs a la ronde : le milieu d'un carre de vingt blocs ou rien ne depasse. */
+    private static BlockPos flatGround(ServerLevel level, BlockPos from) {
+        int half = 25;
+        int[][] tall = new int[half * 2 + 1][half * 2 + 1];
+        boolean[][] wet = new boolean[half * 2 + 1][half * 2 + 1];
+        for (int i = 0; i <= half * 2; i++) {
+            for (int j = 0; j <= half * 2; j++) {
+                int x = from.getX() + (i - half) * 2;
+                int z = from.getZ() + (j - half) * 2;
+                tall[i][j] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                wet[i][j] = !level.getFluidState(new BlockPos(x, tall[i][j] - 1, z)).isEmpty();
+            }
+        }
+        double best = Double.MAX_VALUE;
+        BlockPos out = from;
+        for (int i = 5; i <= half * 2 - 5; i++) {
+            for (int j = 5; j <= half * 2 - 5; j++) {
+                double score = 0.02 * (Math.abs(i - half) + Math.abs(j - half));
+                for (int a = -5; a <= 5; a++) {
+                    for (int b = -5; b <= 5; b++) {
+                        score += Math.abs(tall[i + a][j + b] - tall[i][j]) + (wet[i + a][j + b] ? 4.0 : 0.0);
+                    }
+                }
+                if (score < best) {
+                    best = score;
+                    out = new BlockPos(from.getX() + (i - half) * 2, tall[i][j], from.getZ() + (j - half) * 2);
+                }
+            }
+        }
+        LOGGER.info("photos : le sol le plus plat est en {} (ecart {})", out, String.format("%.1f", best));
+        return out;
     }
 
     /** Le sol sous les arbres : on descend a travers l'air, les feuilles, les troncs et les branches. */

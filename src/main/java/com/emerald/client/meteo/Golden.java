@@ -1,6 +1,7 @@
 package com.emerald.client.meteo;
 
 import com.emerald.client.arena.Canvas;
+import com.emerald.client.arena.Drift;
 import com.emerald.client.arena.Mood;
 import com.emerald.client.arena.Phenomenon;
 
@@ -12,6 +13,8 @@ import static com.emerald.client.arena.Canvas.smooth;
  */
 public final class Golden implements Phenomenon {
 
+    private final Drift drift = new Drift();
+
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         Mood m = c.mood;
@@ -22,7 +25,8 @@ public final class Golden implements Phenomenon {
         double[] s = Tear.norm(c.trueX, Math.max(0.10, c.trueY), c.trueZ);
         double k = smooth(0.25, 1.0, grow) * (1 - 0.6 * fall);
         m.knob(0, s[0], s[1], s[2], k);
-        m.knob(1, -0.06, k, 0, 0);
+        m.knob(1, -0.02, k, 0, 0);
+        this.drift.gold(c, time, k * m.inside * m.home, 0);
 
         Mood.set(m.fog, 0.92, 0.68, 0.42);
         m.thick = 0.0004F;

@@ -150,10 +150,47 @@ public class ArenaBench {
                 case "trou" -> { at(st, ArenaPaths.HOLE, 2, 2.6, 5, ArenaPaths.HOLE_REACH, 0, 2.6, 4.2, v, time, 3); at(st, ArenaPaths.HOLE, -14, 2.6, 0, ArenaPaths.HOLE_REACH, 0, 2.6, 4.2, v, time, 4); }
                 case "fissure" -> { for (int k = 0; k < 5; k++) at(st, ArenaPaths.LINE, 0, 0, 0, 1, 0.2 + k * 0.75, 30, 1.7, v, time, k); }
                 case "diables" -> Strikes.devils(c, time, 1, rage);
+                case "fente" -> cleft(c, v, time);
+                case "foudre" -> thunder(c, v);
+                case "charge" -> thunder(c, -v);
                 case "boss" -> at(st, ArenaPaths.ARRIVAL, 0, 0, 0, 1, 0, 0, 0.05, v, time, 2);
             }
         }
         st.draw(c, time, 1.0F, 0.45F, 0.16F);
+    }
+
+    /** Ou regarde l'oeil du releve. */
+    static final double[] LOOK = new double[3];
+
+    /** « meteores+fente~24 » : la terre fendue depuis vingt-quatre tiques. FENTE=taille:distance:graine:sol (le sol, sous l'oeil). */
+    static void cleft(Canvas c, double life, double time) {
+        String[] e = (System.getenv("FENTE") == null ? "3:9:1:1.62" : System.getenv("FENTE")).split(":");
+        double width = Double.parseDouble(e[0]), far = Double.parseDouble(e[1]), under = Double.parseDouble(e[3]);
+        long seed = Long.parseLong(e[2]);
+        double n = Math.hypot(LOOK[0], LOOK[2]);
+        double x = c.ex + LOOK[0] / n * far + seed * 1.0e-3, z = c.ez + LOOK[2] / n * far;
+        float length = (float) (width < 1.4 ? 6 : width < 2.4 ? 11 : width < 3.5 ? 18 : 28);
+        List<com.emerald.weather.FissureShape.Line> lines = com.emerald.weather.FissureShape.lines(x, z, (float) (Math.atan2(LOOK[2], LOOK[0]) + 0.9 + seed * 0.7), length, (float) width, 8);
+        double[][] ground = new double[lines.size()][com.emerald.weather.FissureShape.POINTS];
+        for (double[] g : ground) java.util.Arrays.fill(g, c.ey - under);
+        Clefts.draw(c, lines, ground, width, 0, life, 600, time);
+    }
+
+    /** « orage+foudre~5 » : la foudre tombee il y a cinq tiques. FOUDRE=distance:couleur:graine:sol (couleur : 0 a 4 la Nuit, 5 l'Orage). */
+    static void thunder(Canvas c, double ticks) {
+        String[] e = (System.getenv("FOUDRE") == null ? "12:5:1:1.62" : System.getenv("FOUDRE")).split(":");
+        double far = Double.parseDouble(e[0]), under = Double.parseDouble(e[3]);
+        int kind = Integer.parseInt(e[1]);
+        int rgb = new int[]{0xFF616B, 0x61C4FF, 0xFFF06B, 0xFF7DD6, 0x78E8AE, 0xB98CFF}[kind];
+        double n = Math.hypot(LOOK[0], LOOK[2]);
+        double x = c.ex + LOOK[0] / n * far, z = c.ez + LOOK[2] / n * far;
+        long seed = Long.parseLong(e[2]) * 7919;
+        if (ticks < 0) {                                       // « orage+charge~40 » : quarante tiques d'annonce sur cinquante
+            com.emerald.client.meteo.Thunder.charge(c, seed, -ticks / 50, x, c.ey - under, z, 3.5, -ticks / 20, 0.73F, 0.55F, 1, (px, pz) -> c.ey - under);
+            return;
+        }
+        com.emerald.client.meteo.Thunder.draw(c, seed, ticks / 20, x, c.ey - under, z, kind == 5, kind == 5 ? 1.7 : 1, (rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F, (px, pz) -> c.ey - under);
+        if (kind == 2) com.emerald.client.meteo.Thunder.wave(c, seed, ticks / 20, x, c.ey - under, z, 1, 0.94F, 0.42F, (px, pz) -> c.ey - under);
     }
 
     static void near(Strikes st, Canvas c, int kind, double reach, double span, double v, double time) {
@@ -165,6 +202,19 @@ public class ArenaBench {
     static void at(Strikes st, int kind, double x, double y, double z, double size, double angle, double length, double span, double v, double time, long seed) {
         double hit = v < 0 ? time + (1 + v) * span : time - v;
         st.add(new Strikes.Strike(kind, x, y, z, size, angle, length, hit - span, hit, Math.abs(seed)));
+    }
+
+    /** TOIT=4 : un toit de neuf blocs de cote, deux blocs au-dessus de l'oeil. */
+    static Roof hut(Canvas c) {
+        Roof r = new Roof();
+        int half = Integer.parseInt(System.getenv("TOIT"));
+        java.util.Arrays.fill(r.rain, -64); java.util.Arrays.fill(r.solid, -64);
+        for (int x = -half; x <= half; x++) for (int z = -half; z <= half; z++) {
+            int i = Roof.at((int) Math.floor(c.ex) + x, (int) Math.floor(c.ez) + z);
+            r.rain[i] = r.solid[i] = (float) c.ey + 2;
+        }
+        r.stamp = 1;
+        return r;
     }
 
     /** Le jeu refait ce calcul a chaque image : on le mesure chaud (CHAUFFE=400). */
@@ -273,7 +323,10 @@ public class ArenaBench {
                     // les meteos comptent les hauteurs depuis le bas du monde ; les premiers releves (« f_ »), depuis le sol de l'arene
                     boolean open = skies.containsKey(with[0]);
                     c.begin(shot.ex, shot.ey + (open && s[0].startsWith("f_") ? 66 : 0), shot.ez);
+                    if (open) c.ground = c.ey - 1.7;
+                    if (System.getenv("TOIT") != null) c.roof = hut(c);
                     c.mood.inside = open ? 1 : 1 - Canvas.smooth(76, 186, Math.hypot(shot.ex, shot.ez));
+                    for (int i = 0; i < 3; i++) LOOK[i] = shot.f.see[3 + 4 * i];
                     if (with[0].equals("failles") || with[0].equals("lieu")) for (int i = 0; i < 3; i++) c.mood.key[i] = shot.f.see[3 + 4 * i];
                     if (scene != null) scene.draw(c, time, grow, rage, fall);
                     if (with.length > 1) dangers(c, with, time, rage);

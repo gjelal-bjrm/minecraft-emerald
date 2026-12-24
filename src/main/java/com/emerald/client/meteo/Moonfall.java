@@ -1,6 +1,7 @@
 package com.emerald.client.meteo;
 
 import com.emerald.client.arena.Canvas;
+import com.emerald.client.arena.Drift;
 import com.emerald.client.arena.Mood;
 import com.emerald.client.arena.Phenomenon;
 
@@ -50,6 +51,8 @@ public final class Moonfall implements Phenomenon {
         return some;
     }
 
+    private final Drift drift = new Drift();
+
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         Mood m = c.mood;
@@ -59,6 +62,7 @@ public final class Moonfall implements Phenomenon {
         m.inside *= in;
         m.paint = "meteores";
         m.fine = true;
+        this.drift.embers(c, time, 0.62 * in * m.inside * m.home, 0);
         m.knob(0, MOON[0], MOON[1], MOON[2], SIZE);
         m.knob(1, open, beat, smooth(0.35, 1.0, grow), smooth(0.05, 0.6, grow));
         m.knob(2, -0.10, -0.80, 0.59, 0);

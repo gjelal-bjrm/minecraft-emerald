@@ -73,7 +73,7 @@ public final class AuroraRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
-        boolean on = WeatherClient.current() == Weather.AURORE;
+        boolean on = WeatherClient.current() == Weather.AURORE && !WeatherSky.paints(Weather.AURORE);
         intensity = Math.max(0.0F, Math.min(1.0F, intensity + (on ? 0.010F : -0.014F)));
         if (intensity <= 0.01F) {
             return;

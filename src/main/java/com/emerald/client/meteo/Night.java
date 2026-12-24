@@ -61,6 +61,13 @@ public final class Night implements Phenomenon {
         return some;
     }
 
+    /** Ou cet eclair touche la campagne, autour de l'oeil : loin de son orage. */
+    public static double[] foot(Flash f) {
+        double side = STORMS[f.storm()][0] + (hash(3, f.seed()) - 0.5) * 0.62;
+        double far = 420 + 520 * hash(4, f.seed());
+        return new double[]{Math.cos(side) * far, Math.sin(side) * far, side, far};
+    }
+
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         Mood m = c.mood;
@@ -104,7 +111,7 @@ public final class Night implements Phenomenon {
         m.rainFall = 19;
         m.rainX = 1.6F;
         m.rainZ = -0.9F;
-        m.rainPrism = 0.5F;
+        m.rainPrism = 0.34F;
         Mood.set(m.rainTint, 0.46, 0.56, 0.78);
         m.lampReach = 1900;
 
@@ -129,10 +136,11 @@ public final class Night implements Phenomenon {
                 case STRIKE -> {
                     // il sort du flanc de l'orage et vient frapper loin de lui, dans la campagne
                     double k = Lightning.beat(age, f.seed());
-                    double side = s[0] + (hash(3, f.seed()) - 0.5) * 0.62;
-                    double far = 420 + 520 * hash(4, f.seed());
-                    double x = Math.cos(side) * far;
-                    double z = Math.sin(side) * far;
+                    double[] at = foot(f);
+                    double x = at[0];
+                    double z = at[1];
+                    double side = at[2];
+                    double far = at[3];
                     double low = c.ground - 80;
                     double up = c.ey + foot + (top - foot) * (0.34 + 0.28 * hash(5, f.seed())) - low;
                     double fx = ax - Math.cos(s[0]) * s[2] * 0.55;

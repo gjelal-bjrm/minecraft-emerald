@@ -1,6 +1,7 @@
 package com.emerald.client.meteo;
 
 import com.emerald.client.arena.Canvas;
+import com.emerald.client.arena.Drift;
 import com.emerald.client.arena.Mood;
 import com.emerald.client.arena.Phenomenon;
 
@@ -19,6 +20,8 @@ public final class Tear implements Phenomenon {
         return new double[]{x / n, y / n, z / n};
     }
 
+    private final Drift drift = new Drift();
+
     @Override
     public void draw(Canvas c, double time, double grow, double rage, double fall) {
         Mood m = c.mood;
@@ -26,6 +29,7 @@ public final class Tear implements Phenomenon {
         double crack = smooth(0.0, 0.45, grow) * (1 - smooth(0.35, 1.0, fall));
         double beat = Math.pow(0.5 + 0.5 * Math.sin(time * 0.42), 6);
         m.inside *= smooth(0.0, 0.25, grow) * (1 - smooth(0.6, 1.0, fall));
+        this.drift.dust(c, time, 0.55 * m.inside * m.home, 0.5 * rage);
         m.paint = "dechirure";
         m.fine = true;
         m.knob(0, AT[0], AT[1], AT[2], open);
