@@ -51,13 +51,16 @@ public final class BagPanel {
     public static final int BUTTON_TAB = 3000;             // + l'onglet
     public static final int BUTTON_SORT_BAG = 3100;
     public static final int BUTTON_SORT_INVENTORY = 3101;
+    /** Tout l'inventaire du joueur au sac, sauf la barre d'action (cahier 132). */
+    public static final int BUTTON_STASH_INVENTORY = 3102;
 
     public static final int DATA_SIZE = 0;
     public static final int DATA_FIRST = 1;
     public static final int DATA_TABS = 2;
     public static final int DATA_SELECTED = 3;
     public static final int DATA_MULT = 4;
-    public static final int DATA_COUNT = 5;
+    public static final int DATA_USED = 5;
+    public static final int DATA_COUNT = 6;
 
     /** Les sacs portes sont recherches toutes les demi-secondes, et au debut de chaque clic. */
     private static final int RESCAN_TICKS = 10;
@@ -78,6 +81,7 @@ public final class BagPanel {
     private int firstRow;
     private int depth;
     private int ticks;
+    private int used;
     private List<ItemStack> sent = List.of();
     /** Le client a le menu : on peut lui envoyer les onglets. */
     private boolean live;
@@ -102,6 +106,7 @@ public final class BagPanel {
         if (this.server) {
             this.bags = Bags.scan(player, MAX_TABS);
             select(0);
+            count();
         }
     }
 
@@ -114,6 +119,11 @@ public final class BagPanel {
     /** Nombre de cases du sac montre (0 : aucun sac). */
     public int size() {
         return this.data.get(DATA_SIZE);
+    }
+
+    /** Nombre de cases prises du sac montre (relu deux fois par seconde, et apres chaque geste). */
+    public int used() {
+        return this.data.get(DATA_USED);
     }
 
     public boolean present() {
@@ -267,6 +277,17 @@ public final class BagPanel {
     void end() {
         if (this.server && --this.depth == 0) {
             this.window.flush();
+            this.used = -1;                             // a recompter au prochain envoi
+        }
+    }
+
+    private void count() {
+        Bag bag = current();
+        this.used = 0;
+        for (int slot = 0; bag != null && slot < bag.size(); slot++) {
+            if (!bag.get(slot).isEmpty()) {
+                this.used++;
+            }
         }
     }
 
@@ -282,6 +303,10 @@ public final class BagPanel {
         if (++this.ticks >= RESCAN_TICKS) {
             this.ticks = 0;
             rescan();
+            this.used = -1;
+        }
+        if (this.used < 0) {
+            count();
         }
         this.window.reload();
         if (this.live) {
@@ -337,7 +362,7 @@ public final class BagPanel {
 
     /** Les boutons du panneau (et le tri de l'inventaire). Faux pour un autre bouton. */
     boolean button(int id) {
-        if (id < BUTTON_ROW || id > BUTTON_SORT_INVENTORY) {
+        if (id < BUTTON_ROW || id > BUTTON_STASH_INVENTORY) {
             return false;
         }
         if (!this.server) {
@@ -349,7 +374,10 @@ public final class BagPanel {
             rescan();
         }
         this.window.reload();
-        if (id == BUTTON_SORT_INVENTORY) {
+        this.used = -1;
+        if (id == BUTTON_STASH_INVENTORY) {
+            QuickStash.stashMain(this.menu, this.player);
+        } else if (id == BUTTON_SORT_INVENTORY) {
             Sorting.inventory(this.player);
         } else if (id == BUTTON_SORT_BAG) {
             Bag shown = current();
@@ -428,6 +456,7 @@ public final class BagPanel {
                 case DATA_TABS -> BagPanel.this.bags.size();
                 case DATA_SELECTED -> BagPanel.this.selected;
                 case DATA_MULT -> bag == null ? 1 : Math.min(bag.multiplier(), 64);
+                case DATA_USED -> Math.max(0, BagPanel.this.used);
                 default -> 0;
             };
         }

@@ -13,9 +13,11 @@ import top.theillusivec4.curios.common.inventory.CurioSlot;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Les cases d'artefacts de l'inventaire d'Arcencium, vues par Curios. Classe A PART, comme
@@ -51,6 +53,19 @@ final class CuriosSlots {
                 }
             }
         });
+        return out;
+    }
+
+    /** Celles qui tiennent un artefact. */
+    static Set<CurioRef> filled(Player player) {
+        Set<CurioRef> out = new HashSet<>();
+        CuriosApi.getCuriosInventory(player).ifPresent(inventory -> inventory.getCurios().forEach((id, handler) -> {
+            for (int index = 0; index < handler.getSlots(); index++) {
+                if (!handler.getStacks().getStackInSlot(index).isEmpty()) {
+                    out.add(new CurioRef(id, index));
+                }
+            }
+        }));
         return out;
     }
 

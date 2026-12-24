@@ -720,9 +720,10 @@ aux crans d'avant, **5 seulement** à ces trois-là.
 
 La touche **E** ouvre l'**inventaire d'Arcencium** : tout sur un seul écran.
 
-- **À gauche**, les cases d'artefacts (Curios), sur deux colonnes qui défilent (molette ou
-  barre) : on équipe un anneau, une amulette, le sac lui-même, sans ouvrir d'autre écran. Une case
-  vide dit son nom au survol. Il y a de quoi porter tous les artefacts d'Artifacts et de Relics :
+- **À gauche**, tes **artefacts** (Curios), sur deux colonnes qui défilent (molette ou
+  barre) : on équipe un anneau, une amulette, le sac lui-même, sans ouvrir d'autre écran. **Ce que tu
+  portes est en tête**, puis une case libre de chaque sorte. Une case vide dit son nom au survol, et
+  comment la remplir. Il y a de quoi porter tous les artefacts d'Artifacts et de Relics :
   tête 9, collier 12, ceinture 11, mains 13, pieds 17, charme 9, anneau 3, dos 2, bracelet 2 (les
   ceintures de Relics ajoutent encore des charmes). Si une case apparaît ou disparaît pendant que
   l'écran est ouvert (une ceinture de Relics qu'on retire), le panneau suit sans se fermer.
@@ -730,9 +731,14 @@ La touche **E** ouvre l'**inventaire d'Arcencium** : tout sur un seul écran.
   grille d'artisanat 2×2. Dessous, trois boutons : le **livre vert** ouvre l'inventaire classique
   (livre de recettes, effets), puis la **poubelle**, puis le **tri** de l'inventaire (la barre
   d'action ne bouge pas).
-- **À droite**, le **sac porté** : six rangées, la molette ou la barre pour défiler, un bouton
-  pour le trier. Un onglet par sac porté — dans le dos, en main gauche, dans l'inventaire (une
+- **À droite**, le **sac porté** : six rangées, la molette ou la barre pour défiler, et la place
+  prise (« 25/120 cases »). Trois boutons : **« ? »** rappelle tous les gestes, la **flèche** range
+  dans le sac tout l'inventaire sauf la barre d'action, le dernier **trie** le sac. Un onglet par sac porté — dans le dos, en main gauche, dans l'inventaire (une
   boîte de Shulker compte) —, quatre au plus.
+
+**Pas besoin de retenir les gestes** : survole un objet, une ligne sous l'écran dit ce que fait
+chaque clic sur lui, avec tes propres touches. Les messages (« sac plein »…) s'affichent au même
+endroit.
 
 **Maj+clic** : depuis l'inventaire, l'armure et le bouclier vont à leur place, un artefact dans
 sa case libre, et le reste **dans le sac** (tout le sac, pas seulement les rangées affichées) ;

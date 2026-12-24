@@ -21,6 +21,10 @@ import java.util.List;
  * envoie au serveur les demandes de defilement, d'onglet et de tri par les boutons de
  * menu du jeu.
  *
+ * TROIS BOUTONS, a la meme place partout (cahier §132) : le « ? » (tous les gestes au survol, la page du
+ * Guide au clic ; il luit jusqu'a ce qu'on l'ait lu une fois), « tout ranger », et le tri. L'aide de l'objet
+ * survole est dessous : InventoryHints.
+ *
  * LE DEFILEMENT EST DEMANDE, PAS PREDIT : la rangee et les cases reviennent du serveur a
  * la tique suivante. Pour qu'une molette tournee vite ne perde pas de crans, la rangee
  * demandee est retenue (pending) jusqu'a ce que le serveur la confirme.
@@ -35,6 +39,10 @@ public final class BagPanelView {
     private static final int TAB = 20;
     private static final int SORT_X = BagPanel.WIDTH - 8 - 18;
     private static final int SORT_Y = 133;
+    private static final int STASH_X = SORT_X - 20;
+    private static final int HELP_X = STASH_X - 20;
+    /** Le « ? » lu une fois : sa lueur s'eteint pour de bon (GuideBook, les reglages du joueur). */
+    private static final String HELP_READ = "aide_inventaire";
     private static final int MISSING = 0xFFADADAD;
 
     private final BagMenu menu;
@@ -42,10 +50,13 @@ public final class BagPanelView {
     private int pendingRow = -1;
     private int pendingTicks;
     private boolean dragging;
+    /** Depuis combien d'images la souris est sur le « ? ». */
+    private int helpTicks;
 
     public BagPanelView(BagMenu menu) {
         this.menu = menu;
         this.panel = menu.bag();
+        InventoryHints.reset();
     }
 
     public void tick() {
@@ -104,11 +115,24 @@ public final class BagPanelView {
                 g.renderItem(icons.get(k), tx + 2, ty + 2);
             }
         }
+        int by = y + SORT_Y;
         if (present) {
-            int bx = x + SORT_X;
-            int by = y + SORT_Y;
-            ArcGui.raised(g, bx, by, 18, 18, inside(mouseX, mouseY, bx, by, 18, 18));
-            ArcGui.sortIcon(g, bx, by, ArcGui.INK);
+            ArcGui.raised(g, x + SORT_X, by, 18, 18, inside(mouseX, mouseY, x + SORT_X, by, 18, 18));
+            ArcGui.sortIcon(g, x + SORT_X, by, ArcGui.INK);
+            ArcGui.raised(g, x + STASH_X, by, 18, 18, inside(mouseX, mouseY, x + STASH_X, by, 18, 18));
+            ArcGui.stashIcon(g, x + STASH_X, by, ArcGui.INK);
+        }
+        boolean help = inside(mouseX, mouseY, x + HELP_X, by, 18, 18);
+        ArcGui.raised(g, x + HELP_X, by, 18, 18, help);
+        Font font = Minecraft.getInstance().font;
+        g.drawString(font, "?", x + HELP_X + 7, by + 5, ArcGui.INK, false);
+        if (help && ++this.helpTicks > 30) {
+            com.emerald.client.guide.GuideBook.markRead(HELP_READ);
+        }
+        if (!com.emerald.client.guide.GuideBook.read(HELP_READ)) {
+            // une lueur lente, tant qu'il n'a pas ete lu : on le remarque, il ne clignote pas
+            int glow = 70 + (int) (70 * Math.sin(net.minecraft.Util.getMillis() / 420.0));
+            ArcGui.outline(g, x + HELP_X - 1, by - 1, 20, 20, glow << 24 | 0xFFC23A);
         }
     }
 
@@ -133,18 +157,25 @@ public final class BagPanelView {
             }
             return;
         }
-        Component count = Component.translatable("gui.emeraldweapons.bag.slots", this.panel.size());
+        // combien de cases prises : en orange quand il se remplit, en rouge quand il est plein
+        int used = this.panel.used();
+        int size = this.panel.size();
+        Component count = Component.translatable("gui.emeraldweapons.bag.slots", used, size);
         int countWidth = font.width(count);
-        g.drawString(font, count, x + BagPanel.WIDTH - 8 - countWidth, y + 6, ArcGui.PALE, false);
+        g.drawString(font, count, x + BagPanel.WIDTH - 8 - countWidth, y + 6,
+                used >= size ? 0xFFB0201C : used * 10 >= size * 9 ? 0xFFA55A10 : ArcGui.PALE, false);
         String title = font.plainSubstrByWidth(bagName().getString(), BagPanel.WIDTH - 20 - countWidth);
         g.drawString(font, title, x + 8, y + 6, ArcGui.INK, false);
         if (Math.min(this.panel.tabs(), this.panel.icons().size()) <= 1) {
-            // la seconde ligne dit la touche choisie pour ranger d'un clic (Options > Commandes)
-            ArcGui.drawFit(g, font, Component.translatable("gui.emeraldweapons.bag.hint"), x + 8, y + TABS_Y + 2,
-                    ArcGui.PALE, SORT_X - 12);
-            if (!QuickStashClient.STASH.isUnbound()) {
-                ArcGui.drawFit(g, font, Component.translatable("gui.emeraldweapons.bag.hint.stash",
-                        QuickStashClient.STASH.getTranslatedKeyMessage()), x + 8, y + TABS_Y + 12, ArcGui.PALE, SORT_X - 12);
+            // une seule ligne, a la place des onglets : ou regarder. Le reste est au survol, et sous le « ? »
+            List<FormattedCharSequence> lines = font.split(Component.translatable("gui.emeraldweapons.bag.hint"),
+                    Math.round((HELP_X - 14) / 0.75F));
+            for (int i = 0; i < Math.min(3, lines.size()); i++) {
+                g.pose().pushPose();
+                g.pose().translate(x + 8, y + TABS_Y + 1 + i * 7.5F + (3 - Math.min(3, lines.size())) * 3.0F, 0.0F);
+                g.pose().scale(0.75F, 0.75F, 1.0F);
+                g.drawString(font, lines.get(i), 0, 0, 0xFF5A5A5A, false);
+                g.pose().popPose();
             }
         }
     }
@@ -166,6 +197,14 @@ public final class BagPanelView {
             g.renderTooltip(font, Component.translatable("gui.emeraldweapons.bag.sort"), mouseX, mouseY);
             return;
         }
+        if (this.panel.present() && inside(mouseX, mouseY, x + STASH_X, y + SORT_Y, 18, 18)) {
+            g.renderTooltip(font, font.split(Component.translatable("gui.emeraldweapons.bag.stash_all"), 170), mouseX, mouseY);
+            return;
+        }
+        if (inside(mouseX, mouseY, x + HELP_X, y + SORT_Y, 18, 18)) {
+            g.renderTooltip(font, help(font), mouseX, mouseY);
+            return;
+        }
         List<ItemStack> icons = this.panel.icons();
         int tabs = Math.min(this.panel.tabs(), icons.size());
         if (tabs > 1) {
@@ -178,6 +217,39 @@ public final class BagPanelView {
         }
     }
 
+    /** Tous les gestes, avec les touches du joueur : ce que montre le « ? ». */
+    private List<FormattedCharSequence> help(Font font) {
+        List<FormattedCharSequence> lines = new java.util.ArrayList<>();
+        lines.add(Component.translatable("gui.emeraldweapons.help").withStyle(net.minecraft.ChatFormatting.GOLD).getVisualOrderText());
+        java.util.LinkedHashMap<String, Component> gestures = new java.util.LinkedHashMap<>();
+        gestures.put("shift", InventoryHints.key("shift_click"));
+        if (!QuickStashClient.STASH.isUnbound()) {
+            gestures.put("stash", InventoryHints.stash(false));
+            gestures.put("stash_all", InventoryHints.stash(true));
+        }
+        if (this.menu instanceof com.emerald.menu.ArcInventoryMenu && !QuickStashClient.TRASH.isUnbound()) {
+            gestures.put("trash", QuickStashClient.TRASH.getTranslatedKeyMessage());
+        }
+        gestures.put("half", InventoryHints.key("right_click"));
+        gestures.put("wheel", InventoryHints.key("wheel"));
+        gestures.forEach((id, key) -> lines.addAll(font.split(Component.translatable("gui.emeraldweapons.help." + id,
+                key.copy().withStyle(net.minecraft.ChatFormatting.YELLOW)), 230)));
+        lines.addAll(font.split(Component.translatable("gui.emeraldweapons.help.foot").withStyle(net.minecraft.ChatFormatting.GRAY), 230));
+        return lines;
+    }
+
+    /** La ligne d'aide de l'objet survole, sous le panneau (la Forge, l'Autel et l'Etabli). */
+    public void renderHints(GuiGraphics g, Font font, net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,
+                            int left, int top) {
+        InventoryHints.draw(g, font, screen, left + this.panel.x + BagPanel.WIDTH / 2, top + this.panel.y + BagPanel.HEIGHT + 3,
+                BagPanel.WIDTH);
+    }
+
+    /** Le milieu du « ? », dans l'image de l'ecran (les photos). */
+    public int[] helpAt() {
+        return new int[]{this.panel.x + HELP_X + 9, this.panel.y + SORT_Y + 9};
+    }
+
     // ================================================================ souris
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, int left, int top) {
@@ -188,6 +260,19 @@ public final class BagPanelView {
         int y = top + this.panel.y;
         if (this.panel.present() && inside(mouseX, mouseY, x + SORT_X, y + SORT_Y, 18, 18)) {
             send(BagPanel.BUTTON_SORT_BAG);
+            return true;
+        }
+        if (this.panel.present() && inside(mouseX, mouseY, x + STASH_X, y + SORT_Y, 18, 18)) {
+            send(BagPanel.BUTTON_STASH_INVENTORY);
+            return true;
+        }
+        if (inside(mouseX, mouseY, x + HELP_X, y + SORT_Y, 18, 18)) {
+            com.emerald.client.guide.GuideBook.markRead(HELP_READ);
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player != null) {
+                minecraft.player.closeContainer();
+                com.emerald.client.guide.GuideScreen.openAt("inventaire");
+            }
             return true;
         }
         int tabs = Math.min(this.panel.tabs(), this.panel.icons().size());

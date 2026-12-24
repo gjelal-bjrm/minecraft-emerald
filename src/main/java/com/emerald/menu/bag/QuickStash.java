@@ -80,6 +80,37 @@ public final class QuickStash {
         menu.broadcastChanges();
     }
 
+    /**
+     * LE BOUTON « TOUT RANGER » (cahier 132) : les vingt-sept cases du milieu de l'inventaire, dans le sac
+     * montre, chacune comme d'un Alt+clic. La barre d'action ne bouge pas : ce qu'on garde en main y est.
+     */
+    static void stashMain(BagMenu menu, Player player) {
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
+        Target target = target(menu, player);
+        if (target == null) {
+            say(player, "gui.emeraldweapons.bag.none");
+            return;
+        }
+        int stored = 0;
+        boolean full = false;
+        for (Slot slot : List.copyOf(menu.slots)) {
+            if (group(slot) != Section.MAIN || !takeable(menu, slot, player) || slot.getItem() == target.stack()
+                    || !target.accepts(slot.getItem())) {
+                continue;
+            }
+            if (moveOne(menu, slot.index, target, player)) {
+                stored++;
+            } else {
+                full = true;
+            }
+        }
+        player.displayClientMessage(full ? Component.translatable("gui.emeraldweapons.stash.full")
+                : stored == 0 ? Component.translatable("gui.emeraldweapons.stash.nothing")
+                : Component.translatable("gui.emeraldweapons.stash.done", stored), true);
+    }
+
     /** Une case : prise d'un clic, posee dans le sac, le reste rendu. Vrai si tout est entre. */
     private static boolean moveOne(AbstractContainerMenu menu, int index, Target target, Player player) {
         menu.clicked(index, 0, ClickType.PICKUP, player);

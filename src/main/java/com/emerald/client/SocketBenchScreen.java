@@ -64,6 +64,7 @@ public class SocketBenchScreen extends AbstractContainerScreen<SocketBenchMenu> 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        this.bagView.renderHints(graphics, this.font, this, this.leftPos, this.topPos);
         this.renderTooltip(graphics, mouseX, mouseY);
         this.bagView.renderTooltip(graphics, this.font, mouseX, mouseY, this.leftPos, this.topPos);
     }

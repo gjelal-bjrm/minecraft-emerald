@@ -29,12 +29,30 @@ public final class ArcInventoryClient {
     /** La prochaine ouverture de l'inventaire du jeu passe : on l'a demandee. */
     private static boolean classic;
 
+    /** Notre inventaire a ete ouvert ; un coffre a ete ouvert, un sac au dos : les deux fiches du Guide (cahier §132). */
+    private static boolean opened;
+    private static boolean looted;
+
     private ArcInventoryClient() {
+    }
+
+    public static boolean opened() {
+        return opened;
+    }
+
+    public static boolean looted() {
+        return looted;
     }
 
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
         Screen next = event.getNewScreen();
+        opened |= next instanceof ArcInventoryScreen;
+        if (next instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen && Minecraft.getInstance().player != null) {
+            looted |= com.emerald.menu.bag.Bags.worn(Minecraft.getInstance().player).stream()
+                    .anyMatch(stack -> com.emerald.menu.bag.Bags.isContainer(stack) || net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(stack.getItem()).getNamespace().equals("sophisticatedbackpacks"));
+        }
         if (next == null || next.getClass() != InventoryScreen.class) {
             return;
         }

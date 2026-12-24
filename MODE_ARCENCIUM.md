@@ -10807,3 +10807,26 @@ de fin compte les contrats remplis. Essai : `/arcencium contrat`. Code : `game/C
 
 **Les corbeaux de la Battue restent.** La regle, precisee par le joueur : nous ne CREONS aucun etre vivant ; ceux des
 autres mods, comme ces corbeaux du Twilight Forest, sont permis.
+
+**Plantage corrige le jour meme.** Sans contrat en cours -- les cinq premieres minutes, puis entre deux contrats --,
+`List.of(...).contains(null)` levait une exception : le premier monstre tue fermait le jeu. Le banc n'essayait qu'avec un
+contrat actif ; il essaie desormais aussi sans. Trouve par une prise de photos, installe au profil avec l'accord du joueur.
+
+## 132. L'inventaire relu comme un nouveau venu *(24 dec. 2026)*
+
+« Regarde si c'est bien, si c'est suffisamment intuitif, s'il y a les commandes et les explications de facon non
+intrusive. » Juge sur photos, comme si on l'ouvrait pour la premiere fois :
+
+| Ce qui genait | Ce qui change |
+|---|---|
+| la colonne de gauche n'avait pas de nom | elle s'appelle « Artefacts » |
+| les artefacts portes etaient perdus parmi 80 cases vides | ce qu'on porte est en tete, puis une case libre de chaque sorte, puis le reste |
+| les gestes n'etaient ecrits nulle part, et l'aide du sac disparaissait avec deux sacs | un bouton « ? » les dit tous ; un clic ouvre la page du Guide |
+| on ne savait pas ce que ferait un clic | au survol, une ligne sous les panneaux : la touche, puis ce qu'elle fait a CET objet |
+| « sac plein » s'affichait derriere l'ecran | le message prend la place de la ligne d'aide |
+| ranger tout le sac un clic a la fois | une fleche a cote du tri range tout, sauf la barre d'action |
+| on ne savait pas s'il restait de la place | « 25/120 cases », orange a 90 %, rouge plein |
+
+La ligne ne vient qu'apres un quart de seconde, se tait sur une case vide, et dit les VRAIES touches du joueur. L'ordre des
+cases d'artefacts ne bouge pas tant que l'ecran est ouvert. Memes aides a la Forge, a l'Autel et a l'Etabli. Deux pages au
+Guide : « L'inventaire » et « Ranger d'un clic ». Banc `ecran` : 56 OK. Code : `client/InventoryHints`, `menu/curio/CurioPanel`.

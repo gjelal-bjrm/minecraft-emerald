@@ -175,6 +175,15 @@ public final class PhotoClient {
             if (wanted.endsWith("_aide") && screenTicks == 10) {
                 pointAt(shown, shown.getMenu().getSlot(com.emerald.menu.ArcInventoryMenu.SLOT_TRASH));
             }
+            // « ..._case12 » : la souris sur cette case du menu ; « ..._gestes » : sur le « ? » de l'inventaire
+            java.util.regex.Matcher over = java.util.regex.Pattern.compile("_case(\\d+)$").matcher(wanted);
+            if (screenTicks == 10 && over.find()) {
+                pointAt(shown, shown.getMenu().getSlot(Integer.parseInt(over.group(1))));
+            }
+            if (screenTicks == 10 && wanted.endsWith("_gestes") && shown instanceof ArcInventoryScreen inventory) {
+                int[] at = inventory.bagView().helpAt();
+                pointAt(shown, at[0], at[1]);
+            }
         }
         if (burst >= 0) {
             // LA RAFALE (« _rafale ») : une image toutes les deux tiques, pour voir bouger les ailes
@@ -322,6 +331,10 @@ public final class PhotoClient {
      */
     private static void pointAt(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,
                                 net.minecraft.world.inventory.Slot slot) {
+        pointAt(screen, slot.x + 8, slot.y + 8);
+    }
+
+    private static void pointAt(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen, double px, double py) {
         Minecraft mc = Minecraft.getInstance();
         double scale = mc.getWindow().getGuiScale();
         try {
@@ -329,8 +342,8 @@ public final class PhotoClient {
             java.lang.reflect.Field y = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
             x.setAccessible(true);
             y.setAccessible(true);
-            x.setDouble(mc.mouseHandler, centerX(screen, slot) * scale);
-            y.setDouble(mc.mouseHandler, centerY(screen, slot) * scale);
+            x.setDouble(mc.mouseHandler, (screen.getGuiLeft() + px) * scale);
+            y.setDouble(mc.mouseHandler, (screen.getGuiTop() + py) * scale);
         } catch (ReflectiveOperationException e) {
             LOGGER.warn("photos (client) : souris non posee ({})", e.toString());
         }

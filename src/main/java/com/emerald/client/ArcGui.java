@@ -106,6 +106,18 @@ public final class ArcGui {
         g.fill(x + 3, y + 12, x + 9, y + 14, color);
     }
 
+    /** L'icone « tout ranger » : une fleche qui descend dans un bac. */
+    public static void stashIcon(GuiGraphics g, int x, int y, int color) {
+        g.fill(x + 8, y + 3, x + 10, y + 7, color);
+        g.fill(x + 5, y + 7, x + 13, y + 8, color);
+        g.fill(x + 6, y + 8, x + 12, y + 9, color);
+        g.fill(x + 7, y + 9, x + 11, y + 10, color);
+        g.fill(x + 8, y + 10, x + 10, y + 11, color);
+        g.fill(x + 3, y + 9, x + 5, y + 15, color);
+        g.fill(x + 13, y + 9, x + 15, y + 15, color);
+        g.fill(x + 5, y + 13, x + 13, y + 15, color);
+    }
+
     /** L'icone de la poubelle, dans une case vide. */
     public static void trashIcon(GuiGraphics g, int x, int y, int color) {
         g.fill(x + 6, y + 2, x + 10, y + 3, color);

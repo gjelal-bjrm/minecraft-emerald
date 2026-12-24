@@ -50,7 +50,8 @@ public final class GuideBook {
         }
 
         public Component text() {
-            return Component.translatable("guide.emeraldweapons." + this.id + ".text");
+            // les fiches de l'inventaire disent les touches du joueur (%1$s : ranger) ; les autres n'en ont pas besoin
+            return Component.translatable("guide.emeraldweapons." + this.id + ".text", com.emerald.client.InventoryHints.stashKey());
         }
     }
 
@@ -82,6 +83,8 @@ public final class GuideBook {
             new Entry("rarete", "armes", () -> new ItemStack(Items.NETHER_STAR), never()),
             new Entry("element", "armes", () -> new ItemStack(ModItems.ELEMENT_STONE.get()), owning(ModItems.ELEMENT_STONE)),
             new Entry("ailes", "armes", () -> new ItemStack(Items.ELYTRA), wings()),
+            new Entry("inventaire", "objets", () -> new ItemStack(Items.CHEST), player -> com.emerald.client.ArcInventoryClient.opened()),
+            new Entry("rangement", "objets", () -> new ItemStack(Items.BUNDLE), player -> com.emerald.client.ArcInventoryClient.looted()),
             new Entry("brut", "objets", () -> new ItemStack(ModItems.RAW_ARCENCIUM.get()), owning(ModItems.RAW_ARCENCIUM)),
             new Entry("eclat", "objets", () -> new ItemStack(ModItems.ARCENCIUM_SHARD.get()), owning(ModItems.ARCENCIUM_SHARD)),
             new Entry("lingot", "objets", () -> new ItemStack(ModItems.ARCENCIUM_INGOT.get()), owning(ModItems.ARCENCIUM_INGOT)),

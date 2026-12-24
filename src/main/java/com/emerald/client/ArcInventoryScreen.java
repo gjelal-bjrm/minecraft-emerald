@@ -20,10 +20,11 @@ import javax.annotation.Nullable;
 /**
  * L'ecran de l'inventaire d'Arcencium (cahier §111).
  *
- * De gauche a droite : la fenetre des artefacts (deux colonnes de douze, qui defilent), le
+ * De gauche a droite : la fenetre des artefacts (deux colonnes de onze, qui defilent), le
  * corps -- la texture de l'inventaire du jeu, telle quelle, avec le personnage --, le
  * panneau du sac ; le corps et le sac sont centres en hauteur sur les artefacts. Sous la grille d'artisanat, trois choses : le livre ouvre l'inventaire classique
- * (livre de recettes, effets), la poubelle, et le tri de l'inventaire.
+ * (livre de recettes, effets), la poubelle, et le tri de l'inventaire. Sous le corps et le sac, dans la hauteur
+ * que la colonne des artefacts laisse libre, la ligne d'aide de l'objet survole (InventoryHints, cahier §132).
  *
  * LE LIVRE EST NOTRE BOUTON, pas celui du livre de recettes du jeu : pose sur cet ecran, le
  * bouton du jeu (ImageButton) ne s'affichait pas dans le modpack (photo du 29 sept.).
@@ -110,6 +111,9 @@ public class ArcInventoryScreen extends AbstractContainerScreen<ArcInventoryMenu
         g.drawString(this.font, Component.translatable("container.crafting"), bodyX + 97, this.menu.bodyY + 6,
                 0x404040, false);
         this.bagView.renderLabels(g, this.font);
+        if (this.curioView != null) {
+            this.curioView.renderLabels(g, this.font);
+        }
     }
 
     @Override
@@ -117,6 +121,8 @@ public class ArcInventoryScreen extends AbstractContainerScreen<ArcInventoryMenu
         super.render(g, mouseX, mouseY, partialTick);
         ArcGui.sortIcon(g, this.sort.getX(), this.sort.getY(), this.sort.isHoveredOrFocused() ? 0xFFFFFFA0 : 0xFFE0E0E0);
         g.renderItem(new ItemStack(Items.KNOWLEDGE_BOOK), this.classic.getX() + 2, this.classic.getY() + 1);
+        InventoryHints.draw(g, this.font, this, this.leftPos + (this.menu.mainX + this.menu.width) / 2,
+                this.topPos + this.menu.bodyY + ArcInventoryMenu.BODY_H + 2, this.menu.width - this.menu.mainX);
         this.renderTooltip(g, mouseX, mouseY);
         Slot hovered = this.hoveredSlot;
         if (hovered != null && !hovered.hasItem() && this.menu.getCarried().isEmpty()) {
@@ -130,12 +136,24 @@ public class ArcInventoryScreen extends AbstractContainerScreen<ArcInventoryMenu
             } else if (hovered instanceof CurioWindowSlot window && this.curioView != null) {
                 CurioRef ref = this.curioView.refAt(window.windowSlot());
                 if (ref != null) {
-                    g.renderTooltip(this.font, Component.translatable("curios.identifier." + ref.identifier()),
-                            mouseX, mouseY);
+                    // le nom de la case, et comment la remplir
+                    java.util.List<net.minecraft.util.FormattedCharSequence> tip = new java.util.ArrayList<>();
+                    tip.add(Component.translatable("curios.identifier." + ref.identifier()).getVisualOrderText());
+                    tip.addAll(this.font.split(Component.translatable("gui.emeraldweapons.curios.empty")
+                            .withStyle(net.minecraft.ChatFormatting.GRAY), 170));
+                    g.renderTooltip(this.font, tip, mouseX, mouseY);
                 }
             }
         }
         this.bagView.renderTooltip(g, this.font, mouseX, mouseY, this.leftPos, this.topPos);
+        if (this.curioView != null) {
+            this.curioView.renderTooltip(g, this.font, mouseX, mouseY, this.leftPos, this.topPos);
+        }
+    }
+
+    /** Le panneau du sac (les photos : ou est le « ? »). */
+    public BagPanelView bagView() {
+        return this.bagView;
     }
 
     @Override

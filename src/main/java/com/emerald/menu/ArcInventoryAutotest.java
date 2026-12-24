@@ -194,7 +194,7 @@ public final class ArcInventoryAutotest {
         BagPanel panel = m.bag();
         int first = panel.firstSlot();
         CurioPanel curios = m.curios();
-        check("le menu : 47 cases fixes, la fenetre des artefacts (24), puis 54 cases du sac",
+        check("le menu : 47 cases fixes, la fenetre des artefacts (22), puis 54 cases du sac",
                 curios != null && m.slots.size() == ArcInventoryMenu.SLOT_CURIOS + CurioPanel.SIZE + BagPanel.SIZE
                         && first == ArcInventoryMenu.SLOT_CURIOS + CurioPanel.SIZE && !curios.refs().isEmpty(),
                 m.slots.size() + " cases, " + (curios == null ? 0 : curios.refs().size())
@@ -204,6 +204,7 @@ public final class ArcInventoryAutotest {
                         && panel.tabs() == 1 && panel.selected() == 0,
                 "taille " + panel.size() + ", rangees " + panel.rows() + ", onglets " + panel.tabs());
 
+        wornFirst(p, m);
         curioChanges(p, m);
         shiftInto(p, m, inv);
         clicks(p, m, inv, first);
@@ -218,6 +219,85 @@ public final class ArcInventoryAutotest {
         board(p);
         furniture(p);
         quickStash(p, inv);
+        stashEverything(p, inv);
+    }
+
+    /**
+     * CE QU'ON PORTE D'ABORD (cahier 132). Le cobaye porte le sac ; six cases de dos en plus. A l'ouverture : le sac, une
+     * case libre de chaque sorte, puis le reste. La case de dos libre se remplit : la suivante s'ouvre juste a cote, et
+     * rien de ce qui la precede n'a bouge.
+     */
+    private static void wornFirst(FakePlayer p, ArcInventoryMenu open) {
+        line("--- ce qu'on porte d'abord");
+        net.minecraft.resources.ResourceLocation id =
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(EmeraldWeaponsMod.MODID, "banc_ordre");
+        CurioPanel.addTestSlots(p, "back", id, 6);
+        ArcInventoryMenu m = ArcInventoryMenu.create(9, p);
+        CurioPanel curios = m.curios();
+        List<com.emerald.menu.curio.CurioRef> refs = curios.refs();
+        int kinds = (int) refs.stream().map(com.emerald.menu.curio.CurioRef::identifier).distinct().count();
+        int worn = 0;
+        while (worn < refs.size() && worn < CurioPanel.SIZE && m.getSlot(curios.firstSlot() + worn).hasItem()) {
+            worn++;
+        }
+        long free = refs.subList(worn, Math.min(refs.size(), worn + kinds)).stream()
+                .map(com.emerald.menu.curio.CurioRef::identifier).distinct().count();
+        check("a l'ouverture : le sac porte en tete, puis une case libre de chaque sorte",
+                worn == 1 && "back".equals(refs.get(0).identifier()) && free == kinds && refs.size() > worn + kinds,
+                worn + " portee(s), " + free + " sortes libres sur " + kinds + ", " + refs.size() + " cases");
+        int at = 0;
+        for (int k = worn; k < worn + kinds; k++) {
+            if ("back".equals(refs.get(k).identifier())) {
+                at = k;
+            }
+        }
+        m.getSlot(curios.firstSlot() + at).set(ArcenciumBackpack.make());
+        m.broadcastChanges();
+        List<com.emerald.menu.curio.CurioRef> after = curios.refs();
+        check("la case de dos remplie : une autre s'ouvre a cote, rien ne bouge avant elle, aucune case perdue",
+                after.size() == refs.size() && after.subList(0, at + 1).equals(refs.subList(0, at + 1))
+                        && "back".equals(after.get(at + 1).identifier()) && !m.getSlot(curios.firstSlot() + at + 1).hasItem()
+                        && new java.util.HashSet<>(after).equals(new java.util.HashSet<>(refs)),
+                "case " + at + ", suivante " + after.get(at + 1) + ", " + after.size() + " cases");
+        m.broadcastChanges();
+        check("et rien ne bouge plus ensuite", curios.refs().equals(after), "liste changee");
+        m.getSlot(curios.firstSlot() + at).set(ItemStack.EMPTY);
+        CurioPanel.removeTestSlots(p, "back", id);
+        m.broadcastChanges();
+        open.broadcastChanges();
+    }
+
+    /**
+     * « TOUT RANGER » (cahier 132) : le bouton du panneau, depuis l'inventaire d'Arcencium puis depuis la Forge. La barre
+     * d'action et le JET-Board restent ; le compte des cases prises suit.
+     */
+    private static void stashEverything(FakePlayer p, Inventory inv) {
+        line("--- tout ranger");
+        clearBag(sac(p));
+        inv.clearContent();
+        ArcInventoryMenu m = ArcInventoryMenu.create(10, p);
+        p.containerMenu = m;
+        m.broadcastChanges();
+        int before = m.bag().used();
+        inv.setItem(0, new ItemStack(Items.IRON_SWORD));
+        inv.setItem(3, new ItemStack(Items.COBBLESTONE, 12));
+        inv.setItem(9, new ItemStack(Items.COBBLESTONE, 64));
+        inv.setItem(17, new ItemStack(Items.DIAMOND, 5));
+        inv.setItem(35, new ItemStack(Items.COBBLESTONE, 30));
+        inv.setItem(20, new ItemStack(ModItems.JET_BOARD.get()));
+        m.clickMenuButton(p, BagPanel.BUTTON_STASH_INVENTORY);
+        m.broadcastChanges();
+        check("« tout ranger » : l'inventaire vide dans le sac, la barre d'action et le JET-Board gardes",
+                inBag(p, Items.COBBLESTONE) == 94 && inBag(p, Items.DIAMOND) == 5 && inv.getItem(9).isEmpty()
+                        && inv.getItem(17).isEmpty() && inv.getItem(35).isEmpty() && inv.getItem(0).is(Items.IRON_SWORD)
+                        && inv.getItem(3).getCount() == 12 && inv.getItem(20).is(ModItems.JET_BOARD.get())
+                        && m.getCarried().isEmpty(),
+                "sac " + inBag(p, Items.COBBLESTONE) + " pierres, " + inBag(p, Items.DIAMOND) + " diamants, barre "
+                        + show(inv.getItem(3)) + ", planche " + show(inv.getItem(20)));
+        check("le compte des cases prises : zero, puis deux", before == 0 && m.bag().used() == 2,
+                before + " -> " + m.bag().used());
+        inv.clearContent();
+        clearBag(sac(p));
     }
 
     /**

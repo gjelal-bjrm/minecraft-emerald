@@ -67,6 +67,20 @@ public final class CurioPanelView {
         ArcGui.raised(g, x + TRACK_X + 1, ty, TRACK_W - 2, thumb, hover || this.dragging);
     }
 
+    /** Le nom de la colonne : elle n'en avait pas, et rien ne disait ce que sont ces cases (cahier §132). */
+    public void renderLabels(GuiGraphics g, net.minecraft.client.gui.Font font) {
+        ArcGui.drawFit(g, font, net.minecraft.network.chat.Component.translatable("gui.emeraldweapons.curios"),
+                this.panel.x + CurioPanel.SLOTS_X, this.panel.y + 6, ArcGui.INK, CurioPanel.WIDTH - 2 * CurioPanel.SLOTS_X + 2);
+    }
+
+    /** Au survol du nom : ce que la colonne montre, et comment s'en servir. */
+    public void renderTooltip(GuiGraphics g, net.minecraft.client.gui.Font font, int mouseX, int mouseY, int left, int top) {
+        if (BagPanelView.inside(mouseX, mouseY, left + this.panel.x, top + this.panel.y, CurioPanel.WIDTH, CurioPanel.SLOTS_Y - 2)) {
+            g.renderTooltip(font, font.split(net.minecraft.network.chat.Component.translatable("gui.emeraldweapons.curios.hint",
+                    this.panel.refs().size()), 190), mouseX, mouseY);
+        }
+    }
+
     private int thumbHeight() {
         int rows = Math.max(CurioPanel.ROWS, this.panel.rows());
         return Math.max(10, (TRACK_H - 2) * CurioPanel.ROWS / rows);
